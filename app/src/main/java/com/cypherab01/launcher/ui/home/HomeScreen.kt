@@ -3,6 +3,9 @@ package com.cypherab01.launcher.ui.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,6 +87,7 @@ import com.cypherab01.launcher.ui.slotSize
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 import com.cypherab01.launcher.ui.theme.Radii
 import com.cypherab01.launcher.ui.theme.glass
+import com.cypherab01.launcher.ui.theme.glassInset
 import com.cypherab01.launcher.ui.weatherIcon
 import com.cypherab01.launcher.util.Format
 import com.cypherab01.launcher.util.NepaliDate
@@ -124,10 +128,16 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var middle by remember { mutableStateOf(Rect.Zero) }
 
+    // Fade the home widgets out completely while any layer is open, so translucent layers
+    // never stack on top of other translucent content (the "opacity overlap").
+    val homeVisible = overlay == Overlay.NONE && settings.onboarded
+    val homeAlpha by animateFloatAsState(if (homeVisible) 1f else 0f, tween(180), label = "homeAlpha")
+
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = homeAlpha }
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = { vm.lockScreen() },
@@ -213,7 +223,8 @@ fun HomeScreen(
         }
 
         // Letter rail: lives in the empty middle of the page, but is never shorter than 280dp.
-        if (middle != Rect.Zero && appIndex.letters.isNotEmpty() && overlay != Overlay.SEARCH) {
+        val railVisible = settings.onboarded && (overlay == Overlay.NONE || overlay == Overlay.APPS)
+        if (middle != Rect.Zero && appIndex.letters.isNotEmpty() && railVisible) {
             val minHeight = with(density) { 280.dp.toPx() }
             val top = minOf(middle.top, middle.bottom - minHeight).coerceAtLeast(0f)
             val height = middle.bottom - top
@@ -459,7 +470,7 @@ private fun MediaCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(colors.glassTop),
+            Modifier.size(54.dp).glassInset(colors, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (media.art != null) {

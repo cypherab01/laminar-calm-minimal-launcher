@@ -79,6 +79,20 @@ enum class HomeWidget(val id: String, val label: String, val description: String
     MEDIA("media", "Media", "Now playing with controls");
 }
 
+/** Home background: a built-in glass-friendly gradient, or the user's system wallpaper. */
+enum class BackgroundStyle(val id: String, val label: String) {
+    AURORA("aurora", "Aurora"),
+    OCEAN("ocean", "Ocean"),
+    EMBER("ember", "Ember"),
+    GRAPHITE("graphite", "Graphite"),
+    SYSTEM("system", "Wallpaper");
+
+    companion object {
+        val DEFAULT = AURORA
+        fun fromId(id: String?): BackgroundStyle = entries.firstOrNull { it.id == id } ?: DEFAULT
+    }
+}
+
 data class LauncherSettings(
     /** Always [MAX_SLOTS] long; only the first [actionsCount] are shown. */
     val actionsSlots: List<Slot>,
@@ -95,6 +109,7 @@ data class LauncherSettings(
     val dockInitialized: Boolean,
     /** False until the first-run setup guide has been finished or skipped. */
     val onboarded: Boolean,
+    val background: BackgroundStyle,
 ) {
     fun allSlots(row: SlotRow): List<Slot> = if (row == SlotRow.ACTIONS) actionsSlots else dockSlots
     fun count(row: SlotRow): Int = if (row == SlotRow.ACTIONS) actionsCount else dockCount

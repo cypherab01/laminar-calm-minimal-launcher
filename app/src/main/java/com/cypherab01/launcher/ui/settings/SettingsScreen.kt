@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.cypherab01.launcher.BuildConfig
 import com.cypherab01.launcher.PermissionStatus
 import com.cypherab01.launcher.data.AppEntry
+import com.cypherab01.launcher.data.BackgroundStyle
 import com.cypherab01.launcher.data.AppKey
 import com.cypherab01.launcher.data.HomeWidget
 import com.cypherab01.launcher.data.LauncherSettings
@@ -67,6 +69,11 @@ import com.cypherab01.launcher.ui.theme.LaminarColors
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 import com.cypherab01.launcher.ui.theme.Radii
 import com.cypherab01.launcher.ui.theme.glass
+import com.cypherab01.launcher.ui.theme.glassInset
+import com.cypherab01.launcher.ui.theme.LocalInsideGlass
+import androidx.compose.runtime.CompositionLocalProvider
+import com.cypherab01.launcher.ui.theme.MeshBackground
+import com.cypherab01.launcher.ui.theme.palette
 
 /** Time zones offered for the home-screen world clock. */
 val WORLD_CLOCKS = listOf(
@@ -91,6 +98,7 @@ class SettingsCallbacks(
     val onSwap: (SlotRow, Int, Int) -> Unit,
     val onEditSlot: (SlotRow, Int) -> Unit,
     val onSetWidget: (HomeWidget, Boolean) -> Unit,
+    val onSetBackground: (BackgroundStyle) -> Unit,
     val onUngate: (String) -> Unit,
     val onRunSetup: () -> Unit,
     val onClose: () -> Unit,
@@ -131,6 +139,16 @@ fun SettingsScreen(
                 IconButton(onClick = callbacks.onClose, modifier = Modifier.glass(colors, CircleShape)) {
                     Icon(Icons.Outlined.Close, "Close", tint = colors.content)
                 }
+            }
+        }
+
+        item {
+            Group("Background", if (settings.background == BackgroundStyle.SYSTEM) {
+                "Using your phone's wallpaper. Built-in backgrounds keep the glass look consistent."
+            } else {
+                "Built-in backgrounds are tuned for the glass look and adapt to light and dark mode."
+            }) {
+                BackgroundPicker(settings.background, callbacks.onSetBackground)
             }
         }
 
@@ -237,7 +255,9 @@ private fun Group(title: String, footer: String?, content: @Composable ColumnSco
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(title.uppercase(), color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
             letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 16.dp, bottom = 6.dp))
-        Column(Modifier.fillMaxWidth().glass(colors, Radii.card), content = content)
+        CompositionLocalProvider(LocalInsideGlass provides true) {
+            Column(Modifier.fillMaxWidth().glass(colors, Radii.card), content = content)
+        }
         if (footer != null) {
             Text(footer, color = colors.faint, fontSize = 12.sp, lineHeight = 16.sp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp))
@@ -300,6 +320,42 @@ private fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     )
 }
 
+@Composable
+private fun BackgroundPicker(current: BackgroundStyle, onPick: (BackgroundStyle) -> Unit) {
+    val colors = LocalLaminarColors.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        BackgroundStyle.entries.forEach { style ->
+            val selected = style == current
+            Column(
+                Modifier.clip(Radii.row).clickable { onPick(style) }.padding(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .then(if (selected) Modifier.border(2.dp, colors.accent, CircleShape).padding(4.dp) else Modifier.padding(4.dp))
+                        .clip(CircleShape)
+                        .border(0.75.dp, colors.faint, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val palette = style.palette(colors.isDark)
+                    if (palette != null) {
+                        MeshBackground(palette, Modifier.fillMaxSize())
+                    } else {
+                        Icon(Icons.Outlined.Wallpaper, null, tint = colors.content, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(style.label, color = if (selected) colors.content else colors.muted, fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
 /** iOS-style segmented control for 4 / 5 / 6 slots. */
 @Composable
 private fun CountRow(current: Int, onSet: (Int) -> Unit) {
@@ -310,7 +366,7 @@ private fun CountRow(current: Int, onSet: (Int) -> Unit) {
     ) {
         Text("Slots", color = colors.content, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Row(
-            Modifier.clip(Radii.pill).background(colors.glassBottom).padding(3.dp),
+            Modifier.glassInset(colors, Radii.pill).padding(3.dp),
         ) {
             SLOT_COUNTS.forEach { n ->
                 val selected = n == current
@@ -393,7 +449,7 @@ private fun EditorButton(
     Box(
         modifier
             .heightIn(min = 40.dp)
-            .glass(colors, Radii.pill)
+            .glassInset(colors, Radii.pill)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,

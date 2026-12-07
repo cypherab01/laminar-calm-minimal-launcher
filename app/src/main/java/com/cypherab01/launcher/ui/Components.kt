@@ -72,6 +72,9 @@ import com.cypherab01.launcher.data.Slot
 import com.cypherab01.launcher.system.ActionStates
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 import com.cypherab01.launcher.ui.theme.glass
+import com.cypherab01.launcher.ui.theme.glassInset
+import com.cypherab01.launcher.ui.theme.LocalInsideGlass
+import androidx.compose.runtime.CompositionLocalProvider
 
 fun QuickAction.icon(active: Boolean): ImageVector = when (this) {
     QuickAction.LOCK -> Icons.Outlined.Lock
@@ -134,8 +137,9 @@ fun SlotView(
         }
         is Slot.Action -> {
             val active = states.isActive(slot.action)
+            val idle = if (LocalInsideGlass.current) base.glassInset(colors, CircleShape) else base.glass(colors, CircleShape)
             Box(
-                if (active) base.background(colors.selected, CircleShape) else base.glass(colors, CircleShape),
+                if (active) base.background(colors.selected, CircleShape) else idle,
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -202,6 +206,7 @@ fun GlassSearchField(
 fun LaminarDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            CompositionLocalProvider(LocalInsideGlass provides true) {
             Column(Modifier.padding(vertical = 18.dp)) {
                 Text(
                     title,
@@ -212,6 +217,7 @@ fun LaminarDialog(title: String, onDismiss: () -> Unit, content: @Composable Col
                 )
                 Spacer(Modifier.height(8.dp))
                 content()
+            }
             }
         }
     }

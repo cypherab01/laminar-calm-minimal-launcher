@@ -26,6 +26,7 @@ class Prefs(context: Context) {
         clockLabel = sp.getString(KEY_CLOCK_LABEL, DEFAULT_LABEL)!!,
         dockInitialized = sp.contains(KEY_DOCK),
         onboarded = sp.getBoolean(KEY_ONBOARDED, false),
+        background = BackgroundStyle.fromId(sp.getString(KEY_BACKGROUND, null)),
     )
 
     private fun readRow(key: String): List<Slot>? {
@@ -82,6 +83,8 @@ class Prefs(context: Context) {
 
     fun setOnboarded(done: Boolean) = update { putBoolean(KEY_ONBOARDED, done) }
 
+    fun setBackground(style: BackgroundStyle) = update { putString(KEY_BACKGROUND, style.id) }
+
     // Weather cache (not part of LauncherSettings; read directly).
     fun cachedWeather(): Weather? {
         if (!sp.contains(KEY_W_TIME)) return null
@@ -108,6 +111,7 @@ class Prefs(context: Context) {
         private const val KEY_CLOCK_ZONE = "clock_zone"
         private const val KEY_CLOCK_LABEL = "clock_label"
         private const val KEY_ONBOARDED = "onboarded"
+        private const val KEY_BACKGROUND = "background"
         private const val KEY_W_TEMP = "weather_temp"
         private const val KEY_W_CODE = "weather_code"
         private const val KEY_W_TIME = "weather_time"
