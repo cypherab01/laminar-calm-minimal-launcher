@@ -86,14 +86,14 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         runCatching { context.startActivity(intent) }
     }
 
-    /** Best-effort defaults for the dock: phone, messages, camera, browser, maps. */
+    /** Best-effort defaults for the dock: phone, messages, contacts, browser, camera. */
     fun defaultDock(apps: List<AppEntry>): List<Slot> {
         val intents = listOf(
             Intent(Intent.ACTION_DIAL),
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
-            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS),
             Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MAPS),
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
         )
         val used = mutableSetOf<String>()
         return intents.map { intent ->
@@ -107,7 +107,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
             } else {
                 Slot.Empty
             }
-        }
+        } + List(MAX_SLOTS - intents.size) { Slot.Empty }
     }
 
     fun close() = launcherApps.unregisterCallback(callback)

@@ -67,18 +67,38 @@ sealed interface Slot {
 
 enum class SlotRow { ACTIONS, DOCK }
 
-const val SLOTS_PER_ROW = 5
+/** Each row stores up to this many slots; the user picks how many are visible (4–6). */
+const val MAX_SLOTS = 6
+val SLOT_COUNTS = listOf(4, 5, 6)
+
+/** Home widgets that can be shown or hidden from Settings. */
+enum class HomeWidget(val id: String, val label: String, val description: String) {
+    HEADER("header", "Date & weather", "Date, Nepali date and temperature"),
+    INFO_STRIP("info", "Clock & usage", "World clock, longest break, screen time"),
+    TODAY("today", "Today", "Today's calendar events"),
+    MEDIA("media", "Media", "Now playing with controls");
+}
 
 data class LauncherSettings(
-    val actionsRow: List<Slot>,
-    val dock: List<Slot>,
+    /** Always [MAX_SLOTS] long; only the first [actionsCount] are shown. */
+    val actionsSlots: List<Slot>,
+    /** Always [MAX_SLOTS] long; only the first [dockCount] are shown. */
+    val dockSlots: List<Slot>,
+    val actionsCount: Int,
+    val dockCount: Int,
+    val hiddenWidgets: Set<HomeWidget>,
     /** Package names that show the code screen before launching. */
     val gatedPackages: Set<String>,
     val clockZoneId: String,
     val clockLabel: String,
-    val autoKeyboard: Boolean,
     /** False until the dock has been filled with default apps once. */
     val dockInitialized: Boolean,
+    /** False until the first-run setup guide has been finished or skipped. */
+    val onboarded: Boolean,
 ) {
-    fun row(row: SlotRow): List<Slot> = if (row == SlotRow.ACTIONS) actionsRow else dock
+    fun allSlots(row: SlotRow): List<Slot> = if (row == SlotRow.ACTIONS) actionsSlots else dockSlots
+    fun count(row: SlotRow): Int = if (row == SlotRow.ACTIONS) actionsCount else dockCount
+    /** The visible slots of a row. */
+    fun row(row: SlotRow): List<Slot> = allSlots(row).take(count(row))
+    fun shows(widget: HomeWidget) = widget !in hiddenWidgets
 }

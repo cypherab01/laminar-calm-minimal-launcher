@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.2.0 — 2026-12-07
+- **One page**: removed the full-screen app drawer.
+  - Swipe up opens an in-page search: the keyboard opens at once, the best match is auto-selected and Enter opens it.
+  - It also suggests your most-used apps and falls back to a web search.
+- **Niagara-style A–Z rail** with wave + letter bubble + haptics; opens the full app list in place.
+- **Rows**: essential apps and widget buttons each support 4/5/6 slots. Any slot holds an app or an action, and slots can be relocated in Settings.
+  - Default dock is now Phone, Messages, Contacts, Browser, Camera.
+- **Widgets** can be switched on/off individually.
+- **First-run setup guide**, one permission per card; re-runnable from Settings.
+- **iOS-style glass redesign**: translucent gradient surfaces, hairline edges, large radii, clean sans type, grouped settings.
+  - The wallpaper blurs behind overlays (Android 12+). The code screen keeps its retro look.
+- Search ranking breaks ties by today's usage.
+
+## 0.1.0 — 2026-12-07
+- First version: home widgets (date + BS date, weather, world clock, longest break, screen time, today's events, media),
+  actions row + dock, Pixel-style app drawer, code screen, settings with permission checklist.

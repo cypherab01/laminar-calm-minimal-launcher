@@ -40,3 +40,21 @@ class FormatTest {
         assertNull(Format.relative(now + 5 * 60 * 60_000L, now + 6 * 60 * 60_000L, now))
     }
 }
+
+class SearchRankTest {
+    @Test fun prefixBeatsWordPrefixBeatsSubstring() {
+        assertEquals(0, com.cypherab01.launcher.ui.matchRank("YouTube", "you"))
+        assertEquals(1, com.cypherab01.launcher.ui.matchRank("Google Maps", "ma"))
+        assertEquals(2, com.cypherab01.launcher.ui.matchRank("Instagram", "gram"))
+        assertEquals(3, com.cypherab01.launcher.ui.matchRank("Google Maps", "gm"))
+        assertNull(com.cypherab01.launcher.ui.matchRank("Camera", "xyz"))
+    }
+}
+
+class AppIndexTest {
+    @Test fun lettersAreUppercaseOrHash() {
+        assertEquals('Y', com.cypherab01.launcher.ui.apps.AppIndex.letterOf("youtube"))
+        assertEquals('#', com.cypherab01.launcher.ui.apps.AppIndex.letterOf("9GAG"))
+        assertEquals('#', com.cypherab01.launcher.ui.apps.AppIndex.letterOf("खबर"))
+    }
+}

@@ -2,101 +2,118 @@
 
 Laminar is an Android home-screen launcher that fuses the minimal, list-first feel of
 **Niagara Launcher** with the intentional-use ideas of **SmarterPhone: Retro Launcher**
-(a "pause" before distracting apps, screen-time awareness, retro styling).
+(a "pause" before distracting apps, screen-time awareness), wrapped in an **iOS-style glass** look.
 
-UI reference sketch: [`Untitled-2026-12-06-1747.png`](./Untitled-2026-12-06-1747.png)
+- Original brief: [`CLAUDE.md`](./CLAUDE.md) (in this folder) · UI sketch: [`Untitled-2026-12-06-1747.png`](./Untitled-2026-12-06-1747.png)
+- How the code is organised: [`DEVELOPMENT.md`](./DEVELOPMENT.md) · History: [`CHANGELOG.md`](./CHANGELOG.md)
 
 ---
 
-## v1 (current) — scope
+## Decisions log
 
-### Decisions (agreed 2026-12-07)
+| Date | Topic | Decision |
+|---|---|---|
+| 2026-12-07 | UI toolkit | Jetpack Compose, single `:app` module, no DI framework, `SharedPreferences` for settings |
+| 2026-12-07 | Locking | **Accessibility service** (`GLOBAL_ACTION_LOCK_SCREEN`, Android 9+), keeps biometrics working |
+| 2026-12-07 | Code gate | Only for launches **from Laminar** (not notifications/recents) |
+| 2026-12-07 | Weather | **Open-Meteo** (no key) at the device's last known **coarse** location |
+| 2026-12-07 | Layout (v0.2) | **One page.** No separate app drawer. Swipe up = in-page search; A–Z rail = in-page app list |
+| 2026-12-07 | App browsing (v0.2) | Niagara model: the two bottom rows are the user's "front" apps; everything else via the A–Z rail + scrolling list |
+| 2026-12-07 | Rows (v0.2) | Two rows, each **4, 5 or 6 slots** (set separately). Any slot holds an **app or an action**; slots can be relocated |
+| 2026-12-07 | Visual style (v0.2) | **iOS-like glass**: translucent gradient surfaces, hairline bright edges, large radii, wallpaper blur behind overlays. The code screen keeps its retro mustard look from the sketch |
+| 2026-12-07 | First run (v0.2) | Guided, one-permission-per-screen setup; skippable; re-runnable from Settings |
+| always | Performance | Pre-rendered icon bitmaps, A–Z index built off the main thread, rail wave drawn in the draw phase only (no recomposition per frame), no image/blur work on the home page itself |
 
-| Topic | Decision |
+---
+
+## Current behaviour (v0.2)
+
+### Home page (single page, top → bottom)
+Each widget can be switched off in Settings → Widgets.
+1. **Date & weather**: `Mon Dec 7  मङ्सिर २१` on the left, weather icon + `10°` on the right.
+   Tap the date to open the calendar app; tap the weather to refresh it, or to grant location if it's off.
+2. **Clock & usage**: a glass strip with world clock (default Kathmandu), **Longest break** (longest screen-off stretch today)
+   and **Screen time** (foreground time today, excluding Laminar). Tap usage → Digital Wellbeing, or usage-access settings.
+3. **Today**: today's remaining events from every synced calendar (Google Calendar included): colour bar, title,
+   `12:30–13:30 · in 27m` / location. Up to 4, then `+N more`.
+4. **Media**: shown only while something is playing: art, title, artist, ⏮ ⏯ ⏭; tap opens the player.
+5. *(empty space with the A–Z rail on the right edge)*
+6. **Widget buttons row**: 4–6 glass circles. Defaults: Lock, Wi-Fi, Mobile data, Auto-brightness, Flashlight.
+7. **Essential apps row**: 4–6 slots on a glass dock. Defaults: Phone, Messages, Contacts, Browser, Camera.
+
+**Gestures**
+| Gesture | Result |
 |---|---|
-| UI toolkit | Jetpack Compose, single `:app` module, no DI framework |
-| Visual style | Minimal home over the wallpaper; **retro accents** (bordered tiles, serif headings, mustard/brown code screen) |
-| Locking (double-tap / lock tile) | **Accessibility service** (`GLOBAL_ACTION_LOCK_SCREEN`, Android 9+) — keeps biometrics working |
-| Code gate | Triggers only for launches **from Laminar** (not from notifications / recents) |
-| Weather | **Open-Meteo** (no API key) using the device's **last known location** (coarse) |
-| Persistence | `SharedPreferences` |
+| Swipe up | In-page **search** (keyboard opens immediately) |
+| Touch / drag the A–Z rail | In-page **A–Z app list**, jumps to the letter under the finger, with a wave + letter bubble |
+| Swipe down | Notification shade |
+| Double-tap empty space | Lock (sleep) |
+| Long-press empty space | Settings |
+| Long-press a row slot | Change it (choose app / choose action / clear) |
+| Home button / Back | Closes whatever overlay is open |
 
-### 1. Home screen (top → bottom)
+### Search (swipe up)
+- Glass search field at the bottom, above the keyboard. Results sit right above it, **best match closest to the field**.
+- Ranking: label prefix → word prefix → substring → initials (`gm` → Google Maps); ties go to the app **used most today**.
+- The top result is **pre-selected** (highlighted, ↵ icon); **Enter opens it** without tapping. Typing `you` then Enter opens YouTube.
+- No match → "Search the web for …" (Enter does that too).
+- Empty query → up to 5 **most-used-today** apps as suggestions.
+- Long-press a result → app options. Tap outside / Back / ✕ closes.
 
-1. **Header line** — `Mon Dec 7 | मङ्सिर २१` (Gregorian + Bikram Sambat date in Devanagari) on the left,
-   current temperature (`10°C`) on the right. Tap date → calendar app. Tap weather → refresh.
-2. **Info strip** — three bordered cells:
-   - **World clock**: city + time (default *Kathmandu*, `Asia/Kathmandu`; changeable in settings).
-   - **Longest break**: longest stretch today the screen was off (from `UsageEvents` screen on/off).
-   - **Screen time**: total foreground app time today (excluding Laminar).
-   Tap a usage cell → Digital Wellbeing / usage-access settings.
-3. **Today card** — today's remaining events from all device calendars (Google Calendar syncs here)
-   via `CalendarContract.Instances`: colored bar (calendar color), title, `12:30–13:30 · in 27m` / location.
-   Max 4 shown. Tap event → opens it in the calendar app.
-4. **Media card** — shown only while a media session is active: album art, title, artist,
-   ⏮ ⏯ ⏭. Needs notification-listener access. Tap card → opens the playing app.
-5. **Actions row** — 5 slots of "app-like widgets".
-6. **Dock** — 5 essential apps inside a rounded, bordered container.
+### A–Z app list (rail)
+- Rail lives in the empty middle area on the right edge, always at least 280dp tall.
+- Dragging shows letters bulging out in a **wave** with a glass **bubble** of the current letter, with haptic ticks per letter.
+- The list opens in place over a scrim (wallpaper blurred), Niagara-style rows (40dp icon + large label) with letter headers.
+- Tap an app to open it, long-press for options. Tap empty space or pull down past the top to close.
 
-Any slot (actions row or dock) can hold **an app or an action**; long-press a slot to change/clear it.
+### App options (long-press an app anywhere)
+Add to essential apps… · Add to widget row… · Require code before opening ☐ · App info · Uninstall.
 
-**Actions available in v1**
-
+### Actions available
 | Action | Implementation |
 |---|---|
 | Lock screen | Accessibility service global action |
 | Wi-Fi | Android 10+: system Wi-Fi panel (apps can't toggle Wi-Fi directly anymore); ≤9: toggles |
 | Mobile data | Internet-connectivity panel (Android 10+) / data settings |
-| Auto-brightness | Toggles `SCREEN_BRIGHTNESS_MODE` (needs *Modify system settings*); icon shows state |
-| Flashlight | `CameraManager.setTorchMode` toggle; icon shows state |
+| Auto-brightness | Toggles `SCREEN_BRIGHTNESS_MODE` (needs *Modify system settings*); filled when on |
+| Flashlight | `CameraManager.setTorchMode`; filled when on |
 
-**Gestures**
-- Swipe up anywhere → app drawer.
-- Swipe down → expand notification shade.
-- Double-tap empty space → lock (sleep).
-- Long-press empty space → Laminar settings.
-- Home button while on home → closes drawer / dialogs.
+### Code screen ("A short pause before the rest.")
+Retro mustard/brown screen before gated apps: app icon + name, `Xm today`, random 4-digit code, keypad
+(`1–9 / CLR / 0 / ⌫`), `NOT NOW`. Correct → launches; wrong → shake + new code.
 
-### 2. App drawer (swipe up) — "same as Pixel launcher search"
-- Search field at top (`Search apps`), grid of all launchable apps (incl. work profile) sorted A→Z.
-- Typing filters by label (prefix matches first, then contains, then initials). Enter launches the top hit.
-- Long-press an app → *Put in dock/actions slot…*, *Require code before opening* (toggle), *App info*, *Uninstall*.
-- Optional setting: open keyboard automatically when the drawer opens.
-- Back / swipe down at top of list → closes the drawer.
+### Settings (long-press home), iOS-style grouped glass sections
+- **Essential apps**: slots 4/5/6 (segmented control) + row editor (tap slot → ← Change →).
+- **Widget buttons**: same controls for the top row.
+- **Widgets**: switches for Date & weather, Clock & usage, Today, Media; world-clock city.
+- **Permissions**: "Run setup guide" + every permission with status and Allow.
+- **Code screen**: gated apps with Remove.
 
-### 3. Code screen ("A short pause before the rest.")
-- Apps marked *Require code* show this screen before launching (from home, dock, drawer, search).
-- Retro mustard/brown styling: `THE CODE SCREEN`, serif headline, app icon + name, `Xm today` usage,
-  random 4-digit code to type, 4 blanks, keypad `1–9 / CLR / 0 / ⌫`, `NOT NOW` button.
-- Correct code → app launches. Wrong code → shake, new code.
-
-### 4. Settings (long-press home)
-- Set Laminar as default home app.
-- Permission checklist with status + grant buttons: usage access, calendar, location,
-  notification access (media), accessibility (lock), modify system settings (auto-brightness).
-- World-clock city (picker of common time zones).
-- Gated apps list (remove gating).
-- Auto-open keyboard in drawer (toggle).
+### First-run setup guide
+Welcome → one card per missing permission (why it's needed, **Allow** / **Not now**) → "You're all set".
+Granted permissions are skipped; the guide moves on by itself after you return from a system settings page.
+Order: default home app, usage access, calendar, location, notification access, accessibility, modify system settings.
 
 ### Permissions used
 `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `READ_CALENDAR`, `ACCESS_COARSE_LOCATION`, `INTERNET`,
-`WRITE_SETTINGS`, `EXPAND_STATUS_BAR`, `CHANGE_WIFI_STATE`/`ACCESS_WIFI_STATE`,
-`BIND_NOTIFICATION_LISTENER_SERVICE` (service), `BIND_ACCESSIBILITY_SERVICE` (service).
+`WRITE_SETTINGS`, `EXPAND_STATUS_BAR`, `CHANGE_WIFI_STATE`/`ACCESS_WIFI_STATE`, `REQUEST_DELETE_PACKAGES`,
+notification listener (service), accessibility (service).
 
-### Known v1 limitations
-- Bikram Sambat conversion covers BS 2070–2090 (AD 2013-04-14 → ~2034); outside it the BS part is hidden.
-- Lock via accessibility needs Android 9+ (minSdk is 8.0); on 8.x the lock action explains this.
-- Code gate does not catch launches from outside Laminar.
-- Weather uses last known location only (no active GPS fix); if none, shows `--`.
+### Known limitations
+- Bikram Sambat date covers BS 2070–2090 (AD 2013-04-14 → ~2034); outside it only the Gregorian date shows.
+- Lock needs Android 9+. Wallpaper blur needs Android 12+ **and** the device allowing cross-window blur
+  (it's off in battery saver); otherwise overlays use the scrim only.
+- If calendar/location was denied with "don't ask again", **Allow** does nothing; the user must enable it in app info.
+- Code gate doesn't catch launches from outside Laminar. Weather uses last known location only.
 
 ---
 
-## Backlog (later versions)
-- Code gate everywhere (via accessibility foreground detection), per-app daily limits.
-- Hidden apps, app renaming, icon packs, folders.
-- Niagara-style alphabetical list with fast-scroll letter rail as an alternate drawer mode.
-- Notification dots / inline notifications on dock apps.
-- More actions: Bluetooth, DND, hotspot, screenshot, camera, alarm.
-- Weather details (forecast), choose units; multiple world clocks.
-- Theming: fonts, accent colors, full retro mode.
+## Backlog (not started)
+- Drag-and-drop slot relocation directly on the home page (today: Settings row editor).
+- Slide finger from the rail onto an app and release to open (full Niagara gesture).
+- Code gate everywhere (accessibility foreground detection), per-app daily limits.
+- Hidden apps, app renaming, icon packs.
+- Notification dots on row apps.
+- More actions: Bluetooth, DND, hotspot, screenshot, alarm.
+- Weather details/forecast, units; multiple world clocks.
 - Backup/restore of settings.

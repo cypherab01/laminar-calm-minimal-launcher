@@ -33,7 +33,7 @@ class LockAccessibilityService : AccessibilityService() {
 
     companion object {
         // Set only while the system keeps the service bound; cleared in onUnbind/onDestroy.
-        @android.annotation.SuppressLint("StaticFieldLeak")
+        @field:android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: LockAccessibilityService? = null
 
