@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Laminar</string>
+    <string name="accessibility_description">Lets Laminar lock the screen when you double-tap the home screen or use the Lock action. Laminar does not read or collect anything on screen.</string>
+</resources>

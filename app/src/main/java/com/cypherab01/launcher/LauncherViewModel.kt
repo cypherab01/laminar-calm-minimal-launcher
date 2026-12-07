@@ -1,0 +1,219 @@
+package com.cypherab01.launcher
+
+import android.app.Application
+import android.app.role.RoleManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.cypherab01.launcher.data.AppEntry
+import com.cypherab01.launcher.data.AppKey
+import com.cypherab01.launcher.data.AppRepository
+import com.cypherab01.launcher.data.CalendarEvent
+import com.cypherab01.launcher.data.CalendarRepository
+import com.cypherab01.launcher.data.CalendarState
+import com.cypherab01.launcher.data.Prefs
+import com.cypherab01.launcher.data.QuickAction
+import com.cypherab01.launcher.data.Slot
+import com.cypherab01.launcher.data.SlotRow
+import com.cypherab01.launcher.data.UsageRepository
+import com.cypherab01.launcher.data.UsageSummary
+import com.cypherab01.launcher.data.WeatherRepository
+import com.cypherab01.launcher.data.WeatherState
+import com.cypherab01.launcher.system.LockAccessibilityService
+import com.cypherab01.launcher.system.MediaRepository
+import com.cypherab01.launcher.system.QuickActions
+import com.cypherab01.launcher.system.expandNotificationShade
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class PermissionStatus(
+    val isDefaultHome: Boolean = false,
+    val usageAccess: Boolean = false,
+    val calendar: Boolean = false,
+    val location: Boolean = false,
+    val notificationAccess: Boolean = false,
+    val accessibility: Boolean = false,
+    val writeSettings: Boolean = false,
+)
+
+enum class Overlay { NONE, DRAWER, SETTINGS }
+
+class LauncherViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx = app.applicationContext
+
+    val prefs = Prefs(ctx)
+    private val appRepo = AppRepository(ctx, viewModelScope)
+    private val usageRepo = UsageRepository(ctx)
+    private val calendarRepo = CalendarRepository(ctx)
+    private val weatherRepo = WeatherRepository(ctx, prefs)
+    val mediaRepo = MediaRepository(ctx)
+    val quickActions = QuickActions(ctx)
+
+    val apps: StateFlow<List<AppEntry>> = appRepo.apps
+    val settings = prefs.settings
+    val media = mediaRepo.media
+    val actionStates = quickActions.states
+
+    /** Apps by key, for resolving dock/action slots. */
+    val appsByKey: StateFlow<Map<AppKey, AppEntry>> = apps.map { list ->
+        list.associateBy { it.key }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    private val _usage = MutableStateFlow<UsageSummary?>(null)
+    val usage = _usage.asStateFlow()
+
+    private val _calendar = MutableStateFlow<CalendarState>(CalendarState.Events(emptyList()))
+    val calendar = _calendar.asStateFlow()
+
+    private val _weather = MutableStateFlow(weatherRepo.cached())
+    val weather = _weather.asStateFlow()
+
+    private val _permissions = MutableStateFlow(PermissionStatus())
+    val permissions = _permissions.asStateFlow()
+
+    private val _overlay = MutableStateFlow(Overlay.NONE)
+    val overlay = _overlay.asStateFlow()
+
+    /** App waiting behind the code screen. */
+    private val _gated = MutableStateFlow<AppEntry?>(null)
+    val gated = _gated.asStateFlow()
+
+    init {
+        // Fill the dock with sensible defaults on first run.
+        viewModelScope.launch {
+            if (!settings.value.dockInitialized) {
+                val loaded = apps.first { it.isNotEmpty() }
+                prefs.writeRow(SlotRow.DOCK, appRepo.defaultDock(loaded))
+            }
+        }
+    }
+
+    /** Called on every resume: re-read everything that may have changed while away. */
+    fun refresh() {
+        quickActions.refresh()
+        _permissions.value = readPermissions()
+        viewModelScope.launch {
+            _usage.value = withContext(Dispatchers.IO) { usageRepo.today() }
+        }
+        viewModelScope.launch {
+            _calendar.value = withContext(Dispatchers.IO) { calendarRepo.today() }
+        }
+        refreshWeather(force = false)
+    }
+
+    fun refreshWeather(force: Boolean) {
+        viewModelScope.launch { _weather.value = weatherRepo.refresh(force) }
+    }
+
+    private fun readPermissions() = PermissionStatus(
+        isDefaultHome = isDefaultHome(),
+        usageAccess = usageRepo.hasAccess(),
+        calendar = calendarRepo.hasPermission(),
+        location = weatherRepo.hasPermission(),
+        notificationAccess = mediaRepo.hasAccess(),
+        accessibility = LockAccessibilityService.isEnabled(ctx),
+        writeSettings = quickActions.canWriteSettings(),
+    )
+
+    private fun isDefaultHome(): Boolean {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = ctx.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return resolved?.activityInfo?.packageName == ctx.packageName
+    }
+
+    // --- Navigation -------------------------------------------------------------------------
+
+    fun openDrawer() { _overlay.value = Overlay.DRAWER }
+    fun openSettings() { _overlay.value = Overlay.SETTINGS }
+    fun closeOverlay() { _overlay.value = Overlay.NONE }
+
+    /** Home button pressed while Laminar is already in front. */
+    fun onHomePressed() {
+        _gated.value = null
+        _overlay.value = Overlay.NONE
+    }
+
+    // --- Launching --------------------------------------------------------------------------
+
+    fun launch(app: AppEntry) {
+        if (app.packageName in settings.value.gatedPackages) {
+            _gated.value = app
+        } else {
+            launchNow(app)
+        }
+    }
+
+    fun onGatePassed() {
+        val app = _gated.value ?: return
+        _gated.value = null
+        launchNow(app)
+    }
+
+    fun onGateDismissed() { _gated.value = null }
+
+    private fun launchNow(app: AppEntry) {
+        if (appRepo.launch(app)) _overlay.value = Overlay.NONE
+    }
+
+    fun launchSlot(slot: Slot) {
+        when (slot) {
+            is Slot.App -> appsByKey.value[slot.key]?.let(::launch)
+            is Slot.Action -> quickActions.run(slot.action)
+            Slot.Empty -> Unit
+        }
+    }
+
+    fun runAction(action: QuickAction) = quickActions.run(action)
+    fun lockScreen() = quickActions.lock()
+    fun expandNotifications() = expandNotificationShade(ctx)
+
+    fun appInfo(app: AppEntry) = appRepo.openAppInfo(app)
+    fun uninstall(app: AppEntry) = appRepo.uninstall(app)
+
+    fun usageToday(packageName: String): Long = _usage.value?.perPackageMs?.get(packageName) ?: 0L
+
+    // --- Editing ----------------------------------------------------------------------------
+
+    fun setSlot(row: SlotRow, index: Int, slot: Slot) = prefs.setSlot(row, index, slot)
+    fun setGated(packageName: String, gated: Boolean) = prefs.setGated(packageName, gated)
+    fun setClock(zoneId: String, label: String) = prefs.setClock(zoneId, label)
+    fun setAutoKeyboard(enabled: Boolean) = prefs.setAutoKeyboard(enabled)
+
+    // --- Calendar ---------------------------------------------------------------------------
+
+    fun openEvent(event: CalendarEvent) = calendarRepo.openEvent(event)
+    fun openCalendar() = calendarRepo.openCalendarToday()
+
+    // --- Permission screens -----------------------------------------------------------------
+
+    fun defaultHomeIntent(): Intent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ctx.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME)
+        } else {
+            Intent(Settings.ACTION_HOME_SETTINGS)
+        }
+
+    fun usageAccessIntent() = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+    fun notificationAccessIntent() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+    fun accessibilityIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    fun writeSettingsIntent() =
+        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+
+    override fun onCleared() {
+        appRepo.close()
+        quickActions.close()
+        mediaRepo.stop()
+    }
+}
