@@ -1,66 +1,127 @@
 package com.cypherab01.launcher.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-/** Retro accent palette (code screen, highlights). */
+/** Retro accent palette — kept for the code screen (SmarterPhone-style pause). */
 object Retro {
     val Mustard = Color(0xFFDDA63A)
-    val MustardDeep = Color(0xFFC48E22)
     val Brown = Color(0xFF2A1B0C)
-    val BrownSoft = Color(0xFF3A2814)
     val Cream = Color(0xFFF3E3C3)
     val Serif = FontFamily.Serif
     val Mono = FontFamily.Monospace
 }
 
-/** Colors for content drawn directly over the wallpaper. */
+/**
+ * Colors for content drawn over the wallpaper. Surfaces are "glass": a translucent
+ * vertical gradient fill with a brighter top edge, like iOS materials.
+ */
 @Immutable
 data class LaminarColors(
     val content: Color,
     val muted: Color,
-    val line: Color,
+    val faint: Color,
     val scrimTop: Color,
     val scrimBottom: Color,
-    val sheet: Color,
-    val chip: Color,
+    /** Scrim used under full-page overlays (search, app list, settings). */
+    val overlayScrim: Color,
+    val glassTop: Color,
+    val glassBottom: Color,
+    val glassEdgeTop: Color,
+    val glassEdgeBottom: Color,
+    /** Fill for "on" states and the selected search result. */
+    val selected: Color,
+    val onSelected: Color,
     val accent: Color,
+    val isDark: Boolean,
 )
 
 private val DarkLaminar = LaminarColors(
-    content = Color(0xFFF5F1EA),
-    muted = Color(0xB3F5F1EA),
-    line = Color(0xCCF5F1EA),
-    scrimTop = Color(0x80000000),
-    scrimBottom = Color(0xA6000000),
-    sheet = Color(0xF2141210),
-    chip = Color(0x26FFFFFF),
-    accent = Retro.Mustard,
+    content = Color(0xFFFFFFFF),
+    muted = Color(0xB3FFFFFF),
+    faint = Color(0x66FFFFFF),
+    scrimTop = Color(0x33000000),
+    scrimBottom = Color(0x66000000),
+    overlayScrim = Color(0x8C000000),
+    glassTop = Color(0x2EFFFFFF),
+    glassBottom = Color(0x14FFFFFF),
+    glassEdgeTop = Color(0x66FFFFFF),
+    glassEdgeBottom = Color(0x14FFFFFF),
+    selected = Color(0xF2FFFFFF),
+    onSelected = Color(0xFF111111),
+    accent = Color(0xFF0A84FF),
+    isDark = true,
 )
 
 private val LightLaminar = LaminarColors(
-    content = Color(0xFF1C1814),
-    muted = Color(0xB31C1814),
-    line = Color(0xCC1C1814),
-    scrimTop = Color(0x99FFFDF8),
-    scrimBottom = Color(0xC7FFFDF8),
-    sheet = Color(0xF7FBF8F2),
-    chip = Color(0x1F000000),
-    accent = Retro.MustardDeep,
+    content = Color(0xFF111111),
+    muted = Color(0xA6111111),
+    faint = Color(0x59111111),
+    scrimTop = Color(0x26FFFFFF),
+    scrimBottom = Color(0x4DFFFFFF),
+    overlayScrim = Color(0x99F2F2F7),
+    glassTop = Color(0x99FFFFFF),
+    glassBottom = Color(0x66FFFFFF),
+    glassEdgeTop = Color(0xE6FFFFFF),
+    glassEdgeBottom = Color(0x33FFFFFF),
+    selected = Color(0xF2111111),
+    onSelected = Color(0xFFFFFFFF),
+    accent = Color(0xFF007AFF),
+    isDark = false,
 )
 
 val LocalLaminarColors = staticCompositionLocalOf { DarkLaminar }
 
-val BorderWidth = 1.5.dp
+/** Corner radii following iOS-style continuous, generous rounding. */
+object Radii {
+    val card = RoundedCornerShape(26.dp)
+    val pill = RoundedCornerShape(50)
+    val dock = RoundedCornerShape(34.dp)
+    val sheet = RoundedCornerShape(30.dp)
+    val row = RoundedCornerShape(16.dp)
+}
+
+/**
+ * Glass material: translucent gradient fill + hairline gradient edge. Pure drawing (no blur
+ * of content), so it's cheap enough for every home-screen surface.
+ */
+fun Modifier.glass(colors: LaminarColors, shape: Shape = Radii.card): Modifier = this
+    .clip(shape)
+    .background(Brush.verticalGradient(listOf(colors.glassTop, colors.glassBottom)), shape)
+    .border(0.75.dp, Brush.verticalGradient(listOf(colors.glassEdgeTop, colors.glassEdgeBottom)), shape)
+
+private val baseTypography = Typography()
+
+/** Clean sans typography with slightly tighter tracking, iOS-like. */
+private val LaminarTypography = Typography(
+    displaySmall = baseTypography.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+    headlineMedium = baseTypography.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+    titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+    titleMedium = baseTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    bodyLarge = baseTypography.bodyLarge.copy(letterSpacing = 0.sp),
+    bodyMedium = baseTypography.bodyMedium.copy(letterSpacing = 0.sp),
+    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
+)
 
 @Composable
 fun LaminarTheme(content: @Composable () -> Unit) {
@@ -68,22 +129,24 @@ fun LaminarTheme(content: @Composable () -> Unit) {
     val laminar = if (dark) DarkLaminar else LightLaminar
     val scheme = if (dark) {
         darkColorScheme(
-            primary = Retro.Mustard,
-            onPrimary = Retro.Brown,
-            surface = Color(0xFF1B1916),
-            onSurface = laminar.content,
-            surfaceContainerHigh = Color(0xFF26231F),
+            primary = laminar.accent,
+            onPrimary = Color.White,
+            surface = Color(0xFF1C1C1E),
+            onSurface = Color.White,
+            surfaceContainerHigh = Color(0xFF2C2C2E),
+            surfaceContainer = Color(0xFF1C1C1E),
         )
     } else {
         lightColorScheme(
-            primary = Retro.MustardDeep,
+            primary = laminar.accent,
             onPrimary = Color.White,
-            surface = Color(0xFFFBF8F2),
-            onSurface = laminar.content,
-            surfaceContainerHigh = Color(0xFFF1ECE2),
+            surface = Color(0xFFF2F2F7),
+            onSurface = Color(0xFF111111),
+            surfaceContainerHigh = Color(0xFFFFFFFF),
+            surfaceContainer = Color(0xFFFFFFFF),
         )
     }
     CompositionLocalProvider(LocalLaminarColors provides laminar) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = LaminarTypography, content = content)
     }
 }

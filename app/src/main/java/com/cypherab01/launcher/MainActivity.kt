@@ -3,6 +3,7 @@ package com.cypherab01.launcher
 import android.Manifest
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -13,6 +14,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -21,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,14 +37,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cypherab01.launcher.data.AppEntry
 import com.cypherab01.launcher.data.Slot
 import com.cypherab01.launcher.data.SlotRow
+import com.cypherab01.launcher.ui.AppOptionsDialog
 import com.cypherab01.launcher.ui.SlotEditDialog
 import com.cypherab01.launcher.ui.SlotIndexPicker
-import com.cypherab01.launcher.ui.drawer.AppDrawer
-import com.cypherab01.launcher.ui.drawer.AppOptionsDialog
 import com.cypherab01.launcher.ui.gate.CodeGateScreen
 import com.cypherab01.launcher.ui.home.HomeScreen
-import com.cypherab01.launcher.ui.settings.PermissionActions
+import com.cypherab01.launcher.ui.search.SearchOverlay
+import com.cypherab01.launcher.ui.settings.SettingsCallbacks
 import com.cypherab01.launcher.ui.settings.SettingsScreen
+import com.cypherab01.launcher.ui.setup.OnboardingScreen
+import com.cypherab01.launcher.ui.setup.PermissionActions
 import com.cypherab01.launcher.ui.theme.LaminarTheme
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 
@@ -55,8 +61,19 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
-            LaminarTheme { LauncherRoot(vm, resumeTick) }
+            LaminarTheme { LauncherRoot(vm, resumeTick, ::setWallpaperBlur) }
         }
+    }
+
+    /**
+     * Blurs the wallpaper behind the window (Android 12+, when the device allows cross-window
+     * blur — it's off in battery saver and on some low-end devices). This is what turns the
+     * translucent overlays into real frosted glass. Below that, the scrim alone keeps text legible.
+     */
+    private fun setWallpaperBlur(radiusPx: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (!windowManager.isCrossWindowBlurEnabled) return
+        window.setBackgroundBlurRadius(radiusPx)
     }
 
     override fun onStart() {
@@ -79,15 +96,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Home pressed while Laminar is already in front: return to the plain home screen.
+        // Home pressed while Laminar is already in front: return to the plain home page.
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             vm.onHomePressed()
         }
     }
 }
 
+private const val BLUR_RADIUS_PX = 80
+
 @Composable
-private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
+private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int, setBlur: (Int) -> Unit) {
     val context = LocalContext.current
     val colors = LocalLaminarColors.current
     val overlay by vm.overlay.collectAsStateWithLifecycle()
@@ -97,6 +116,7 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val appsByKey by vm.appsByKey.collectAsStateWithLifecycle()
     val actionStates by vm.actionStates.collectAsStateWithLifecycle()
+    val usageByPackage by vm.usageByPackage.collectAsStateWithLifecycle()
 
     var editingSlot by remember { mutableStateOf<Pair<SlotRow, Int>?>(null) }
     var appOptions by remember { mutableStateOf<AppEntry?>(null) }
@@ -104,6 +124,15 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
     // Keep the last gated app so the code screen can animate out after it clears.
     var lastGated by remember { mutableStateOf<AppEntry?>(null) }
     if (gated != null) lastGated = gated
+
+    // Animate the wallpaper blur in/out with the overlays (radius changes are cheap on 12+).
+    val blurred = overlay != Overlay.NONE || !settings.onboarded
+    val blur = remember { Animatable(0f) }
+    LaunchedEffect(blurred) {
+        blur.animateTo(if (blurred) BLUR_RADIUS_PX.toFloat() else 0f, tween(220)) {
+            setBlur(value.toInt())
+        }
+    }
 
     fun start(intent: Intent) {
         runCatching { context.startActivity(intent) }
@@ -116,6 +145,17 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
     }
     val requestCalendar = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) }
     val requestLocation = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+    val permissionActions = remember {
+        PermissionActions(
+            defaultHome = { start(vm.defaultHomeIntent()) },
+            usageAccess = { start(vm.usageAccessIntent()) },
+            calendar = requestCalendar,
+            location = requestLocation,
+            notificationAccess = { start(vm.notificationAccessIntent()) },
+            accessibility = { start(vm.accessibilityIntent()) },
+            writeSettings = { start(vm.writeSettingsIntent()) },
+        )
+    }
 
     BackHandler(enabled = gated != null || overlay != Overlay.NONE) {
         if (gated != null) vm.onGateDismissed() else vm.closeOverlay()
@@ -130,21 +170,23 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
             vm = vm,
             resumeTick = resumeTick,
             onEditSlot = { row, i -> editingSlot = row to i },
+            onAppLongPress = { appOptions = it },
             onRequestCalendar = requestCalendar,
             onRequestLocation = requestLocation,
             onOpenUsageAccess = { start(vm.usageAccessIntent()) },
         )
 
         AnimatedVisibility(
-            visible = overlay == Overlay.DRAWER,
-            enter = slideInVertically { it / 3 } + fadeIn(),
-            exit = slideOutVertically { it / 3 } + fadeOut(),
+            visible = overlay == Overlay.SEARCH,
+            enter = fadeIn() + slideInVertically { it / 8 },
+            exit = fadeOut() + slideOutVertically { it / 8 },
         ) {
-            AppDrawer(
+            SearchOverlay(
                 apps = apps,
-                autoKeyboard = settings.autoKeyboard,
+                usageMs = usageByPackage,
                 onLaunch = vm::launch,
                 onLongPress = { appOptions = it },
+                onWebSearch = vm::webSearch,
                 onClose = vm::closeOverlay,
             )
         }
@@ -154,19 +196,22 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
                 settings = settings,
                 permissions = permissions,
                 apps = apps,
-                actions = PermissionActions(
-                    defaultHome = { start(vm.defaultHomeIntent()) },
-                    usageAccess = { start(vm.usageAccessIntent()) },
-                    calendar = requestCalendar,
-                    location = requestLocation,
-                    notificationAccess = { start(vm.notificationAccessIntent()) },
-                    accessibility = { start(vm.accessibilityIntent()) },
-                    writeSettings = { start(vm.writeSettingsIntent()) },
+                appsByKey = appsByKey,
+                actionStates = actionStates,
+                actions = permissionActions,
+                callbacks = SettingsCallbacks(
+                    onSetClock = vm::setClock,
+                    onSetCount = vm::setCount,
+                    onSwap = vm::swapSlots,
+                    onEditSlot = { row, i -> editingSlot = row to i },
+                    onSetWidget = vm::setWidgetVisible,
+                    onUngate = { vm.setGated(it, false) },
+                    onRunSetup = {
+                        vm.closeOverlay()
+                        vm.setOnboarded(false)
+                    },
+                    onClose = vm::closeOverlay,
                 ),
-                onSetClock = vm::setClock,
-                onSetAutoKeyboard = vm::setAutoKeyboard,
-                onUngate = { vm.setGated(it, false) },
-                onClose = vm::closeOverlay,
             )
         }
 
@@ -183,11 +228,19 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
                 onDismiss = vm::onGateDismissed,
             )
         }
+
+        AnimatedVisibility(visible = !settings.onboarded, enter = fadeIn(), exit = fadeOut()) {
+            OnboardingScreen(
+                status = permissions,
+                actions = permissionActions,
+                onFinish = { vm.setOnboarded(true) },
+            )
+        }
     }
 
     editingSlot?.let { (row, index) ->
         SlotEditDialog(
-            title = if (row == SlotRow.DOCK) "Dock slot ${index + 1}" else "Action slot ${index + 1}",
+            title = if (row == SlotRow.DOCK) "Essential app ${index + 1}" else "Widget button ${index + 1}",
             apps = apps,
             onSet = { slot: Slot ->
                 vm.setSlot(row, index, slot)
@@ -212,7 +265,7 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int) {
 
     pinning?.let { (app, row) ->
         SlotIndexPicker(
-            title = if (row == SlotRow.DOCK) "Put ${app.label} in dock" else "Put ${app.label} in actions row",
+            title = if (row == SlotRow.DOCK) "Add to essential apps" else "Add to widget row",
             slots = settings.row(row),
             appsByKey = appsByKey,
             states = actionStates,

@@ -15,6 +15,8 @@ import com.cypherab01.launcher.data.AppRepository
 import com.cypherab01.launcher.data.CalendarEvent
 import com.cypherab01.launcher.data.CalendarRepository
 import com.cypherab01.launcher.data.CalendarState
+import com.cypherab01.launcher.data.HomeWidget
+import com.cypherab01.launcher.ui.apps.AppIndex
 import com.cypherab01.launcher.data.Prefs
 import com.cypherab01.launcher.data.QuickAction
 import com.cypherab01.launcher.data.Slot
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,7 +51,8 @@ data class PermissionStatus(
     val writeSettings: Boolean = false,
 )
 
-enum class Overlay { NONE, DRAWER, SETTINGS }
+/** What's layered over the home page. Only one at a time. */
+enum class Overlay { NONE, SEARCH, APPS, SETTINGS }
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
@@ -71,8 +75,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         list.associateBy { it.key }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    /** A–Z rows + letter positions for the rail; rebuilt off the main thread when apps change. */
+    val appIndex: StateFlow<AppIndex> = apps.map { AppIndex.build(it) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppIndex.build(emptyList()))
+
     private val _usage = MutableStateFlow<UsageSummary?>(null)
     val usage = _usage.asStateFlow()
+
+    /** Minutes per package today; used to rank search ties and suggest apps. */
+    val usageByPackage: StateFlow<Map<String, Long>> = _usage.map { it?.perPackageMs ?: emptyMap() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     private val _calendar = MutableStateFlow<CalendarState>(CalendarState.Events(emptyList()))
     val calendar = _calendar.asStateFlow()
@@ -135,7 +148,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Navigation -------------------------------------------------------------------------
 
-    fun openDrawer() { _overlay.value = Overlay.DRAWER }
+    fun openSearch() { _overlay.value = Overlay.SEARCH }
+    fun openApps() { _overlay.value = Overlay.APPS }
     fun openSettings() { _overlay.value = Overlay.SETTINGS }
     fun closeOverlay() { _overlay.value = Overlay.NONE }
 
@@ -189,7 +203,20 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setSlot(row: SlotRow, index: Int, slot: Slot) = prefs.setSlot(row, index, slot)
     fun setGated(packageName: String, gated: Boolean) = prefs.setGated(packageName, gated)
     fun setClock(zoneId: String, label: String) = prefs.setClock(zoneId, label)
-    fun setAutoKeyboard(enabled: Boolean) = prefs.setAutoKeyboard(enabled)
+    fun setCount(row: SlotRow, count: Int) = prefs.setCount(row, count)
+    fun swapSlots(row: SlotRow, from: Int, to: Int) = prefs.swapSlots(row, from, to)
+    fun setWidgetVisible(widget: HomeWidget, visible: Boolean) = prefs.setWidgetVisible(widget, visible)
+    fun setOnboarded(done: Boolean) = prefs.setOnboarded(done)
+
+    fun webSearch(query: String) {
+        val intent = Intent(Intent.ACTION_WEB_SEARCH)
+            .putExtra(android.app.SearchManager.QUERY, query)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val fallback = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(intent) }.recoverCatching { ctx.startActivity(fallback) }
+        _overlay.value = Overlay.NONE
+    }
 
     // --- Calendar ---------------------------------------------------------------------------
 
