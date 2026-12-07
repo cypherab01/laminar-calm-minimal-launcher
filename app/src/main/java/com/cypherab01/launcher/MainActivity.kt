@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -24,6 +25,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cypherab01.launcher.data.AppEntry
+import com.cypherab01.launcher.data.BackgroundStyle
 import com.cypherab01.launcher.data.Slot
 import com.cypherab01.launcher.data.SlotRow
 import com.cypherab01.launcher.ui.AppOptionsDialog
@@ -49,6 +52,8 @@ import com.cypherab01.launcher.ui.setup.OnboardingScreen
 import com.cypherab01.launcher.ui.setup.PermissionActions
 import com.cypherab01.launcher.ui.theme.LaminarTheme
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
+import com.cypherab01.launcher.ui.theme.MeshBackground
+import com.cypherab01.launcher.ui.theme.palette
 
 class MainActivity : ComponentActivity() {
     private val vm: LauncherViewModel by viewModels()
@@ -61,7 +66,19 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
-            LaminarTheme { LauncherRoot(vm, resumeTick, ::setWallpaperBlur) }
+            LaminarTheme {
+                // Over a raw system wallpaper, overlays need a heavier scrim (blur may be unavailable).
+                val settings by vm.settings.collectAsStateWithLifecycle()
+                val base = LocalLaminarColors.current
+                val colors = if (settings.background == BackgroundStyle.SYSTEM) {
+                    base.copy(overlayScrim = base.overlayScrim.copy(alpha = 0.6f))
+                } else {
+                    base
+                }
+                CompositionLocalProvider(LocalLaminarColors provides colors) {
+                    LauncherRoot(vm, resumeTick, ::setWallpaperBlur, ::setShowWallpaper)
+                }
+            }
         }
     }
 
@@ -74,6 +91,12 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         if (!windowManager.isCrossWindowBlurEnabled) return
         window.setBackgroundBlurRadius(radiusPx)
+    }
+
+    /** Built-in backgrounds draw their own gradient, so the system wallpaper isn't composited at all. */
+    private fun setShowWallpaper(show: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
+        if (show) window.addFlags(flag) else window.clearFlags(flag)
     }
 
     override fun onStart() {
@@ -106,7 +129,12 @@ class MainActivity : ComponentActivity() {
 private const val BLUR_RADIUS_PX = 80
 
 @Composable
-private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int, setBlur: (Int) -> Unit) {
+private fun LauncherRoot(
+    vm: LauncherViewModel,
+    resumeTick: Int,
+    setBlur: (Int) -> Unit,
+    setShowWallpaper: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val colors = LocalLaminarColors.current
     val overlay by vm.overlay.collectAsStateWithLifecycle()
@@ -125,8 +153,14 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int, setBlur: (Int) 
     var lastGated by remember { mutableStateOf<AppEntry?>(null) }
     if (gated != null) lastGated = gated
 
+    val dark = colors.isDark
+    val mesh = settings.background.palette(dark)
+    val useWallpaper = mesh == null
+    LaunchedEffect(useWallpaper) { setShowWallpaper(useWallpaper) }
+
     // Animate the wallpaper blur in/out with the overlays (radius changes are cheap on 12+).
-    val blurred = overlay != Overlay.NONE || !settings.onboarded
+    // Only meaningful with the system wallpaper; built-in backgrounds are already soft.
+    val blurred = useWallpaper && (overlay != Overlay.NONE || !settings.onboarded)
     val blur = remember { Animatable(0f) }
     LaunchedEffect(blurred) {
         blur.animateTo(if (blurred) BLUR_RADIUS_PX.toFloat() else 0f, tween(220)) {
@@ -161,11 +195,14 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int, setBlur: (Int) 
         if (gated != null) vm.onGateDismissed() else vm.closeOverlay()
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(colors.scrimTop, colors.scrimBottom))),
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        if (mesh != null) {
+            MeshBackground(mesh, Modifier.fillMaxSize())
+        } else {
+            // Light scrim keeps text legible on any wallpaper.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.scrimTop, colors.scrimBottom))))
+        }
+
         HomeScreen(
             vm = vm,
             resumeTick = resumeTick,
@@ -205,6 +242,7 @@ private fun LauncherRoot(vm: LauncherViewModel, resumeTick: Int, setBlur: (Int) 
                     onSwap = vm::swapSlots,
                     onEditSlot = { row, i -> editingSlot = row to i },
                     onSetWidget = vm::setWidgetVisible,
+                    onSetBackground = vm::setBackground,
                     onUngate = { vm.setGated(it, false) },
                     onRunSetup = {
                         vm.closeOverlay()

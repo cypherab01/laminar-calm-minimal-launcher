@@ -43,11 +43,16 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `ui/setup/OnboardingScreen.kt` | First-run guide, `PillButton` |
 | `ui/gate/CodeGateScreen.kt` | Retro code screen |
 | `ui/Components.kt` | `SlotView`, `GlassSearchField`, dialogs, `searchApps`/`matchRank` |
-| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()`, `Radii`, typography, `Retro` palette |
+| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` / `glassInset()`, `LocalInsideGlass`, `Radii`, typography, `Retro` palette |
+| `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette()`, `MeshBackground` (cached radial-gradient mesh) |
 | `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion; durations/times |
 
 ## Conventions
-- **Glass**: use `Modifier.glass(colors, shape)` for any surface over the wallpaper; text colours from `LocalLaminarColors`
+- **No stacked translucency**: only one translucent layer may be over the home page; `HomeScreen` fades its widgets out
+  when `overlay != NONE`. Inside a glass container, provide `LocalInsideGlass = true` and use `glassInset` for nested controls.
+- **Backgrounds**: built-in styles clear `FLAG_SHOW_WALLPAPER` (`MainActivity.setShowWallpaper`) and draw `MeshBackground`;
+  wallpaper blur is only applied for `BackgroundStyle.SYSTEM`.
+- **Glass**: use `Modifier.glass(colors, shape)` for any surface over the background; text colours from `LocalLaminarColors`
   (`content` / `muted` / `faint`), "on" states use `selected` / `onSelected`. Dialogs use Material surfaces.
 - **New setting**: add to `LauncherSettings` + `Prefs` (read/write) + a row in `SettingsScreen`.
 - **New widget-button action**: `QuickAction` entry → branch in `QuickActions.run` → icon in `Components.kt` (`QuickAction.icon`).
@@ -58,5 +63,5 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
-- v0.2.0: compiles, 10 unit tests pass, lint has no errors. **Not yet run on a device or emulator**, so check
-  the rail wave, search keyboard focus, wallpaper blur (Android 12+) and the setup guide by hand.
+- v0.2.1: compiles, 10 unit tests pass, lint has no errors. **Not yet run on a device or emulator**, so check
+  the rail wave, search keyboard focus, wallpaper blur (Android 12+), background switching and the setup guide by hand.

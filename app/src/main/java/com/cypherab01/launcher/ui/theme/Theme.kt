@@ -62,7 +62,7 @@ private val DarkLaminar = LaminarColors(
     faint = Color(0x66FFFFFF),
     scrimTop = Color(0x33000000),
     scrimBottom = Color(0x66000000),
-    overlayScrim = Color(0x8C000000),
+    overlayScrim = Color(0x66000000),
     glassTop = Color(0x2EFFFFFF),
     glassBottom = Color(0x14FFFFFF),
     glassEdgeTop = Color(0x66FFFFFF),
@@ -79,7 +79,7 @@ private val LightLaminar = LaminarColors(
     faint = Color(0x59111111),
     scrimTop = Color(0x26FFFFFF),
     scrimBottom = Color(0x4DFFFFFF),
-    overlayScrim = Color(0x99F2F2F7),
+    overlayScrim = Color(0x66F2F2F7),
     glassTop = Color(0x99FFFFFF),
     glassBottom = Color(0x66FFFFFF),
     glassEdgeTop = Color(0xE6FFFFFF),
@@ -109,6 +109,17 @@ fun Modifier.glass(colors: LaminarColors, shape: Shape = Radii.card): Modifier =
     .clip(shape)
     .background(Brush.verticalGradient(listOf(colors.glassTop, colors.glassBottom)), shape)
     .border(0.75.dp, Brush.verticalGradient(listOf(colors.glassEdgeTop, colors.glassEdgeBottom)), shape)
+
+/**
+ * Fill for controls that sit *inside* a glass surface. Stacking glass on glass multiplies
+ * the translucency and looks muddy, so nested controls use one flat, subtle tint instead.
+ */
+fun Modifier.glassInset(colors: LaminarColors, shape: Shape = Radii.pill): Modifier = this
+    .clip(shape)
+    .background(colors.content.copy(alpha = if (colors.isDark) 0.10f else 0.06f), shape)
+
+/** True inside a glass container (settings groups, dialogs): nested controls use [glassInset]. */
+val LocalInsideGlass = staticCompositionLocalOf { false }
 
 private val baseTypography = Typography()
 

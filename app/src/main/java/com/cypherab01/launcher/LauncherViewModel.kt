@@ -15,6 +15,7 @@ import com.cypherab01.launcher.data.AppRepository
 import com.cypherab01.launcher.data.CalendarEvent
 import com.cypherab01.launcher.data.CalendarRepository
 import com.cypherab01.launcher.data.CalendarState
+import com.cypherab01.launcher.data.BackgroundStyle
 import com.cypherab01.launcher.data.HomeWidget
 import com.cypherab01.launcher.ui.apps.AppIndex
 import com.cypherab01.launcher.data.Prefs
@@ -207,6 +208,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun swapSlots(row: SlotRow, from: Int, to: Int) = prefs.swapSlots(row, from, to)
     fun setWidgetVisible(widget: HomeWidget, visible: Boolean) = prefs.setWidgetVisible(widget, visible)
     fun setOnboarded(done: Boolean) = prefs.setOnboarded(done)
+    fun setBackground(style: BackgroundStyle) = prefs.setBackground(style)
 
     fun webSearch(query: String) {
         val intent = Intent(Intent.ACTION_WEB_SEARCH)

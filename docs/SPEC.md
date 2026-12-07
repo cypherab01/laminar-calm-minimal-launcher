@@ -22,11 +22,22 @@ Laminar is an Android home-screen launcher that fuses the minimal, list-first fe
 | 2026-12-07 | Rows (v0.2) | Two rows, each **4, 5 or 6 slots** (set separately). Any slot holds an **app or an action**; slots can be relocated |
 | 2026-12-07 | Visual style (v0.2) | **iOS-like glass**: translucent gradient surfaces, hairline bright edges, large radii, wallpaper blur behind overlays. The code screen keeps its retro mustard look from the sketch |
 | 2026-12-07 | First run (v0.2) | Guided, one-permission-per-screen setup; skippable; re-runnable from Settings |
+| 2026-12-07 | Background (v0.2.1) | Built-in **mesh-gradient backgrounds** (Aurora default, Ocean, Ember, Graphite; light + dark variants) for a consistent glass look; system wallpaper remains an option |
+| 2026-12-07 | Layering (v0.2.1) | Never stack translucent layers: home widgets fade out fully under any overlay; controls nested in glass use a flat inset tint, not more glass |
 | always | Performance | Pre-rendered icon bitmaps, A–Z index built off the main thread, rail wave drawn in the draw phase only (no recomposition per frame), no image/blur work on the home page itself |
 
 ---
 
 ## Current behaviour (v0.2)
+
+### Background
+Settings → Background: **Aurora** (default), **Ocean**, **Ember**, **Graphite** are soft mesh gradients drawn by Laminar
+(each has a light and a dark variant that follows the system theme). With these, the system wallpaper isn't composited at all.
+**Wallpaper** uses the phone's wallpaper with a light scrim, blurred behind overlays on Android 12+.
+
+### Layering rule
+Only one translucent layer at a time: when search, the app list, settings or the setup guide is open, the home widgets fade
+out completely (the A–Z rail stays while browsing apps). Controls inside a glass panel use a flat inset tint.
 
 ### Home page (single page, top → bottom)
 Each widget can be switched off in Settings → Widgets.
@@ -83,6 +94,7 @@ Retro mustard/brown screen before gated apps: app icon + name, `Xm today`, rando
 (`1–9 / CLR / 0 / ⌫`), `NOT NOW`. Correct → launches; wrong → shake + new code.
 
 ### Settings (long-press home), iOS-style grouped glass sections
+- **Background**: swatches for the built-in backgrounds + Wallpaper.
 - **Essential apps**: slots 4/5/6 (segmented control) + row editor (tap slot → ← Change →).
 - **Widget buttons**: same controls for the top row.
 - **Widgets**: switches for Date & weather, Clock & usage, Today, Media; world-clock city.
@@ -109,6 +121,7 @@ notification listener (service), accessibility (service).
 ---
 
 ## Backlog (not started)
+- Apply the selected built-in background as the phone's wallpaper/lock screen too (`WallpaperManager.setBitmap`).
 - Drag-and-drop slot relocation directly on the home page (today: Settings row editor).
 - Slide finger from the rail onto an app and release to open (full Niagara gesture).
 - Code gate everywhere (accessibility foreground detection), per-app daily limits.

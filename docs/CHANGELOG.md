@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-07
+- Built-in glass-friendly mesh backgrounds (Aurora/Ocean/Ember/Graphite, light + dark) with a picker in Settings.
+  The system wallpaper is still available as "Wallpaper".
+- Fixed opacity overlap:
+  - Home widgets now fade out completely under search, the app list, settings and the setup guide.
+  - Controls nested inside glass panels use a flat inset tint instead of another glass layer.
+  - The overlay scrim is lighter with built-in backgrounds and heavier over a raw wallpaper.
+
 ## 0.2.0 — 2026-12-07
 - **One page**: removed the full-screen app drawer.
   - Swipe up opens an in-page search: the keyboard opens at once, the best match is auto-selected and Enter opens it.
