@@ -7,7 +7,17 @@
 ```
 Before every release: bump `versionCode` (+1 or more, never reuse) and `versionName` in `app/build.gradle.kts`,
 add a `docs/CHANGELOG.md` entry, and run `./gradlew :app:testDebugUnitTest :app:lintDebug`.
-Release builds use R8 (`optimization { enable = true }`) and are about 2 MB.
+Release builds use **full** R8 (`optimization { enable = true }`) and are about 1.8 MB. Don't add `packageScope`
+(R8 partial mode): in 1.0.0 it moved a package-private kotlin-stdlib class (`CollectionsKt__MutableCollectionsJVMKt`) out
+of its package and the app crashed at startup with `IllegalAccessError`. The app's only reflection targets a framework class.
+
+### Always try the release build on a phone before sharing it
+Debug builds don't run R8, so they can't catch problems like that. A phone with the debug build can't install the release
+over it (different signing key), and uninstalling would wipe the layout. Instead, install a side-by-side copy: temporarily add
+`applicationIdSuffix = ".rtest"` to the `release` block, run `assembleRelease`, `adb install` it, try it, then
+`adb uninstall com.cypherab01.laminar.rtest` and revert the line. Note that installing any extra launcher makes Android
+forget the default home app, so press Home and pick Laminar again afterwards. Crash logs: `adb logcat -b crash`. Decode
+obfuscated stack traces with `app/build/outputs/mapping/release/mapping.txt` (keep it for every release you ship; Play does this automatically).
 
 ## Signing (upload key)
 - Key: `~/keystores/laminar-upload.jks` (alias `laminar-upload`, RSA 4096, valid ~27 years).

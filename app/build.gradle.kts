@@ -13,13 +13,13 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.cypherab01.launcher"
+    namespace = "com.cypherab01.laminar"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.cypherab01.launcher"
+        applicationId = "com.cypherab01.laminar"
         minSdk = 26
         targetSdk = 37
         versionCode = 100
@@ -42,9 +42,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
+            // Full R8 (whole app). The partial mode (packageScope = androidx/kotlin/kotlinx only) moved a
+            // package-private kotlin-stdlib class out of its package: IllegalAccessError at startup in 1.0.0.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
