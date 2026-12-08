@@ -180,6 +180,8 @@ Open it from search (last row of the A–Z list, or type `settings`), or drag it
 ### First-run setup guide
 Welcome → one card per missing permission (why it's needed, **Allow** / **Not now**) → "You're all set".
 Granted permissions are skipped; the guide moves on by itself after you return from a system settings page.
+Default home app: Android 10+ shows the system "Set as default home app" dialog (launched for a result); if Android
+refuses to show it (declined twice before) or below Android 10, the Default home app settings page opens instead.
 Order: default home app, usage access, calendar, location, notification access, accessibility, modify system settings.
 
 ### Permissions used

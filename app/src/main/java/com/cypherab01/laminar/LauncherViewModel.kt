@@ -148,6 +148,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private fun isDefaultHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = ctx.getSystemService(RoleManager::class.java)
+            if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) return roles.isRoleHeld(RoleManager.ROLE_HOME)
+        }
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val resolved = ctx.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
         return resolved?.activityInfo?.packageName == ctx.packageName
@@ -255,12 +259,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Permission screens -----------------------------------------------------------------
 
-    fun defaultHomeIntent(): Intent =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ctx.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME)
-        } else {
-            Intent(Settings.ACTION_HOME_SETTINGS)
-        }
+    /**
+     * Android 10+: the "Set as default home app" dialog. It must be launched **for a result**
+     * (the dialog needs the calling app; a plain startActivity is closed instantly). Null below
+     * Android 10 or when the role isn't available: use [homeSettingsIntent].
+     */
+    fun defaultHomeRoleIntent(): Intent? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val roles = ctx.getSystemService(RoleManager::class.java) ?: return null
+        return if (roles.isRoleAvailable(RoleManager.ROLE_HOME)) roles.createRequestRoleIntent(RoleManager.ROLE_HOME) else null
+    }
+
+    /** System "Default home app" settings page: the fallback when the dialog can't be shown. */
+    fun homeSettingsIntent() = Intent(Settings.ACTION_HOME_SETTINGS)
 
     fun usageAccessIntent() = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
     fun notificationAccessIntent() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
