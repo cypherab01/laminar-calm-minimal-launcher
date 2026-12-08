@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.BrightnessMedium
 import androidx.compose.material.icons.outlined.Cloud
@@ -67,12 +68,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import com.cypherab01.launcher.data.AppEntry
 import com.cypherab01.launcher.data.AppKey
+import com.cypherab01.launcher.data.GlanceCard
 import com.cypherab01.launcher.data.QuickAction
 import com.cypherab01.launcher.data.Slot
 import com.cypherab01.launcher.system.ActionStates
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 import com.cypherab01.launcher.ui.theme.glass
 import com.cypherab01.launcher.ui.theme.glassInset
+import androidx.compose.ui.graphics.graphicsLayer
 import com.cypherab01.launcher.ui.theme.LocalInsideGlass
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -94,49 +97,69 @@ fun weatherIcon(code: Int): ImageVector = when (code) {
     else -> Icons.Outlined.Cloud
 }
 
+/** WMO weather code → short condition name. */
+fun weatherLabel(code: Int): String = when (code) {
+    0 -> "Clear"
+    1 -> "Mostly clear"
+    2 -> "Partly cloudy"
+    3 -> "Cloudy"
+    45, 48 -> "Fog"
+    in 51..57 -> "Drizzle"
+    in 61..67, in 80..82 -> "Rain"
+    in 71..77, 85, 86 -> "Snow"
+    in 95..99 -> "Storm"
+    else -> "Weather"
+}
+
 @Composable
 fun AppIcon(app: AppEntry, size: Dp, modifier: Modifier = Modifier) {
     Image(bitmap = app.icon, contentDescription = app.label, modifier = modifier.size(size))
 }
 
-/** Slot size for a row of [count] slots (keeps 6 slots fitting on narrow phones). */
-fun slotSize(count: Int): Dp = when {
-    count >= 6 -> 46.dp
+/** Icon size in the dock for [count] items (6 still fit on narrow phones). */
+fun dockIconSize(count: Int): Dp = when {
+    count >= 6 -> 48.dp
     count == 5 -> 52.dp
     else -> 56.dp
 }
 
 /**
- * One slot of the actions row or dock. Apps render their icon; actions render a glass
- * circle that turns solid when the action is "on" (iOS Control Center style).
+ * One placed item (home grid or dock). Apps render their icon; widget buttons render a glass
+ * circle that turns solid when "on" (iOS Control Center style).
+ *
+ * [ghost] draws the Pixel-style drop preview: a soft outline with a faint copy of the icon,
+ * showing where the dragged item will land.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SlotView(
+fun ItemIcon(
     slot: Slot,
     appsByKey: Map<AppKey, AppEntry>,
     states: ActionStates,
     size: Dp,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    ghost: Boolean = false,
 ) {
     val colors = LocalLaminarColors.current
-    val base = modifier
-        .size(size)
-        .clip(CircleShape)
-        .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    when (slot) {
-        is Slot.App -> {
-            val app = appsByKey[slot.key]
-            if (app != null) {
-                Box(base, contentAlignment = Alignment.Center) { AppIcon(app, size) }
-            } else {
-                EmptySlot(base)
+    if (ghost) {
+        val shape = RoundedCornerShape(size * 0.3f)
+        Box(
+            modifier
+                .size(size)
+                .background(colors.content.copy(alpha = 0.10f), shape)
+                .border(1.5.dp, colors.content.copy(alpha = 0.45f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.graphicsLayer { alpha = 0.35f }) {
+                ItemIcon(slot, appsByKey, states, size * 0.78f)
             }
         }
+        return
+    }
+    when (slot) {
+        is Slot.App -> appsByKey[slot.key]?.let { AppIcon(it, size, modifier) } ?: Spacer(modifier.size(size))
         is Slot.Action -> {
             val active = states.isActive(slot.action)
+            val base = modifier.size(size).clip(CircleShape)
             val idle = if (LocalInsideGlass.current) base.glassInset(colors, CircleShape) else base.glass(colors, CircleShape)
             Box(
                 if (active) base.background(colors.selected, CircleShape) else idle,
@@ -150,16 +173,15 @@ fun SlotView(
                 )
             }
         }
-        Slot.Empty -> EmptySlot(base)
+        Slot.Empty -> Spacer(modifier.size(size))
     }
 }
 
-@Composable
-private fun EmptySlot(modifier: Modifier) {
-    val colors = LocalLaminarColors.current
-    Box(modifier.border(1.dp, colors.faint, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(Icons.Outlined.Add, contentDescription = "Empty slot", tint = colors.faint)
-    }
+/** Label under a home-grid item. */
+fun Slot.label(appsByKey: Map<AppKey, AppEntry>): String = when (this) {
+    is Slot.App -> appsByKey[key]?.label.orEmpty()
+    is Slot.Action -> action.short
+    Slot.Empty -> ""
 }
 
 /** Glass search field used by the home search and pickers. */
@@ -256,124 +278,44 @@ fun DialogRow(
     }
 }
 
-/** Searchable list of apps. */
+/** Choose what glance card [index] (0–2) shows. */
 @Composable
-fun AppPickerDialog(apps: List<AppEntry>, onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
-    var query by remember { mutableStateOf("") }
-    LaminarDialog("Choose app", onDismiss) {
-        PlainSearchField(query, { query = it })
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.heightIn(max = 420.dp)) {
-            items(searchApps(apps, query), key = { it.key.encode() }) { app ->
-                DialogRow(app.label, leading = { AppIcon(app, 32.dp) }, onClick = { onPick(app) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlainSearchField(value: String, onValueChange: (String) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text("Search", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
-            BasicTextField(
-                value, onValueChange, singleLine = true,
-                textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth(),
+fun GlanceCardDialog(index: Int, current: GlanceCard, onPick: (GlanceCard) -> Unit, onDismiss: () -> Unit) {
+    LaminarDialog("Card ${index + 1}", onDismiss) {
+        GlanceCard.entries.forEach { card ->
+            DialogRow(
+                card.label,
+                trailing = if (card == current) {
+                    { Icon(Icons.Outlined.Check, "Selected", tint = MaterialTheme.colorScheme.primary) }
+                } else null,
+                onClick = { onPick(card) },
             )
         }
     }
 }
 
-@Composable
-fun ActionPickerDialog(onPick: (QuickAction) -> Unit, onDismiss: () -> Unit) {
-    LaminarDialog("Choose action", onDismiss) {
-        QuickAction.entries.forEach { action ->
-            DialogRow(action.label, icon = action.icon(true), onClick = { onPick(action) })
-        }
-    }
-}
-
-/** Change what a home slot holds: an app, an action, or nothing. */
-@Composable
-fun SlotEditDialog(
-    title: String,
-    apps: List<AppEntry>,
-    onSet: (Slot) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var picking by remember { mutableStateOf<String?>(null) }
-    when (picking) {
-        "app" -> AppPickerDialog(apps, onPick = { onSet(Slot.App(it.key)) }, onDismiss = onDismiss)
-        "action" -> ActionPickerDialog(onPick = { onSet(Slot.Action(it)) }, onDismiss = onDismiss)
-        else -> LaminarDialog(title, onDismiss) {
-            DialogRow("Choose app…", onClick = { picking = "app" })
-            DialogRow("Choose action…", onClick = { picking = "action" })
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            DialogRow("Clear slot", destructive = true, onClick = { onSet(Slot.Empty) })
-        }
-    }
-}
-
-/** Pick which slot of a row an app should go into. */
-@Composable
-fun SlotIndexPicker(
-    title: String,
-    slots: List<Slot>,
-    appsByKey: Map<AppKey, AppEntry>,
-    states: ActionStates,
-    onPick: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    LaminarDialog(title, onDismiss) {
-        Text(
-            "Tap the slot to replace",
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            modifier = Modifier.padding(horizontal = 22.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            slots.forEachIndexed { i, slot ->
-                SlotView(slot, appsByKey, states, 42.dp, onClick = { onPick(i) }, onLongClick = { onPick(i) })
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(end = 12.dp)) {
-            Text("Cancel")
-        }
-    }
-}
-
-/** Long-press menu for an app in the list or search results. */
+/** Long-press-and-release menu for an app (home, dock or search). Placing is done by dragging; these are shortcuts. */
 @Composable
 fun AppOptionsDialog(
     app: AppEntry,
+    onHome: Boolean,
+    inDock: Boolean,
+    dockFull: Boolean,
+    onToggleHome: () -> Unit,
+    onToggleDock: () -> Unit,
     gated: Boolean,
-    onPinToDock: () -> Unit,
-    onPinToActions: () -> Unit,
     onToggleGate: (Boolean) -> Unit,
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     LaminarDialog(app.label, onDismiss) {
-        DialogRow("Add to essential apps…", onClick = onPinToDock)
-        DialogRow("Add to widget row…", onClick = onPinToActions)
+        DialogRow(if (onHome) "Remove from home" else "Add to home", onClick = onToggleHome)
+        when {
+            inDock -> DialogRow("Remove from dock", onClick = onToggleDock)
+            dockFull -> DialogRow("Dock is full (6)", onClick = {})
+            else -> DialogRow("Add to dock", onClick = onToggleDock)
+        }
         DialogRow(
             "Require code before opening",
             trailing = { Checkbox(checked = gated, onCheckedChange = onToggleGate) },
@@ -382,6 +324,20 @@ fun AppOptionsDialog(
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         DialogRow("App info", onClick = onAppInfo)
         if (!app.isWorkProfile) DialogRow("Uninstall", destructive = true, onClick = onUninstall)
+    }
+}
+
+/** Long-press-and-release menu for a widget button. */
+@Composable
+fun ActionOptionsDialog(action: QuickAction, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    LaminarDialog(action.label, onDismiss) {
+        Text(
+            "Drag it to move it. More widgets are coming to the home screen.",
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            fontSize = 14.sp,
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
+        )
+        DialogRow("Remove", destructive = true, onClick = onRemove)
     }
 }
 

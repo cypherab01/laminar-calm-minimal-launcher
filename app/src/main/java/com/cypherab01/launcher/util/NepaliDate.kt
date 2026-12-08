@@ -43,6 +43,11 @@ object NepaliDate {
         "कात्तिक", "मङ्सिर", "पुस", "माघ", "फागुन", "चैत",
     )
 
+    private val MONTHS_LATIN = arrayOf(
+        "Baisakh", "Jestha", "Asar", "Shrawan", "Bhadra", "Asoj",
+        "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra",
+    )
+
     fun fromGregorian(date: LocalDate): Bs? {
         var days = ChronoUnit.DAYS.between(ANCHOR, date)
         if (days < 0) return null
@@ -62,6 +67,10 @@ object NepaliDate {
 
     fun devanagari(n: Int, pad: Int = 0): String =
         n.toString().padStart(pad, '0').map { if (it.isDigit()) '०' + (it - '0') else it }.joinToString("")
+
+    /** e.g. "Mangsir 07"; null outside the supported range. */
+    fun latinLabel(date: LocalDate = LocalDate.now()): String? =
+        fromGregorian(date)?.let { "${MONTHS_LATIN[it.month - 1]} ${it.day.toString().padStart(2, '0')}" }
 
     /** e.g. "मङ्सिर २१"; null outside the supported range. */
     fun shortLabel(date: LocalDate = LocalDate.now()): String? =

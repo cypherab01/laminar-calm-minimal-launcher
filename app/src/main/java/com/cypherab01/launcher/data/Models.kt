@@ -31,12 +31,12 @@ data class AppEntry(
     val packageName: String get() = key.component.packageName
 }
 
-/** "App-like widgets" that can sit in the actions row or dock. */
-enum class QuickAction(val id: String, val label: String) {
-    LOCK("lock", "Lock screen"),
+/** Widget buttons: actions that sit on the home grid or dock like apps. */
+enum class QuickAction(val id: String, val label: String, val short: String = label) {
+    LOCK("lock", "Lock screen", "Lock"),
     WIFI("wifi", "Wi-Fi"),
     MOBILE_DATA("data", "Mobile data"),
-    AUTO_BRIGHTNESS("brightness", "Auto-brightness"),
+    AUTO_BRIGHTNESS("brightness", "Auto-brightness", "Auto bright"),
     FLASHLIGHT("flashlight", "Flashlight");
 
     companion object {
@@ -44,7 +44,7 @@ enum class QuickAction(val id: String, val label: String) {
     }
 }
 
-/** Content of one home-screen slot (actions row or dock). */
+/** One placed item on the home grid or dock: an app or a widget button. [Empty] only appears while decoding. */
 sealed interface Slot {
     data object Empty : Slot
     data class App(val key: AppKey) : Slot
@@ -65,19 +65,47 @@ sealed interface Slot {
     }
 }
 
-enum class SlotRow { ACTIONS, DOCK }
+/** The two places items live: the free home grid and the dock. */
+enum class Zone { HOME, DOCK }
 
-/** Each row stores up to this many slots; the user picks how many are visible (4–6). */
-const val MAX_SLOTS = 6
-val SLOT_COUNTS = listOf(4, 5, 6)
+/** The dock holds up to this many items; they spread evenly, no fixed slots. */
+const val MAX_DOCK = 6
 
 /** Home widgets that can be shown or hidden from Settings. */
 enum class HomeWidget(val id: String, val label: String, val description: String) {
-    HEADER("header", "Date & weather", "Date, Nepali date and temperature"),
-    INFO_STRIP("info", "Clock & usage", "World clock, longest break, screen time"),
+    DATE("date", "Day & Nepali date", "Wednesday · Mangsir 07"),
+    GLANCE("glance", "Glance cards", "Three small cards at the top"),
     TODAY("today", "Today", "Today's calendar events"),
     MEDIA("media", "Media", "Now playing with controls");
 }
+
+/** What one of the three glance cards at the top of home shows. */
+enum class GlanceCard(val id: String, val label: String) {
+    WEATHER("weather", "Weather"),
+    SCREEN_TIME("screen_time", "Screen time"),
+    NEXT_ALARM("alarm", "Next alarm"),
+    BATTERY("battery", "Battery"),
+    LONGEST_BREAK("break", "Longest break"),
+    WORLD_CLOCK("world_clock", "World clock");
+
+    companion object {
+        val DEFAULTS = listOf(WEATHER, SCREEN_TIME, NEXT_ALARM)
+        fun fromId(id: String?): GlanceCard? = entries.firstOrNull { it.id == id }
+    }
+}
+
+const val GLANCE_COUNT = 3
+
+/**
+ * The home grid has [HOME_COLUMNS] × up to [MAX_HOME_ROWS] cells; only the rows that fit the
+ * screen are shown. Cells are numbered **from the bottom** (cell 0 = bottom-left, 4 = one row up),
+ * so a layout stays put near the thumb on phones of different heights.
+ */
+const val MAX_HOME_ROWS = 8
+const val HOME_COLUMNS = 4
+
+/** Today card height choices, in event rows (Settings). More events scroll inside the card. */
+val TODAY_ROWS = listOf(3, 5, 8)
 
 /** Home background: a built-in glass-friendly gradient, or the user's system wallpaper. */
 enum class BackgroundStyle(val id: String, val label: String) {
@@ -94,12 +122,10 @@ enum class BackgroundStyle(val id: String, val label: String) {
 }
 
 data class LauncherSettings(
-    /** Always [MAX_SLOTS] long; only the first [actionsCount] are shown. */
-    val actionsSlots: List<Slot>,
-    /** Always [MAX_SLOTS] long; only the first [dockCount] are shown. */
-    val dockSlots: List<Slot>,
-    val actionsCount: Int,
-    val dockCount: Int,
+    /** Home grid: cell index (see [MAX_HOME_ROWS]) → item. Cells not in the map are empty. */
+    val homeCells: Map<Int, Slot>,
+    /** Dock items in order, at most [MAX_DOCK]; never [Slot.Empty]. */
+    val dock: List<Slot>,
     val hiddenWidgets: Set<HomeWidget>,
     /** Package names that show the code screen before launching. */
     val gatedPackages: Set<String>,
@@ -110,10 +136,102 @@ data class LauncherSettings(
     /** False until the first-run setup guide has been finished or skipped. */
     val onboarded: Boolean,
     val background: BackgroundStyle,
+    /** Always [GLANCE_COUNT] long. */
+    val glanceCards: List<GlanceCard>,
+    /** Today card height in event rows (one of [TODAY_ROWS]); more events scroll inside it. */
+    val todayRows: Int,
+    /** Today card width: full (true) or half (false). Toggled by tapping it in edit mode on home. */
+    val todayWide: Boolean,
 ) {
-    fun allSlots(row: SlotRow): List<Slot> = if (row == SlotRow.ACTIONS) actionsSlots else dockSlots
-    fun count(row: SlotRow): Int = if (row == SlotRow.ACTIONS) actionsCount else dockCount
-    /** The visible slots of a row. */
-    fun row(row: SlotRow): List<Slot> = allSlots(row).take(count(row))
+    val homeItems: Collection<Slot> get() = homeCells.values
+    fun contains(zone: Zone, item: Slot): Boolean = if (zone == Zone.HOME) item in homeCells.values else item in dock
     fun shows(widget: HomeWidget) = widget !in hiddenWidgets
+}
+
+/** One row of the A–Z app list in search: a letter header or an app. */
+sealed interface AzRow {
+    val key: String
+    data class Header(val letter: Char) : AzRow { override val key get() = "h:$letter" }
+    data class App(val app: AppEntry) : AzRow { override val key get() = app.key.encode() }
+}
+
+/** Letter used to group [label]: its first letter uppercased, or '#' for digits/other scripts. */
+fun azLetter(label: String): Char {
+    val c = label.trimStart().firstOrNull()?.uppercaseChar() ?: return '#'
+    return if (c in 'A'..'Z') c else '#'
+}
+
+/** [apps] must already be sorted by label. '#' apps go last. */
+fun buildAzRows(apps: List<AppEntry>): List<AzRow> {
+    val (letters, other) = apps.partition { azLetter(it.label) != '#' }
+    val rows = ArrayList<AzRow>(apps.size + 27)
+    var last: Char? = null
+    for (app in letters + other) {
+        val l = azLetter(app.label)
+        if (l != last) {
+            rows += AzRow.Header(l)
+            last = l
+        }
+        rows += AzRow.App(app)
+    }
+    return rows
+}
+
+/**
+ * [list] with [item] placed at [index]: moved there if it's already in the list, inserted
+ * otherwise. Null when a new item doesn't fit in [max].
+ */
+fun placeItem(list: List<Slot>, item: Slot, index: Int, max: Int): List<Slot>? {
+    val out = list.toMutableList()
+    val existed = out.remove(item)
+    if (!existed && out.size >= max) return null
+    out.add(index.coerceIn(0, out.size), item)
+    return out
+}
+
+/** Cell ↔ position. [rowFromBottom] 0 is the bottom row. */
+fun homeCell(rowFromBottom: Int, col: Int) = rowFromBottom * HOME_COLUMNS + col
+
+/**
+ * Pixel-style placement on a positional grid: [item] goes into [cell] of [cells]; if it was
+ * already on the grid it leaves its old cell. If [cell] is taken by another item, that item moves
+ * to the dragged item's old cell (swap) or, for a new item, to the nearest free cell among the
+ * first [cellCount]. Null when there's no room.
+ */
+fun placeInCell(cells: Map<Int, Slot>, item: Slot, cell: Int, cellCount: Int): Map<Int, Slot>? {
+    if (cell !in 0 until cellCount) return null
+    val out = cells.toMutableMap()
+    val from = out.entries.firstOrNull { it.value == item }?.key
+    if (from != null) out.remove(from)
+    val occupant = out[cell]
+    out[cell] = item
+    if (occupant != null && occupant != item) {
+        val dest = from ?: nearestFreeCell(out, cell, cellCount) ?: return null
+        out[dest] = occupant
+    }
+    return out
+}
+
+/** Free cell closest to [near] (grid distance), or null if the first [cellCount] cells are full. */
+fun nearestFreeCell(cells: Map<Int, Slot>, near: Int, cellCount: Int): Int? =
+    (0 until cellCount).filter { it !in cells }.minWithOrNull(
+        compareBy<Int>({
+            val dr = it / HOME_COLUMNS - near / HOME_COLUMNS
+            val dc = it % HOME_COLUMNS - near % HOME_COLUMNS
+            dr * dr + dc * dc
+        }, { it }),
+    )
+
+/** First free cell, bottom row first (closest to the thumb). */
+fun firstFreeCell(cells: Map<Int, Slot>, cellCount: Int = HOME_COLUMNS * MAX_HOME_ROWS): Int? =
+    (0 until cellCount).firstOrNull { it !in cells }
+
+/**
+ * Pre-0.6 home layout (an ordered list, rendered 4 per row bottom-aligned) → cells, keeping
+ * every item where it was on screen.
+ */
+fun listToCells(items: List<Slot>): Map<Int, Slot> {
+    val list = items.take(HOME_COLUMNS * MAX_HOME_ROWS)
+    val rows = (list.size + HOME_COLUMNS - 1) / HOME_COLUMNS
+    return list.withIndex().associate { (i, slot) -> homeCell(rows - 1 - i / HOME_COLUMNS, i % HOME_COLUMNS) to slot }
 }

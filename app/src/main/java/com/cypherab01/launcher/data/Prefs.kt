@@ -15,24 +15,67 @@ class Prefs(context: Context) {
     val settings: StateFlow<LauncherSettings> = _settings.asStateFlow()
 
     private fun read(): LauncherSettings = LauncherSettings(
-        actionsSlots = readRow(KEY_ACTIONS) ?: DEFAULT_ACTIONS,
-        dockSlots = readRow(KEY_DOCK) ?: List(MAX_SLOTS) { Slot.Empty },
-        actionsCount = sp.getInt(KEY_ACTIONS_COUNT, 5).coerceIn(SLOT_COUNTS.first(), MAX_SLOTS),
-        dockCount = sp.getInt(KEY_DOCK_COUNT, 5).coerceIn(SLOT_COUNTS.first(), MAX_SLOTS),
+        homeCells = readHomeCells(),
+        dock = readDock(),
         hiddenWidgets = sp.getStringSet(KEY_HIDDEN_WIDGETS, emptySet())!!
             .mapNotNull { id -> HomeWidget.entries.firstOrNull { it.id == id } }.toSet(),
         gatedPackages = sp.getStringSet(KEY_GATED, emptySet())!!.toSet(),
         clockZoneId = sp.getString(KEY_CLOCK_ZONE, DEFAULT_ZONE)!!,
         clockLabel = sp.getString(KEY_CLOCK_LABEL, DEFAULT_LABEL)!!,
-        dockInitialized = sp.contains(KEY_DOCK),
+        dockInitialized = sp.contains(KEY_DOCK_ITEMS) || sp.contains(KEY_OLD_DOCK),
         onboarded = sp.getBoolean(KEY_ONBOARDED, false),
         background = BackgroundStyle.fromId(sp.getString(KEY_BACKGROUND, null)),
+        glanceCards = readGlance(),
+        // v0.7 allowed any 1–8; snap to the nearest choice.
+        todayRows = sp.getInt(KEY_TODAY_ROWS, TODAY_ROWS.first()).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
+        todayWide = sp.getBoolean(KEY_TODAY_WIDE, true),
     )
 
-    private fun readRow(key: String): List<Slot>? {
-        val raw = sp.getString(key, null) ?: return null
-        val slots = raw.split('|').map(Slot::decode)
-        return List(MAX_SLOTS) { slots.getOrElse(it) { Slot.Empty } }
+    fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }
+    fun setTodayWide(wide: Boolean) = update { putBoolean(KEY_TODAY_WIDE, wide) }
+
+    private fun readGlance(): List<GlanceCard> {
+        val stored = sp.getString(KEY_GLANCE, null)?.split('|')
+        return List(GLANCE_COUNT) { i -> GlanceCard.fromId(stored?.getOrNull(i)) ?: GlanceCard.DEFAULTS[i] }
+    }
+
+    private fun readItems(key: String): List<Slot>? =
+        sp.getString(key, null)?.split('|')?.map(Slot::decode)?.filter { it != Slot.Empty }?.distinct()
+
+    /**
+     * Home grid. Before v0.5 there was a separate pinned-apps list plus a fixed widget-button
+     * row (only the first `count_actions` slots visible); both are folded into the grid, the
+     * buttons last so they stay at the bottom where the row used to be.
+     */
+    private fun readHomeCells(): Map<Int, Slot> {
+        sp.getString(KEY_HOME_CELLS, null)?.let { raw ->
+            return raw.split('|').mapNotNull { entry ->
+                val at = entry.indexOf('@')
+                if (at <= 0) return@mapNotNull null
+                val cell = entry.substring(0, at).toIntOrNull() ?: return@mapNotNull null
+                val slot = Slot.decode(entry.substring(at + 1))
+                if (slot == Slot.Empty || cell !in 0 until HOME_COLUMNS * MAX_HOME_ROWS) null else cell to slot
+            }.distinctBy { it.second }.toMap()
+        }
+        return listToCells(readHomeList())
+    }
+
+    /** v0.5 stored the grid as an ordered list; earlier versions as pinned apps + a widget-button row. */
+    private fun readHomeList(): List<Slot> {
+        readItems(KEY_HOME_ITEMS)?.let { return it }
+        val oldApps = sp.getString(KEY_OLD_HOME_APPS, "")!!.split('|').mapNotNull(AppKey::decode).map(Slot::App)
+        // The old row stored 6 slots with empties; only the first `count` were visible.
+        val oldRow = sp.getString(KEY_OLD_ACTIONS, null)?.split('|')?.map(Slot::decode)
+            ?.take(sp.getInt(KEY_OLD_ACTIONS_COUNT, 5))?.filter { it != Slot.Empty }
+            ?: DEFAULT_ACTIONS
+        return (oldApps + oldRow).distinct()
+    }
+
+    private fun readDock(): List<Slot> {
+        readItems(KEY_DOCK_ITEMS)?.let { return it.take(MAX_DOCK) }
+        val raw = sp.getString(KEY_OLD_DOCK, null) ?: return emptyList()
+        return raw.split('|').map(Slot::decode).take(sp.getInt(KEY_OLD_DOCK_COUNT, 5))
+            .filter { it != Slot.Empty }.distinct().take(MAX_DOCK)
     }
 
     private fun update(block: SharedPreferences.Editor.() -> Unit) {
@@ -40,28 +83,58 @@ class Prefs(context: Context) {
         _settings.value = read()
     }
 
-    private fun rowKey(row: SlotRow) = if (row == SlotRow.ACTIONS) KEY_ACTIONS else KEY_DOCK
-
-    fun writeRow(row: SlotRow, slots: List<Slot>) = update {
-        putString(rowKey(row), slots.joinToString("|") { it.encode() })
+    private fun SharedPreferences.Editor.putDock(items: List<Slot>) {
+        putString(KEY_DOCK_ITEMS, items.filter { it != Slot.Empty }.take(MAX_DOCK).joinToString("|") { it.encode() })
     }
 
-    fun setSlot(row: SlotRow, index: Int, slot: Slot) {
-        val current = _settings.value.allSlots(row).toMutableList()
-        current[index] = slot
-        writeRow(row, current)
+    private fun SharedPreferences.Editor.putHome(cells: Map<Int, Slot>) {
+        putString(KEY_HOME_CELLS, cells.entries.sortedBy { it.key }.joinToString("|") { "${it.key}@${it.value.encode()}" })
     }
 
-    /** Swaps two slots of a row (used to relocate items). */
-    fun swapSlots(row: SlotRow, from: Int, to: Int) {
-        val current = _settings.value.allSlots(row).toMutableList()
-        if (from !in current.indices || to !in current.indices) return
-        current[from] = current[to].also { current[to] = current[from] }
-        writeRow(row, current)
+    fun writeDock(items: List<Slot>) = update { putDock(items) }
+
+    /**
+     * Puts [item] at [index] in [zone]: a cell on home, a position in the dock. If it's already
+     * in another zone it leaves that one (one write). [homeCellCount] = cells visible on this
+     * screen, used to find room for a displaced item. False when it doesn't fit.
+     */
+    fun place(item: Slot, from: Zone?, to: Zone, index: Int, homeCellCount: Int): Boolean {
+        val s = _settings.value
+        var home = s.homeCells
+        var dock = s.dock
+        if (from != null && from != to) {
+            if (from == Zone.HOME) home = home.filterValues { it != item } else dock = dock - item
+        }
+        if (to == Zone.HOME) {
+            home = placeInCell(home, item, index, homeCellCount) ?: return false
+        } else {
+            dock = placeItem(dock, item, index, MAX_DOCK) ?: return false
+        }
+        update {
+            putHome(home)
+            putDock(dock)
+        }
+        return true
     }
 
-    fun setCount(row: SlotRow, count: Int) = update {
-        putInt(if (row == SlotRow.ACTIONS) KEY_ACTIONS_COUNT else KEY_DOCK_COUNT, count)
+    fun remove(zone: Zone, item: Slot) = update {
+        if (zone == Zone.HOME) putHome(_settings.value.homeCells.filterValues { it != item })
+        else putDock(_settings.value.dock - item)
+    }
+
+    /** Adds [item] to [zone] if it isn't there yet (home: first free cell from the bottom). False when full. */
+    fun add(zone: Zone, item: Slot): Boolean {
+        val s = _settings.value
+        if (s.contains(zone, item)) return true
+        return if (zone == Zone.HOME) {
+            val cell = firstFreeCell(s.homeCells) ?: return false
+            update { putHome(s.homeCells + (cell to item)) }
+            true
+        } else {
+            val next = placeItem(s.dock, item, Int.MAX_VALUE, MAX_DOCK) ?: return false
+            update { putDock(next) }
+            true
+        }
     }
 
     fun setWidgetVisible(widget: HomeWidget, visible: Boolean) = update {
@@ -85,6 +158,13 @@ class Prefs(context: Context) {
 
     fun setBackground(style: BackgroundStyle) = update { putString(KEY_BACKGROUND, style.id) }
 
+    fun setGlanceCard(index: Int, card: GlanceCard) {
+        if (index !in 0 until GLANCE_COUNT) return
+        val cards = _settings.value.glanceCards.toMutableList()
+        cards[index] = card
+        update { putString(KEY_GLANCE, cards.joinToString("|") { it.id }) }
+    }
+
     // Weather cache (not part of LauncherSettings; read directly).
     fun cachedWeather(): Weather? {
         if (!sp.contains(KEY_W_TIME)) return null
@@ -92,6 +172,8 @@ class Prefs(context: Context) {
             temperatureC = sp.getFloat(KEY_W_TEMP, 0f).toDouble(),
             code = sp.getInt(KEY_W_CODE, 0),
             fetchedAt = sp.getLong(KEY_W_TIME, 0),
+            highC = if (sp.contains(KEY_W_HIGH)) sp.getFloat(KEY_W_HIGH, 0f).toDouble() else null,
+            lowC = if (sp.contains(KEY_W_LOW)) sp.getFloat(KEY_W_LOW, 0f).toDouble() else null,
         )
     }
 
@@ -99,19 +181,31 @@ class Prefs(context: Context) {
         putFloat(KEY_W_TEMP, w.temperatureC.toFloat())
         putInt(KEY_W_CODE, w.code)
         putLong(KEY_W_TIME, w.fetchedAt)
+        if (w.highC != null) putFloat(KEY_W_HIGH, w.highC.toFloat()) else remove(KEY_W_HIGH)
+        if (w.lowC != null) putFloat(KEY_W_LOW, w.lowC.toFloat()) else remove(KEY_W_LOW)
     }
 
     companion object {
-        private const val KEY_ACTIONS = "slots_actions"
-        private const val KEY_DOCK = "slots_dock"
-        private const val KEY_ACTIONS_COUNT = "count_actions"
-        private const val KEY_DOCK_COUNT = "count_dock"
+        private const val KEY_HOME_CELLS = "home_cells"
+        private const val KEY_HOME_ITEMS = "home_items" // v0.5 list, migration only
+        private const val KEY_DOCK_ITEMS = "dock_items"
+        // Pre-v0.5 layout keys, read only for migration.
+        private const val KEY_OLD_ACTIONS = "slots_actions"
+        private const val KEY_OLD_DOCK = "slots_dock"
+        private const val KEY_OLD_ACTIONS_COUNT = "count_actions"
+        private const val KEY_OLD_DOCK_COUNT = "count_dock"
+        private const val KEY_OLD_HOME_APPS = "home_apps"
         private const val KEY_HIDDEN_WIDGETS = "hidden_widgets"
         private const val KEY_GATED = "gated_packages"
         private const val KEY_CLOCK_ZONE = "clock_zone"
         private const val KEY_CLOCK_LABEL = "clock_label"
         private const val KEY_ONBOARDED = "onboarded"
         private const val KEY_BACKGROUND = "background"
+        private const val KEY_GLANCE = "glance_cards"
+        private const val KEY_TODAY_ROWS = "today_rows"
+        private const val KEY_TODAY_WIDE = "today_wide"
+        private const val KEY_W_HIGH = "weather_high"
+        private const val KEY_W_LOW = "weather_low"
         private const val KEY_W_TEMP = "weather_temp"
         private const val KEY_W_CODE = "weather_code"
         private const val KEY_W_TIME = "weather_time"
@@ -125,6 +219,6 @@ class Prefs(context: Context) {
             QuickAction.MOBILE_DATA,
             QuickAction.AUTO_BRIGHTNESS,
             QuickAction.FLASHLIGHT,
-        ).map<QuickAction, Slot>(Slot::Action) + Slot.Empty
+        ).map(Slot::Action)
     }
 }

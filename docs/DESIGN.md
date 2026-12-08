@@ -1,7 +1,7 @@
 # Laminar — Design language (v0.3)
 
 Target look: **modern minimalist, iPhone-like glass, smooth motion**, in service of a **calm, minimal** launcher.
-Status: **spec only**. Nothing here is implemented yet unless marked ✅. Implementation plan at the bottom.
+Status: **partly implemented in v0.3.0** (marked ✅). Implementation plan at the bottom.
 
 Related: [SPEC.md](./SPEC.md) (behaviour) · [DEVELOPMENT.md](./DEVELOPMENT.md) (code) · [CLAUDE.md](./CLAUDE.md) (brief).
 
@@ -17,10 +17,18 @@ Related: [SPEC.md](./SPEC.md) (behaviour) · [DEVELOPMENT.md](./DEVELOPMENT.md) 
 
 ## 2. Layout & spacing
 - **8dp grid**, 4dp for fine adjustments. Screen side margin **24dp**; gap between home sections **24dp**; inside panels **16dp**.
-- Home keeps the v0.2 single-page structure (SPEC → Home page) but is visually lighter:
-  - Date & weather and the clock become plain text on the background; glass only where text needs contrast
-    (usage strip) or the thing is interactive (rows, media card).
-  - The empty middle is intentional. The A–Z rail shows faint letters until touched.
+- Home (SPEC → Home page) ✅ v0.3.0: no date header; a **bento row of three glance tiles** (radius 24dp, 112dp tall,
+  10dp gaps), Today card, media card, pinned-app grid (4 columns, 56dp icons, bottom-aligned), rows. Side margin 20dp.
+  - Glance tile anatomy: 14dp icon + Micro label → big Light value with **digits large, units at 0.55em** (auto-shrinks to fit) → Caption.
+  - The free space above the rows belongs to the user's pinned apps; with none pinned it stays empty except a faint hint.
+  - The A–Z rail is gone (decision 2026-12-08). Above the cards: weekday (30sp SemiBold) + Nepali date (17sp muted) ✅ v0.4.0.
+  - Today card edit mode ✅ v0.7.1: 1.5dp accent outline + 36×4dp accent pill 5dp above the bottom edge; tap animates width
+    1 ↔ 0.5 with `Motion.snappy` (no drag resize: it made the grid shift under the finger).
+  - Home grid rows ✅ v0.6.1: min 78dp, stretched to fill the free space (max 104dp); 54dp icons, label 5dp below, centred in the cell.
+  - No fixed slots ✅ v0.5.0: nothing is drawn for empty space (no "+" circles). Drop preview = **ghost**: rounded square
+    (radius 30% of icon), content 10% fill + 1.5dp content-45% outline, with the icon at 78% size and 35% alpha.
+  - Drag and drop ✅ v0.4.0: lifted icon 64dp at 1.12× with 12dp shadow, floating above the finger; neighbours glide with a
+    spring (0.8 / 500); "Remove" glass pill at the top turns red and grows when hovered; dragged icon shrinks to 0.85× over it.
 - Touch targets ≥ 48dp, even where the visual is smaller.
 
 ## 3. Glass material
@@ -34,7 +42,7 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
 | `thick` | settings sheet, setup cards, code screen, dialogs | `#1C1C1E` 78% → 70% | `#F2F2F7` 82% → 74% |
 
 - **Edge**: 0.5–0.75dp hairline, vertical gradient white 40% → 6% (dark) / 90% → 25% (light).
-- **Specular highlight** (`regular`/`thick` only): soft white radial glow, ~8% alpha, top-left, built once in `drawWithCache`.
+- **Specular highlight**: soft white radial glow from the top-left, built once in `drawWithCache` ✅ (on every `glass()` today: 10% dark / 22% light).
 - **Shadow**: only on floating things (search field, dock, sheets): one soft ambient shadow, ~24dp blur,
   black 18% (dark) / 8% (light), y +8dp. No shadows on in-flow cards.
 - **Nested controls** inside glass: flat inset tint (`glassInset`, ✅ since v0.2.1), never another glass layer.
@@ -56,7 +64,7 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
 
 ## 6. Typography
 - System sans (Roboto Flex where available). **Tabular numerals** (`fontFeatureSettings = "tnum"`) for every time,
-  duration and temperature so digits do not jitter.
+  duration and temperature so digits do not jitter (✅ on glance tiles and event times).
 
 | Role | Size / weight / tracking | Where |
 |---|---|---|
@@ -85,31 +93,30 @@ Springs keep the momentum of the finger and can be interrupted mid-flight withou
 | `Motion.snappy` | 0.85 / 700 | toggles, selection highlight, segmented-control thumb |
 | `Motion.smooth` | 0.92 / 380 | overlays open/close (search, app list, sheets), home recede |
 | `Motion.gentle` | 1.00 / 200 | fades, widget appear/disappear, colour changes, background switch |
-| `Motion.bouncy` | 0.65 / 500 | rail letter bubble only (the one playful element) |
+| `Motion.bouncy` | 0.65 / 500 | reserved for one playful element (was the rail bubble) |
 
 Time-based crossfades (text swaps) use 220ms, easing `CubicBezier(0.2, 0, 0, 1)`.
 
 ### 8.2 Interactions
 | Moment | Motion |
 |---|---|
-| Press any slot / button / result | scale → 0.94, alpha → 0.85 (`press`); springs back on release |
-| Swipe up → search | **Finger-driven**: field and results follow the drag; home content recedes (scale 1 → 0.96, alpha 1 → 0) in proportion. On release, position **and** fling velocity decide open/close; finishes with `smooth` from the current velocity |
+| Press any slot / button / result | scale → 0.94, alpha → 0.85 (`press`); springs back on release ✅ (slots, home apps, glance tiles, Today, events, media) |
+| Swipe up → search (v0.4 ✅ partly: opens mid-swipe, keyboard first, then fade + 48dp rise with `smooth`; not yet finger-driven) | **Finger-driven**: field and results follow the drag; home content recedes (scale 1 → 0.96, alpha 1 → 0) in proportion. On release, position **and** fling velocity decide open/close; finishes with `smooth` from the current velocity |
 | Search results | Enter with fade + 8dp rise, 18ms stagger, max 6 staggered; re-ranking uses `animateItem()` so rows glide |
 | Selected result changes | Highlight pill slides to the new row (`snappy`) |
-| A–Z rail → app list | List fades in and scales 0.98 → 1 from the rail side (`smooth`); bubble follows the finger (`bouncy`); wave stays in draw phase ✅ |
-| Close app list | Finger-driven pull-down with rubber-band resistance, then `smooth` |
 | Settings (long-press) | Sheet rises from the bottom (`smooth`), home recedes to 0.94 behind it; drag down to dismiss |
 | Predictive back (Android 14+) | Every overlay follows back-gesture progress (scale to 0.92, shift toward the edge), commits or cancels with `smooth` |
 | Opening an app | Slot springs back; launch uses `ActivityOptions.makeScaleUpAnimation` from the icon bounds |
-| Returning home | Home content settles 0.96 → 1 with `gentle` |
-| Media card appears / leaves | Height + fade with `gentle` (the only layout animation on home) |
+| Overlay opens / closes | Home recedes: alpha 1 → 0, scale 1 → 0.94 (`smooth`) ✅ |
+| Returning home | Home content settles 0.97 → 1 with `gentle` ✅ |
+| Media card appears / leaves | Height + fade (the only layout animation on home) ✅ |
 | Clock minute / usage change | Changed digits roll vertically (`AnimatedContent`) |
 | Toggles (Wi-Fi, torch, …) | Fill crossfade + icon swap (`snappy`), light haptic |
 | Code screen wrong code | Horizontal shake, damped spring (0.3 / 1500) from 12dp; new code rolls in |
 | Background switch | Crossfade old → new mesh (`gentle`), both layers cached |
 
 ### 8.3 Haptics
-- Rail letter change: clock tick ✅.
+- Long-press anything: `LongPress` ✅ (via `pressable`).
 - Overlay commit (search / sheet opens): light `CONTEXT_CLICK`.
 - Toggle, long-press menu: `CONFIRM` / `LONG_PRESS` (Android 11+), fallback `VIRTUAL_KEY`.
 - Never on scroll.
@@ -134,11 +141,11 @@ Decision 2026-12-08: the old mustard/brown look is dropped. Same behaviour (SPEC
 ---
 
 ## 10. Implementation plan (v0.3)
-1. `ui/theme/Motion.kt` (tokens, `Modifier.pressScale()`, reduced-motion check) and `ContinuousShape`.
-2. Theme: `thin/regular/thick` glass, highlight + shadow, accent per background, type scale + `tnum`.
-3. Home: lighter widgets, hero clock, press feedback on rows.
+1. ✅ `ui/theme/Motion.kt` (tokens, `Modifier.pressable()`; Compose already honours Remove animations). Open: `ContinuousShape`.
+2. Theme: ✅ specular highlight, ✅ `tnum`. Open: `thin/regular/thick` split, shadow, accent per background, type scale.
+3. ✅ Home: glance tiles, pinned-app grid, press feedback, recede/settle.
 4. Finger-driven search overlay + staggered / animated results.
-5. App list open/close + pull-to-close; settings as a draggable sheet; home recede.
+5. Settings as a draggable sheet.
 6. Predictive back for all overlays.
 7. Code screen restyle.
 8. App launch scale-up, background crossfade, digit roll.
