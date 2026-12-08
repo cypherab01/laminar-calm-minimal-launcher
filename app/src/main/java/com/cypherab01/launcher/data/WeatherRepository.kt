@@ -18,7 +18,14 @@ import java.net.URL
 import java.util.Locale
 import kotlin.coroutines.resume
 
-data class Weather(val temperatureC: Double, val code: Int, val fetchedAt: Long)
+data class Weather(
+    val temperatureC: Double,
+    val code: Int,
+    val fetchedAt: Long,
+    /** Today's high / low; null in caches written before v0.3. */
+    val highC: Double? = null,
+    val lowC: Double? = null,
+)
 
 sealed interface WeatherState {
     data object NoPermission : WeatherState
@@ -72,7 +79,8 @@ class WeatherRepository(private val context: Context, private val prefs: Prefs) 
         // Two decimals (~1 km) is plenty for weather and avoids sending a precise position.
         val url = String.format(
             Locale.US,
-            "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code",
+            "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code" +
+                "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto",
             location.latitude, location.longitude,
         )
         val conn = URL(url).openConnection() as HttpURLConnection
@@ -80,11 +88,16 @@ class WeatherRepository(private val context: Context, private val prefs: Prefs) 
         conn.readTimeout = 8_000
         try {
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val current = JSONObject(body).getJSONObject("current")
+            val json = JSONObject(body)
+            val current = json.getJSONObject("current")
+            val daily = json.optJSONObject("daily")
+            fun first(name: String): Double? = daily?.optJSONArray(name)?.optDouble(0)?.takeUnless { it.isNaN() }
             return Weather(
                 temperatureC = current.getDouble("temperature_2m"),
                 code = current.getInt("weather_code"),
                 fetchedAt = System.currentTimeMillis(),
+                highC = first("temperature_2m_max"),
+                lowC = first("temperature_2m_min"),
             )
         } finally {
             conn.disconnect()

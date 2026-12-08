@@ -7,7 +7,9 @@ import java.util.Locale
 
 object Format {
     private val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
-    private val headerDate = DateTimeFormatter.ofPattern("EEE MMM d", Locale.ENGLISH)
+    private val clock12 = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+    private val clock24 = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+    private val weekday = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
     /** 5_400_000 → "1h 30m", 3_060_000 → "51m". */
     fun duration(ms: Long): String {
@@ -23,8 +25,32 @@ object Format {
     fun clock(millis: Long, zone: ZoneId): String =
         clock.format(Instant.ofEpochMilli(millis).atZone(zone)).lowercase(Locale.ENGLISH)
 
-    fun headerDate(millis: Long): String =
-        headerDate.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+    /** "7:05 am" (12h) or "07:05" (24h) — compact time for glance cards. */
+    fun clockShort(millis: Long, zone: ZoneId, is24h: Boolean): String {
+        val t = Instant.ofEpochMilli(millis).atZone(zone)
+        return if (is24h) clock24.format(t) else clock12.format(t).lowercase(Locale.ENGLISH)
+    }
+
+    /** "in 6h 20m" when the alarm is within 12h, else "Tomorrow" / "Wed". */
+    fun alarmCaption(alarmMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (alarmMs - nowMs in 0..12 * 60 * 60_000L) return "in " + duration(alarmMs - nowMs + 59_999)
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val day = Instant.ofEpochMilli(alarmMs).atZone(zone).toLocalDate()
+        return when (day) {
+            today -> "Today"
+            today.plusDays(1) -> "Tomorrow"
+            else -> weekday.format(day)
+        }
+    }
+
+    /** Offset of [zone] relative to the phone's zone: "Same time", "+5h 45m", "−2h". */
+    fun zoneDifference(zone: ZoneId, nowMs: Long, local: ZoneId = ZoneId.systemDefault()): String {
+        val instant = Instant.ofEpochMilli(nowMs)
+        val diffMin = (zone.rules.getOffset(instant).totalSeconds - local.rules.getOffset(instant).totalSeconds) / 60
+        if (diffMin == 0) return "Same time"
+        val sign = if (diffMin > 0) "+" else "−"
+        return sign + duration(kotlin.math.abs(diffMin) * 60_000L).removeSuffix(" 0m")
+    }
 
     /** "in 27m", "in 1h 5m", "now". */
     fun relative(beginMs: Long, endMs: Long, nowMs: Long): String? = when {

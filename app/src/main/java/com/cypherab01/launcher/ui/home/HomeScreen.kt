@@ -1,43 +1,75 @@
 package com.cypherab01.launcher.ui.home
 
+import android.text.format.DateFormat
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.DisposableEffect
+import com.cypherab01.launcher.data.MAX_DOCK
+import com.cypherab01.launcher.data.MAX_HOME_ROWS
+import com.cypherab01.launcher.data.homeCell
+import com.cypherab01.launcher.data.Zone
+import com.cypherab01.launcher.ui.ItemIcon
+import com.cypherab01.launcher.ui.dockIconSize
+import com.cypherab01.launcher.ui.label
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.cypherab01.launcher.util.NepaliDate
+import java.time.LocalDate
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.BatteryFull
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -46,224 +78,477 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cypherab01.launcher.LauncherViewModel
 import com.cypherab01.launcher.Overlay
 import com.cypherab01.launcher.data.AppEntry
+import com.cypherab01.launcher.data.AppKey
 import com.cypherab01.launcher.data.CalendarEvent
 import com.cypherab01.launcher.data.CalendarState
+import com.cypherab01.launcher.data.GlanceCard
+import com.cypherab01.launcher.data.HOME_COLUMNS
 import com.cypherab01.launcher.data.HomeWidget
-import com.cypherab01.launcher.data.SlotRow
+import com.cypherab01.launcher.data.LauncherSettings
+import com.cypherab01.launcher.data.Slot
+import com.cypherab01.launcher.data.UsageSummary
 import com.cypherab01.launcher.data.WeatherState
+import com.cypherab01.launcher.system.ActionStates
+import com.cypherab01.launcher.system.DeviceStatus
 import com.cypherab01.launcher.system.MediaInfo
-import com.cypherab01.launcher.ui.SlotView
-import com.cypherab01.launcher.ui.apps.AlphabetRail
-import com.cypherab01.launcher.ui.apps.AppList
-import com.cypherab01.launcher.ui.slotSize
+import com.cypherab01.launcher.ui.AppIcon
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
+import com.cypherab01.launcher.ui.theme.Motion
 import com.cypherab01.launcher.ui.theme.Radii
+import com.cypherab01.launcher.ui.theme.TABULAR
 import com.cypherab01.launcher.ui.theme.glass
 import com.cypherab01.launcher.ui.theme.glassInset
+import com.cypherab01.launcher.ui.theme.pressable
 import com.cypherab01.launcher.ui.weatherIcon
+import com.cypherab01.launcher.ui.weatherLabel
 import com.cypherab01.launcher.util.Format
-import com.cypherab01.launcher.util.NepaliDate
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /**
- * The single home page: widgets on top, essential rows at the bottom, and an A–Z rail on
- * the right that opens the full app list in place (Niagara style).
+ * The single home page, top to bottom: three glance cards, Today, media (while playing), the
+ * user's pinned home apps (bottom-aligned, near the thumb), the widget-button row and the dock.
+ * Every other app is one swipe up away in search.
  */
 @Composable
 fun HomeScreen(
     vm: LauncherViewModel,
     resumeTick: Int,
-    onEditSlot: (SlotRow, Int) -> Unit,
-    onAppLongPress: (AppEntry) -> Unit,
+    onEditGlance: (Int) -> Unit,
+    /** Long-press released without dragging: options for that app / widget button. */
+    onItemMenu: (Slot, Zone) -> Unit,
+    drag: AppDragState,
+    onDrop: (Drop?) -> Unit,
     onRequestCalendar: () -> Unit,
-    onRequestLocation: () -> Unit,
     onOpenUsageAccess: () -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val appsByKey by vm.appsByKey.collectAsStateWithLifecycle()
-    val appIndex by vm.appIndex.collectAsStateWithLifecycle()
     val states by vm.actionStates.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val calendar by vm.calendar.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
+    val device by vm.deviceStatus.collectAsStateWithLifecycle()
     val overlay by vm.overlay.collectAsStateWithLifecycle()
     val now = rememberMinuteClock(resumeTick)
+    // New day while home stays on screen: screen time, longest break and Today reset at midnight.
+    val day = remember(now) { LocalDate.now().toEpochDay() }
+    val firstDay = remember { day }
+    LaunchedEffect(day) { if (day != firstDay) vm.refresh() }
 
-    val density = LocalDensity.current
-    val threshold = with(density) { 56.dp.toPx() }
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    var middle by remember { mutableStateOf(Rect.Zero) }
+    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
 
-    // Fade the home widgets out completely while any layer is open, so translucent layers
-    // never stack on top of other translucent content (the "opacity overlap").
-    val homeVisible = overlay == Overlay.NONE && settings.onboarded
-    val homeAlpha by animateFloatAsState(if (homeVisible) 1f else 0f, tween(180), label = "homeAlpha")
+    // Home recedes (fade + scale down) under any overlay so translucent layers never stack,
+    // and settles back with a spring. Only graphicsLayer values animate: nothing recomposes.
+    // Also shown while an app is dragged out of search, so it can be dropped here.
+    val shown = (overlay == Overlay.NONE || drag.active) && settings.onboarded
+    val presence = remember { Animatable(if (shown) 1f else 0f) }
+    LaunchedEffect(shown) { presence.animateTo(if (shown) 1f else 0f, Motion.smooth) }
+    // Today card resize mode (long-press the card). Ends on tap, Back, or when anything opens.
+    var editingToday by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) { if (!shown) editingToday = false }
+    BackHandler(enabled = editingToday) { editingToday = false }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = homeAlpha }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onDoubleTap = { vm.lockScreen() },
-                        onLongPress = { vm.openSettings() },
-                    )
-                }
-                .pointerInput(Unit) {
-                    var total = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragEnd = {
-                            when {
-                                total < -threshold -> vm.openSearch()
-                                total > threshold -> vm.expandNotifications()
-                            }
-                        },
-                        onVerticalDrag = { change, delta ->
-                            total += delta
-                            change.consume()
-                        },
-                    )
-                }
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-        ) {
-            if (settings.shows(HomeWidget.HEADER)) {
-                Header(now, weather, onDateClick = vm::openCalendar, onWeatherClick = {
-                    if (weather is WeatherState.NoPermission) onRequestLocation() else vm.refreshWeather(force = true)
-                })
-                Spacer(Modifier.height(14.dp))
+    // Small "settle" each time the user comes back home from an app.
+    val settle = remember { Animatable(1f) }
+    LaunchedEffect(resumeTick) {
+        editingToday = false
+        if (resumeTick > 1 && shown) {
+            settle.snapTo(0.97f)
+            settle.animateTo(1f, Motion.gentle)
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = presence.value
+                alpha = p
+                val s = (0.94f + 0.06f * p) * settle.value
+                scaleX = s
+                scaleY = s
             }
-            if (settings.shows(HomeWidget.INFO_STRIP)) {
-                InfoStrip(
-                    clockLabel = settings.clockLabel,
-                    clockTime = Format.clock(now, runCatching { ZoneId.of(settings.clockZoneId) }.getOrDefault(ZoneId.systemDefault())),
-                    longestBreak = usage?.longestBreakMs?.let(Format::duration),
-                    screenTime = usage?.screenTimeMs?.let(Format::duration),
-                    onUsageClick = { if (usage == null || !openWellbeing(vm)) onOpenUsageAccess() },
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { editingToday = false },
+                    onDoubleTap = { vm.lockScreen() },
+                    onLongPress = { vm.openSettings() },
                 )
-                Spacer(Modifier.height(12.dp))
             }
-            if (settings.shows(HomeWidget.TODAY)) {
-                TodayCard(calendar, now, onRequestCalendar, vm::openEvent)
-                Spacer(Modifier.height(12.dp))
+            .pointerInput(Unit) {
+                var total = 0f
+                var fired = false
+                // Fire as soon as the swipe passes the threshold, not on release: search (and its
+                // keyboard) opens while the finger is still moving.
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f; fired = false },
+                    onVerticalDrag = { change, delta ->
+                        total += delta
+                        change.consume()
+                        if (!fired && total < -threshold) { fired = true; vm.openSearch() }
+                        if (!fired && total > threshold) { fired = true; vm.expandNotifications() }
+                    },
+                )
             }
-            val playing = media
-            if (settings.shows(HomeWidget.MEDIA) && playing != null) {
-                MediaCard(playing, onOpen = vm.mediaRepo::openPlayer, onPrev = { vm.mediaRepo.previous() },
-                    onPlayPause = vm.mediaRepo::playPause, onNext = { vm.mediaRepo.next() })
-            }
-
-            Spacer(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .onGloballyPositioned { middle = it.boundsInRoot() },
-            )
-
-            SlotRowView(SlotRow.ACTIONS, settings.row(SlotRow.ACTIONS), appsByKey, states, vm, onEditSlot, glassContainer = false)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        Spacer(Modifier.height(4.dp))
+        if (settings.shows(HomeWidget.DATE)) {
+            DateHeader(now)
             Spacer(Modifier.height(14.dp))
-            SlotRowView(SlotRow.DOCK, settings.row(SlotRow.DOCK), appsByKey, states, vm, onEditSlot, glassContainer = true)
+        } else {
+            Spacer(Modifier.height(4.dp))
         }
-
-        // Full A–Z list, shown in place while browsing with the rail.
-        AnimatedVisibility(visible = overlay == Overlay.APPS, enter = fadeIn(), exit = fadeOut()) {
-            val bars = WindowInsets.statusBars.asPaddingValues()
-            val nav = WindowInsets.navigationBars.asPaddingValues()
-            Box(Modifier.fillMaxSize().background(LocalLaminarColors.current.overlayScrim)) {
-                AppList(
-                    index = appIndex,
-                    state = listState,
-                    contentPadding = PaddingValues(
-                        top = bars.calculateTopPadding() + 12.dp,
-                        bottom = nav.calculateBottomPadding() + 24.dp,
-                        end = 36.dp,
-                    ),
-                    onLaunch = vm::launch,
-                    onLongPress = onAppLongPress,
-                    onDismiss = vm::closeOverlay,
-                )
-            }
-        }
-
-        // Letter rail: lives in the empty middle of the page, but is never shorter than 280dp.
-        val railVisible = settings.onboarded && (overlay == Overlay.NONE || overlay == Overlay.APPS)
-        if (middle != Rect.Zero && appIndex.letters.isNotEmpty() && railVisible) {
-            val minHeight = with(density) { 280.dp.toPx() }
-            val top = minOf(middle.top, middle.bottom - minHeight).coerceAtLeast(0f)
-            val height = middle.bottom - top
-            AlphabetRail(
-                letters = appIndex.letters,
-                onTouch = vm::openApps,
-                onLetter = { i -> scope.launch { listState.scrollToItem(appIndex.letterStart[i]) } },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset { IntOffset(0, top.roundToInt()) }
-                    .height(with(density) { height.toDp() })
-                    .padding(end = 2.dp),
+        if (settings.shows(HomeWidget.GLANCE)) {
+            GlanceRow(
+                settings = settings,
+                now = now,
+                weather = weather,
+                usage = usage,
+                device = device,
+                onClick = { card ->
+                    when (card) {
+                        GlanceCard.WEATHER, GlanceCard.WORLD_CLOCK -> Unit // informational only
+                        GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK ->
+                            if (usage == null || !openWellbeing(vm)) onOpenUsageAccess()
+                        GlanceCard.NEXT_ALARM -> vm.openAlarms()
+                        GlanceCard.BATTERY -> vm.openBattery()
+                    }
+                },
+                onLongPress = onEditGlance,
             )
+            Spacer(Modifier.height(12.dp))
+        }
+        val visibleHome = remember(settings.homeCells, appsByKey) { settings.homeCells.filterValues { it.isShown(appsByKey) } }
+        val visibleDock = remember(settings.dock, appsByKey) { settings.dock.filter { it.isShown(appsByKey) } }
+        // Rows the grid must keep so no placed app is ever pushed out of view.
+        val neededRows = remember(settings.homeCells) {
+            (settings.homeCells.keys.maxOrNull()?.let { it / HOME_COLUMNS + 1 } ?: 0).coerceAtMost(MAX_HOME_ROWS)
+        }
+        val playing = media
+        HomeMiddle(
+            gridMinHeight = MinCellHeight * neededRows,
+            today = {
+                if (settings.shows(HomeWidget.TODAY)) {
+                    Column {
+                        TodayCard(
+                            state = calendar,
+                            now = now,
+                            rows = settings.todayRows,
+                            wide = settings.todayWide,
+                            editing = editingToday,
+                            onStartEdit = { editingToday = true },
+                            onToggleWidth = { vm.setTodayWide(!settings.todayWide) },
+                            onRequestPermission = onRequestCalendar,
+                            onOpenCalendar = vm::openCalendar,
+                            onOpenEvent = vm::openEvent,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+            },
+            media = {
+                AnimatedVisibility(
+                    visible = settings.shows(HomeWidget.MEDIA) && playing != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    val m = playing ?: return@AnimatedVisibility
+                    MediaCard(m, onOpen = vm.mediaRepo::openPlayer, onPrev = { vm.mediaRepo.previous() },
+                        onPlayPause = vm.mediaRepo::playPause, onNext = { vm.mediaRepo.next() })
+                }
+            },
+            grid = {
+                HomeGrid(
+                    cells = visibleHome,
+                    appsByKey = appsByKey,
+                    states = states,
+                    showHint = settings.onboarded,
+                    drag = drag,
+                    onTap = vm::launchSlot,
+                    onMenu = onItemMenu,
+                    onDrop = onDrop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+        Dock(visibleDock, appsByKey, states, drag, onTap = vm::launchSlot, onMenu = onItemMenu, onDrop = onDrop)
+    }
+}
+
+/**
+ * Today card, media card and the app grid share the free space. The grid always gets at least
+ * [gridMinHeight] (enough rows for every placed app); the Today card is measured with what's
+ * left and shrinks (its events scroll) rather than ever pushing an app out of view.
+ */
+@Composable
+private fun HomeMiddle(
+    gridMinHeight: Dp,
+    today: @Composable () -> Unit,
+    media: @Composable () -> Unit,
+    grid: @Composable () -> Unit,
+    modifier: Modifier,
+) {
+    Layout(contents = listOf(today, media, grid), modifier = modifier) { (todayM, mediaM, gridM), constraints ->
+        val width = constraints.maxWidth
+        val total = constraints.maxHeight
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val mediaP = mediaM.map { it.measure(loose) }
+        val mediaH = mediaP.sumOf { it.height }
+        val todayMax = (total - mediaH - gridMinHeight.roundToPx()).coerceAtLeast(TodayMinHeight.roundToPx())
+        val todayP = todayM.map { it.measure(loose.copy(maxHeight = todayMax)) }
+        val todayH = todayP.sumOf { it.height }
+        val gridH = (total - mediaH - todayH).coerceAtLeast(0)
+        val gridP = gridM.map { it.measure(Constraints.fixed(width, gridH)) }
+        layout(width, total) {
+            var y = 0
+            todayP.forEach { it.place(0, y); y += it.height }
+            mediaP.forEach { it.place(0, y); y += it.height }
+            gridP.forEach { it.place(0, y) }
         }
     }
 }
 
+/** Header + one event row + padding: the Today card never gets smaller than this. */
+private val TodayMinHeight = 112.dp
+
+/** Apps that were uninstalled (or aren't loaded yet) are skipped. */
+private fun Slot.isShown(appsByKey: Map<AppKey, AppEntry>) = when (this) {
+    is Slot.App -> key in appsByKey
+    is Slot.Action -> true
+    Slot.Empty -> false
+}
+
+private fun Slot.dragItem(appsByKey: Map<AppKey, AppEntry>, zone: Zone) =
+    DragItem(this, (this as? Slot.App)?.let { appsByKey[it.key] }, DragSource.Placed(zone))
+
+// --- Home grid --------------------------------------------------------------------------------
+
+/** Smallest a home row may get (icon + label); rows then stretch to fill the free space exactly. */
+private val MinCellHeight = 78.dp
+/** Rows never grow taller than this, so a nearly empty home doesn't spread icons far apart. */
+private val MaxCellHeight = 104.dp
+private val ItemSize = 54.dp
+
+/**
+ * The home grid, Pixel-style: 4 columns × the rows that fit, anchored to the bottom (near the
+ * thumb). Every cell is a real position: an item can sit in any cell and empty cells stay empty
+ * (nothing is drawn), so filling row 1 isn't needed to use row 4.
+ *
+ * While something is dragged over it, a ghost shows the exact cell it will land in, and an item
+ * it would push out is already shown (gliding, via animateItem) in the cell it will move to.
+ */
 @Composable
-private fun SlotRowView(
-    row: SlotRow,
-    slots: List<com.cypherab01.launcher.data.Slot>,
-    appsByKey: Map<com.cypherab01.launcher.data.AppKey, AppEntry>,
-    states: com.cypherab01.launcher.system.ActionStates,
-    vm: LauncherViewModel,
-    onEditSlot: (SlotRow, Int) -> Unit,
-    glassContainer: Boolean,
+private fun HomeGrid(
+    cells: Map<Int, Slot>,
+    appsByKey: Map<AppKey, AppEntry>,
+    states: ActionStates,
+    showHint: Boolean,
+    drag: AppDragState,
+    onTap: (Slot) -> Unit,
+    onMenu: (Slot, Zone) -> Unit,
+    onDrop: (Drop?) -> Unit,
+    modifier: Modifier,
 ) {
     val colors = LocalLaminarColors.current
-    val size = slotSize(slots.size)
-    Row(
+    val density = LocalDensity.current
+    var area by remember { mutableStateOf(Rect.Zero) }
+
+    BoxWithConstraints(modifier.onGloballyPositioned { area = it.boundsInRoot() }) {
+        // As many rows as fit at the minimum height, then share out the leftover so the grid uses
+        // the entire free space (no dead strip above it).
+        val rows = minOf((maxHeight / MinCellHeight).toInt(), MAX_HOME_ROWS).coerceAtLeast(0)
+        val cellHeight = if (rows == 0) MinCellHeight else minOf(maxHeight / rows, MaxCellHeight)
+        val cellCount = rows * HOME_COLUMNS
+        val cellPx = with(density) { cellHeight.toPx() }
+        // Cells above the rows that fit this screen are kept but not shown.
+        val shown = remember(cells, cellCount) { cells.filterKeys { it < cellCount } }
+
+        SideEffect {
+            drag.homeCellCount = cellCount
+            drag.indexAt[Zone.HOME] = { root, slot -> homeCellAt(root, area, rows, cellPx, shown, slot) }
+        }
+        DisposableEffect(Unit) { onDispose { drag.indexAt.remove(Zone.HOME) } }
+
+        val layout = drag.previewHome(shown)
+        if (layout.isEmpty() && showHint && !drag.active) {
+            Text(
+                "Swipe up, hold an app and drag it to any spot here",
+                color = colors.faint,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            )
+        }
+        // Top-to-bottom visual order; cell numbers count from the bottom row.
+        val visual = remember(layout, rows) {
+            List(cellCount) { v -> layout[homeCell(rows - 1 - v / HOME_COLUMNS, v % HOME_COLUMNS)] }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(HOME_COLUMNS),
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Bottom,
+            userScrollEnabled = false,
+        ) {
+            items(cellCount, key = { v -> visual[v]?.encode() ?: "empty:$v" }) { v ->
+                val slot = visual[v]
+                if (slot == null) {
+                    // Empty cell: nothing drawn, no gestures (home's own tap / long-press apply).
+                    Spacer(Modifier.height(cellHeight))
+                    return@items
+                }
+                val look = drag.look(Zone.HOME, slot)
+                Column(
+                    Modifier
+                        .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(0.8f, 500f))
+                        .height(cellHeight)
+                        .dragSource(slot.dragItem(appsByKey, Zone.HOME), drag,
+                            onTap = { onTap(slot) }, onMenu = { onMenu(slot, Zone.HOME) }, onDrop = onDrop),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    when (look) {
+                        ItemLook.Gap -> Spacer(Modifier.size(ItemSize))
+                        else -> ItemIcon(slot, appsByKey, states, ItemSize, ghost = look == ItemLook.Ghost)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        if (look == ItemLook.Normal) slot.label(appsByKey) else "",
+                        color = colors.content,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        style = wallpaperText(),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// --- Dock -------------------------------------------------------------------------------------
+
+private val DockHeight = 80.dp
+
+/** Up to [MAX_DOCK] items spread evenly on a glass bar; drops shift the others aside. */
+@Composable
+private fun Dock(
+    items: List<Slot>,
+    appsByKey: Map<AppKey, AppEntry>,
+    states: ActionStates,
+    drag: AppDragState,
+    onTap: (Slot) -> Unit,
+    onMenu: (Slot, Zone) -> Unit,
+    onDrop: (Drop?) -> Unit,
+) {
+    val colors = LocalLaminarColors.current
+    val reach = with(LocalDensity.current) { 28.dp.toPx() }
+    var area by remember { mutableStateOf(Rect.Zero) }
+    SideEffect {
+        drag.indexAt[Zone.DOCK] = { root, slot ->
+            // The dragged icon floats above the finger, so accept a little above the bar too.
+            val hit = Rect(area.left, area.top - reach, area.right, area.bottom)
+            gridIndexAt(root, hit, items, slot, MAX_DOCK, MAX_DOCK, hit.height, spread = true)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { drag.indexAt.remove(Zone.DOCK) } }
+
+    val displayed = drag.previewDock(items)
+    val size = dockIconSize(displayed.size)
+    Box(
         Modifier
             .fillMaxWidth()
-            .then(if (glassContainer) Modifier.glass(colors, Radii.dock).padding(vertical = 12.dp) else Modifier),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .height(DockHeight)
+            .glass(colors, Radii.dock)
+            .onGloballyPositioned { area = it.boundsInRoot() },
+        contentAlignment = Alignment.Center,
     ) {
-        slots.forEachIndexed { i, slot ->
-            SlotView(slot, appsByKey, states, size,
-                onClick = { vm.launchSlot(slot) },
-                onLongClick = { onEditSlot(row, i) })
+        if (displayed.isEmpty()) {
+            Text("Drag apps here", color = colors.faint, fontSize = 13.sp)
+        }
+        LazyRow(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            userScrollEnabled = false,
+        ) {
+            items(displayed, key = { it.encode() }) { slot ->
+                val look = drag.look(Zone.DOCK, slot)
+                Box(
+                    Modifier
+                        .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(0.8f, 500f))
+                        .dragSource(slot.dragItem(appsByKey, Zone.DOCK), drag,
+                            onTap = { onTap(slot) }, onMenu = { onMenu(slot, Zone.DOCK) }, onDrop = onDrop),
+                ) {
+                    when (look) {
+                        ItemLook.Gap -> Spacer(Modifier.size(size))
+                        else -> ItemIcon(slot, appsByKey, states, size, ghost = look == ItemLook.Ghost)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// --- Date -------------------------------------------------------------------------------------
+
+/** "Wednesday" with the Nepali date under it ("Mangsir 22"). The AD date is in the shade. */
+@Composable
+private fun DateHeader(now: Long) {
+    val colors = LocalLaminarColors.current
+    val date = remember(now / 60_000) { java.time.Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate() }
+    val weekday = remember(date) { date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) }
+    val bs = remember(date) { NepaliDate.latinLabel(date) }
+    val style = wallpaperText()
+    Column(Modifier.padding(start = 4.dp)) {
+        Text(weekday, color = colors.content, fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.6).sp, style = style)
+        if (bs != null) {
+            Text(bs, color = colors.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, style = style.merge(TextStyle(fontFeatureSettings = TABULAR)))
         }
     }
 }
@@ -295,133 +580,298 @@ private fun wallpaperText(): TextStyle {
     return if (colors.isDark) TextStyle(shadow = Shadow(Color(0x66000000), Offset(0f, 1f), 8f)) else TextStyle.Default
 }
 
+// --- Glance cards -----------------------------------------------------------------------------
+
+private data class Glance(
+    val label: String,
+    val icon: ImageVector,
+    val value: String,
+    val caption: String,
+    /** 0–1 for a thin meter under the value (battery), or null. */
+    val meter: Float? = null,
+)
+
 @Composable
-private fun Header(now: Long, weather: WeatherState, onDateClick: () -> Unit, onWeatherClick: () -> Unit) {
-    val colors = LocalLaminarColors.current
-    val style = wallpaperText()
-    val bs = NepaliDate.shortLabel(LocalDate.now())
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).clip(Radii.row).clickable(onClick = onDateClick).padding(vertical = 4.dp, horizontal = 2.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Text(Format.headerDate(now), color = colors.content, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, style = style)
-            if (bs != null) {
-                Text("  $bs", color = colors.muted, fontSize = 16.sp, fontWeight = FontWeight.Medium, style = style,
-                    modifier = Modifier.padding(bottom = 2.dp))
-            }
-        }
-        Row(
-            Modifier.clip(Radii.pill).clickable(onClick = onWeatherClick).padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            when (weather) {
-                is WeatherState.Ready -> {
-                    Icon(weatherIcon(weather.weather.code), null, tint = colors.content, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("${weather.weather.temperatureC.roundToInt()}°", color = colors.content, fontSize = 22.sp,
-                        fontWeight = FontWeight.Medium, style = style)
-                }
-                WeatherState.NoPermission ->
-                    Icon(Icons.Outlined.LocationOff, "Enable location for weather", tint = colors.muted, modifier = Modifier.size(20.dp))
-                WeatherState.Unavailable -> Text("--°", color = colors.muted, fontSize = 22.sp, style = style)
-            }
+private fun GlanceRow(
+    settings: LauncherSettings,
+    now: Long,
+    weather: WeatherState,
+    usage: UsageSummary?,
+    device: DeviceStatus,
+    onClick: (GlanceCard) -> Unit,
+    onLongPress: (Int) -> Unit,
+) {
+    val is24h = DateFormat.is24HourFormat(LocalContext.current)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        settings.glanceCards.forEachIndexed { i, card ->
+            val glance = glanceFor(card, settings, now, weather, usage, device, is24h)
+            GlanceTile(
+                glance = glance,
+                clickable = card != GlanceCard.WEATHER && card != GlanceCard.WORLD_CLOCK,
+                onClick = { onClick(card) },
+                onLongPress = { onLongPress(i) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
+private fun glanceFor(
+    card: GlanceCard,
+    settings: LauncherSettings,
+    now: Long,
+    weather: WeatherState,
+    usage: UsageSummary?,
+    device: DeviceStatus,
+    is24h: Boolean,
+): Glance = when (card) {
+    GlanceCard.WEATHER -> when (weather) {
+        is WeatherState.Ready -> {
+            val w = weather.weather
+            val hiLo = if (w.highC != null && w.lowC != null) "H ${w.highC.roundToInt()}°  L ${w.lowC.roundToInt()}°" else "Now"
+            Glance(weatherLabel(w.code), weatherIcon(w.code), "${w.temperatureC.roundToInt()}°", hiLo)
+        }
+        WeatherState.NoPermission -> Glance("Weather", Icons.Outlined.LocationOff, "—", "Location off")
+        WeatherState.Unavailable -> Glance("Weather", weatherIcon(-1), "—", "Updating")
+    }
+    GlanceCard.SCREEN_TIME -> Glance(
+        "Screen time", Icons.Outlined.HourglassEmpty,
+        usage?.screenTimeMs?.let(Format::duration) ?: "—",
+        if (usage == null) "Tap to allow" else "since 12 am",
+    )
+    GlanceCard.LONGEST_BREAK -> Glance(
+        "Break", Icons.Outlined.Bedtime,
+        usage?.longestBreakMs?.let(Format::duration) ?: "—",
+        if (usage == null) "Tap to allow" else "longest today",
+    )
+    GlanceCard.NEXT_ALARM -> {
+        val alarm = device.nextAlarmMs
+        if (alarm == null) {
+            Glance("Alarm", Icons.Outlined.Alarm, "Off", "No alarm set")
+        } else {
+            Glance("Alarm", Icons.Outlined.Alarm, Format.clockShort(alarm, ZoneId.systemDefault(), is24h),
+                Format.alarmCaption(alarm, now))
+        }
+    }
+    GlanceCard.BATTERY -> {
+        val pct = device.batteryPercent
+        Glance(
+            "Battery",
+            if (device.charging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryFull,
+            pct?.let { "$it%" } ?: "—",
+            if (device.charging) "Charging" else "On battery",
+            meter = pct?.let { it / 100f },
+        )
+    }
+    GlanceCard.WORLD_CLOCK -> {
+        val zone = runCatching { ZoneId.of(settings.clockZoneId) }.getOrDefault(ZoneId.systemDefault())
+        Glance(settings.clockLabel, Icons.Outlined.Public, Format.clockShort(now, zone, is24h),
+            Format.zoneDifference(zone, now))
+    }
+}
+
 @Composable
-private fun InfoStrip(
-    clockLabel: String,
-    clockTime: String,
-    longestBreak: String?,
-    screenTime: String?,
-    onUsageClick: () -> Unit,
+private fun GlanceTile(
+    glance: Glance,
+    clickable: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier,
 ) {
     val colors = LocalLaminarColors.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .glass(colors, Radii.card)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    // Informational tiles (weather, world clock) don't react to taps; hold still changes them.
+    val interaction = if (clickable) {
+        Modifier.pressable(onLongClick = onLongPress, onClick = onClick)
+    } else {
+        Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) }
+    }
+    Column(
+        modifier
+            .height(112.dp)
+            .then(interaction)
+            .glass(colors, Radii.tile)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        InfoCell(clockLabel, clockTime, Modifier.weight(1f), onClick = null)
-        Hairline()
-        InfoCell("Longest break", longestBreak ?: "—", Modifier.weight(1f), onClick = onUsageClick)
-        Hairline()
-        InfoCell("Screen time", screenTime ?: "—", Modifier.weight(1f), onClick = onUsageClick)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(glance.icon, null, tint = colors.muted, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(glance.label.uppercase(), color = colors.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.weight(1f))
+        FitText(bigDigits(glance.value), color = colors.content, maxSize = 30.sp)
+        if (glance.meter != null) {
+            Spacer(Modifier.height(5.dp))
+            Meter(glance.meter)
+            Spacer(Modifier.height(5.dp))
+        } else {
+            Spacer(Modifier.height(2.dp))
+        }
+        Text(glance.caption, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFeatureSettings = TABULAR))
     }
 }
 
 @Composable
-private fun Hairline() {
-    Box(
-        Modifier
-            .padding(vertical = 12.dp)
-            .width(0.75.dp)
-            .fillMaxHeight()
-            .background(LocalLaminarColors.current.faint),
+private fun Meter(fraction: Float) {
+    val colors = LocalLaminarColors.current
+    Box(Modifier.fillMaxWidth().height(4.dp).glassInset(colors, Radii.pill)) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction.coerceIn(0.04f, 1f))
+                .fillMaxHeight()
+                .background(if (fraction <= 0.15f) Color(0xFFFF453A) else colors.content, Radii.pill),
+        )
+    }
+}
+
+/** Digits at full size, units ("h", "m", "%", "am") smaller, like iOS widgets: 2h 14m. */
+private fun bigDigits(value: String): AnnotatedString = buildAnnotatedString {
+    value.forEach { c ->
+        if (c.isDigit() || c == ':' || c == '—' || c == '°') append(c)
+        else withStyle(SpanStyle(fontSize = 0.55.em, fontWeight = FontWeight.Medium)) { append(c) }
+    }
+}
+
+/** Single-line text that steps its size down until it fits the width (keeps tiles tidy). */
+@Composable
+private fun FitText(text: AnnotatedString, color: Color, maxSize: TextUnit) {
+    var size by remember(text) { mutableStateOf(maxSize) }
+    var ready by remember(text) { mutableStateOf(false) }
+    Text(
+        text,
+        color = color,
+        fontSize = size,
+        fontWeight = FontWeight.Light,
+        letterSpacing = (-0.8).sp,
+        maxLines = 1,
+        softWrap = false,
+        style = TextStyle(fontFeatureSettings = TABULAR),
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && size.value > 16f) size = (size.value * 0.9f).sp else ready = true
+        },
+        modifier = Modifier.drawWithContent { if (ready) drawContent() },
     )
 }
 
-@Composable
-private fun InfoCell(label: String, value: String, modifier: Modifier, onClick: (() -> Unit)?) {
-    val colors = LocalLaminarColors.current
-    Column(
-        modifier
-            .fillMaxHeight()
-            .then(if (onClick != null) Modifier.clip(Radii.row).clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(label, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(2.dp))
-        Text(value, color = colors.content, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
+// --- Today ------------------------------------------------------------------------------------
 
+/**
+ * Today's events as a widget. Height = [rows] event rows (Settings), or less if the app grid
+ * needs the space; extra events scroll inside.
+ *
+ * Long-press → edit mode (accent outline + handle), then **tap to switch width** between full
+ * and half, like resizing a Quick Settings tile. Tap outside / Back ends edit mode.
+ */
 @Composable
 private fun TodayCard(
     state: CalendarState,
     now: Long,
+    rows: Int,
+    wide: Boolean,
+    editing: Boolean,
+    onStartEdit: () -> Unit,
+    onToggleWidth: () -> Unit,
     onRequestPermission: () -> Unit,
-    onOpen: (CalendarEvent) -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenEvent: (CalendarEvent) -> Unit,
 ) {
     val colors = LocalLaminarColors.current
+    val rowPx = with(LocalDensity.current) { EventRowHeight.toPx() }
+    val areaPx = animateFloatAsState(rows * rowPx, Motion.snappy, label = "todayHeight")
+    val widthFraction by animateFloatAsState(if (wide) 1f else 0.5f, Motion.snappy, label = "todayWidth")
+
+    val events = (state as? CalendarState.Events)?.events.orEmpty()
+    val extra = events.size - rows
+    // The whole card opens the calendar (so you can add an event); single events open themselves.
+    val onCardClick = if (state is CalendarState.NoPermission) onRequestPermission else onOpenCalendar
+    val shape = Radii.card
+
     Column(
         Modifier
-            .fillMaxWidth()
-            .glass(colors, Radii.card)
+            .fillMaxWidth(widthFraction)
+            .pressable(
+                onLongClick = if (editing) null else onStartEdit,
+                onClick = if (editing) onToggleWidth else onCardClick,
+            )
+            .glass(colors, shape)
+            .then(if (editing) Modifier.border(1.5.dp, colors.accent, shape).resizeHandle(colors.accent) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Text("Today", color = colors.content, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("TODAY", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.6.sp, modifier = Modifier.weight(1f))
+            val hint = when {
+                editing -> if (wide) "Tap: half width" else "Tap: full width"
+                extra > 0 -> "+$extra more"
+                else -> null
+            }
+            if (hint != null) {
+                Text(hint, color = if (editing) colors.accent else colors.faint, fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+        }
         Spacer(Modifier.height(6.dp))
-        when (state) {
-            CalendarState.NoPermission -> Text(
-                "Tap to show events from your calendars",
-                color = colors.muted,
-                fontSize = 14.sp,
-                modifier = Modifier.fillMaxWidth().clip(Radii.row).clickable(onClick = onRequestPermission).padding(vertical = 6.dp),
-            )
-            is CalendarState.Events -> {
-                if (state.events.isEmpty()) {
-                    Text("Nothing else on today", color = colors.muted, fontSize = 14.sp,
-                        modifier = Modifier.padding(vertical = 4.dp))
+        // Events area: [rows] tall, or whatever is left when home needs the space for apps.
+        val scroll = rememberScrollState()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .layout { measurable, constraints ->
+                    val h = minOf(areaPx.value.roundToInt(), constraints.maxHeight)
+                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    layout(placeable.width, h) { placeable.place(0, 0) }
                 }
-                state.events.take(4).forEach { EventRow(it, now, onOpen) }
-                if (state.events.size > 4) {
-                    Text("+${state.events.size - 4} more", color = colors.muted, fontSize = 12.sp,
-                        modifier = Modifier.padding(start = 13.dp, top = 2.dp))
+                .fadingBottomEdge(scroll)
+                .verticalScroll(scroll, enabled = !editing),
+        ) {
+            when (state) {
+                CalendarState.NoPermission ->
+                    Text("Tap to show events from your calendars", color = colors.muted, fontSize = 15.sp)
+                is CalendarState.Events -> {
+                    if (events.isEmpty()) {
+                        Text("Free for the rest of the day", color = colors.content, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text("Tap to open your calendar", color = colors.muted, fontSize = 13.sp)
+                    }
+                    events.forEach { EventRow(it, now, enabled = !editing, onOpenEvent) }
                 }
             }
         }
     }
 }
 
+/** Widget-style resize handle: a short pill centred on the bottom edge. */
+private fun Modifier.resizeHandle(color: Color): Modifier = drawWithContent {
+    drawContent()
+    val w = 36.dp.toPx()
+    val h = 4.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset((size.width - w) / 2, size.height - h - 5.dp.toPx()),
+        size = androidx.compose.ui.geometry.Size(w, h),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2),
+    )
+}
+
+private val EventRowHeight = 48.dp
+
+/** Fades the last few dp while there's more to scroll, so a cut-off row reads as "scroll me". */
+private fun Modifier.fadingBottomEdge(scroll: ScrollState): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        if (scroll.canScrollForward) {
+            val h = 24.dp.toPx()
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
+                topLeft = Offset(0f, size.height - h),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+
 @Composable
-private fun EventRow(event: CalendarEvent, now: Long, onOpen: (CalendarEvent) -> Unit) {
+private fun EventRow(event: CalendarEvent, now: Long, enabled: Boolean, onOpen: (CalendarEvent) -> Unit) {
     val colors = LocalLaminarColors.current
     val subtitle = if (event.allDay) {
         listOfNotNull("All day", event.location).joinToString(" · ")
@@ -432,10 +882,9 @@ private fun EventRow(event: CalendarEvent, now: Long, onOpen: (CalendarEvent) ->
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { onOpen(event) }
-            .padding(vertical = 5.dp)
-            .height(IntrinsicSize.Min),
+            .height(EventRowHeight)
+            .pressable(enabled = enabled) { onOpen(event) }
+            .padding(vertical = 5.dp),
     ) {
         Box(
             Modifier
@@ -447,10 +896,13 @@ private fun EventRow(event: CalendarEvent, now: Long, onOpen: (CalendarEvent) ->
         Column {
             Text(event.title, color = colors.content, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFeatureSettings = TABULAR))
         }
     }
 }
+
+// --- Media ------------------------------------------------------------------------------------
 
 @Composable
 private fun MediaCard(
@@ -463,9 +915,10 @@ private fun MediaCard(
     val colors = LocalLaminarColors.current
     Row(
         Modifier
+            .padding(bottom = 12.dp)
             .fillMaxWidth()
+            .pressable(onClick = onOpen)
             .glass(colors, Radii.card)
-            .clickable(onClick = onOpen)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -490,7 +943,7 @@ private fun MediaCard(
         IconButton(onClick = onPrev) { Icon(Icons.Rounded.SkipPrevious, "Previous", tint = colors.content) }
         IconButton(
             onClick = onPlayPause,
-            modifier = Modifier.clip(CircleShape).background(colors.selected),
+            modifier = Modifier.size(44.dp).background(colors.selected, CircleShape),
         ) {
             Icon(
                 if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

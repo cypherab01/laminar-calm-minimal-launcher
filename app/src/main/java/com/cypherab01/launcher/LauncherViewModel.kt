@@ -10,22 +10,25 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cypherab01.launcher.data.AppEntry
+import com.cypherab01.launcher.data.AzRow
+import com.cypherab01.launcher.data.buildAzRows
 import com.cypherab01.launcher.data.AppKey
 import com.cypherab01.launcher.data.AppRepository
 import com.cypherab01.launcher.data.CalendarEvent
 import com.cypherab01.launcher.data.CalendarRepository
 import com.cypherab01.launcher.data.CalendarState
 import com.cypherab01.launcher.data.BackgroundStyle
+import com.cypherab01.launcher.data.GlanceCard
 import com.cypherab01.launcher.data.HomeWidget
-import com.cypherab01.launcher.ui.apps.AppIndex
 import com.cypherab01.launcher.data.Prefs
 import com.cypherab01.launcher.data.QuickAction
 import com.cypherab01.launcher.data.Slot
-import com.cypherab01.launcher.data.SlotRow
+import com.cypherab01.launcher.data.Zone
 import com.cypherab01.launcher.data.UsageRepository
 import com.cypherab01.launcher.data.UsageSummary
 import com.cypherab01.launcher.data.WeatherRepository
 import com.cypherab01.launcher.data.WeatherState
+import com.cypherab01.launcher.system.DeviceStatusRepository
 import com.cypherab01.launcher.system.LockAccessibilityService
 import com.cypherab01.launcher.system.MediaRepository
 import com.cypherab01.launcher.system.QuickActions
@@ -53,7 +56,7 @@ data class PermissionStatus(
 )
 
 /** What's layered over the home page. Only one at a time. */
-enum class Overlay { NONE, SEARCH, APPS, SETTINGS }
+enum class Overlay { NONE, SEARCH, SETTINGS }
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
@@ -65,21 +68,23 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val weatherRepo = WeatherRepository(ctx, prefs)
     val mediaRepo = MediaRepository(ctx)
     val quickActions = QuickActions(ctx)
+    val deviceStatusRepo = DeviceStatusRepository(ctx)
 
     val apps: StateFlow<List<AppEntry>> = appRepo.apps
     val settings = prefs.settings
     val media = mediaRepo.media
     val actionStates = quickActions.states
+    val deviceStatus = deviceStatusRepo.status
 
     /** Apps by key, for resolving dock/action slots. */
     val appsByKey: StateFlow<Map<AppKey, AppEntry>> = apps.map { list ->
         list.associateBy { it.key }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
-    /** A–Z rows + letter positions for the rail; rebuilt off the main thread when apps change. */
-    val appIndex: StateFlow<AppIndex> = apps.map { AppIndex.build(it) }
+    /** A–Z rows (letter headers + apps) for the search screen; built off the main thread. */
+    val azRows: StateFlow<List<AzRow>> = apps.map(::buildAzRows)
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppIndex.build(emptyList()))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _usage = MutableStateFlow<UsageSummary?>(null)
     val usage = _usage.asStateFlow()
@@ -109,7 +114,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (!settings.value.dockInitialized) {
                 val loaded = apps.first { it.isNotEmpty() }
-                prefs.writeRow(SlotRow.DOCK, appRepo.defaultDock(loaded))
+                prefs.writeDock(appRepo.defaultDock(loaded))
             }
         }
     }
@@ -150,7 +155,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     // --- Navigation -------------------------------------------------------------------------
 
     fun openSearch() { _overlay.value = Overlay.SEARCH }
-    fun openApps() { _overlay.value = Overlay.APPS }
     fun openSettings() { _overlay.value = Overlay.SETTINGS }
     fun closeOverlay() { _overlay.value = Overlay.NONE }
 
@@ -201,14 +205,34 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Editing ----------------------------------------------------------------------------
 
-    fun setSlot(row: SlotRow, index: Int, slot: Slot) = prefs.setSlot(row, index, slot)
     fun setGated(packageName: String, gated: Boolean) = prefs.setGated(packageName, gated)
     fun setClock(zoneId: String, label: String) = prefs.setClock(zoneId, label)
-    fun setCount(row: SlotRow, count: Int) = prefs.setCount(row, count)
-    fun swapSlots(row: SlotRow, from: Int, to: Int) = prefs.swapSlots(row, from, to)
     fun setWidgetVisible(widget: HomeWidget, visible: Boolean) = prefs.setWidgetVisible(widget, visible)
     fun setOnboarded(done: Boolean) = prefs.setOnboarded(done)
     fun setBackground(style: BackgroundStyle) = prefs.setBackground(style)
+    fun setGlanceCard(index: Int, card: GlanceCard) = prefs.setGlanceCard(index, card)
+    fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
+    fun setTodayWide(wide: Boolean) = prefs.setTodayWide(wide)
+
+    // Home grid + dock layout (apps and widget buttons placed freely).
+    /** Places [item] (coming from [from], or from search when null) at cell/position [index] of [to]. */
+    fun place(item: Slot, from: Zone?, to: Zone, index: Int, homeCellCount: Int) =
+        prefs.place(item, from, to, index, homeCellCount)
+    fun remove(zone: Zone, item: Slot) = prefs.remove(zone, item)
+    fun add(zone: Zone, item: Slot) = prefs.add(zone, item)
+
+    // --- Glance card targets ----------------------------------------------------------------
+
+    private fun startSafely(intent: Intent): Boolean =
+        runCatching { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+
+    fun openAlarms() {
+        startSafely(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS))
+    }
+
+    fun openBattery() {
+        if (!startSafely(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))) startSafely(Intent(Settings.ACTION_SETTINGS))
+    }
 
     fun webSearch(query: String) {
         val intent = Intent(Intent.ACTION_WEB_SEARCH)
@@ -244,5 +268,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         appRepo.close()
         quickActions.close()
         mediaRepo.stop()
+        deviceStatusRepo.stop()
     }
 }

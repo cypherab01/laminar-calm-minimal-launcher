@@ -107,7 +107,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
             } else {
                 Slot.Empty
             }
-        } + List(MAX_SLOTS - intents.size) { Slot.Empty }
+        }.filter { it != Slot.Empty }
     }
 
     fun close() = launcherApps.unregisterCallback(callback)

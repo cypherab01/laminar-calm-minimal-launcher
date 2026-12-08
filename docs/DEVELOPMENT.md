@@ -6,7 +6,7 @@ What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN
 ```sh
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:installDebug           # with a device/emulator attached
-./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format, search rank, A–Z letters)
+./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank)
 ./gradlew :app:lintDebug              # expected: no errors; one intentional StaticFieldLeak warning
 ```
 After installing, press Home and pick **Laminar**. On first launch the setup guide walks through permissions.
@@ -15,8 +15,8 @@ Stack: AGP 9.5 (built-in Kotlin 2.2.10), Jetpack Compose 1.10, Material3 1.4, mi
 Versions live in `gradle/libs.versions.toml`.
 
 ## Architecture in one paragraph
-`MainActivity` (the HOME activity) hosts `LauncherRoot`, which stacks: `HomeScreen` (widgets, rows, A–Z rail and
-the in-page app list) → `SearchOverlay` → `SettingsScreen` → `CodeGateScreen` → `OnboardingScreen`, plus dialogs.
+`MainActivity` (the HOME activity) hosts `LauncherRoot`, which stacks: `HomeScreen` (glance cards, Today, media,
+pinned home apps, rows) → `SearchOverlay` → `SettingsScreen` → `CodeGateScreen` → `OnboardingScreen`, plus dialogs.
 Which overlay is open is a single `Overlay` enum in `LauncherViewModel`; Back/Home close it. The ViewModel owns all
 repositories and exposes `StateFlow`s; the UI is stateless apart from transient picker/dialog state.
 `MainActivity.setWallpaperBlur` animates window background blur whenever an overlay is open.
@@ -25,28 +25,29 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | Path | What |
 |---|---|
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
-| `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps`, `appIndex`, `usageByPackage`, `settings`, …), `Overlay`, launch/gate logic |
-| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action/empty), `QuickAction`, `HomeWidget`, `LauncherSettings`, `MAX_SLOTS`/`SLOT_COUNTS` |
-| `data/Prefs.kt` | SharedPreferences store: slots (6 stored per row), counts, hidden widgets, gated apps, clock, onboarded, weather cache |
+| `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps`, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
+| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`/`HOME_COLUMNS`, `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
+| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents` |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
-| `data/WeatherRepository.kt` | Open-Meteo current weather at coarse location (30 min cache) |
+| `data/WeatherRepository.kt` | Open-Meteo current weather + today's high/low at coarse location (30 min cache) |
 | `system/LockAccessibilityService.kt` | Lock screen + open notifications via global actions |
 | `system/MediaListenerService.kt`, `MediaRepository.kt` | Media-session access for the media card |
+| `system/DeviceStatus.kt` | Battery level/charging + next alarm (`AlarmManager.nextAlarmClock`); receiver registered only between `onStart`/`onStop` |
 | `system/QuickActions.kt` | Widget-button behaviour (Wi-Fi/data panels, auto-brightness, torch, lock) |
-| `ui/home/HomeScreen.kt` | The single page: widgets, rows, rail placement, in-page A–Z list |
-| `ui/apps/AppIndex.kt` | `AppIndex` (A–Z rows + letter starts), `AlphabetRail` (wave), `AppList` |
-| `ui/search/SearchOverlay.kt` | Swipe-up search: auto-selected best match, Enter to open, web fallback, suggestions |
+| `ui/home/AppDrag.kt` | Drag and drop: `DragItem`/`DragSource`(Search/Placed(zone))/`DropTarget`(Place(zone, index)/Remove)/`Drop`, `AppDragState` (finger, target, per-zone `indexAt`, `homeCellCount`, `previewHome()`/`previewDock()`/`look()` for ghost + gap), `homeCellAt` / `gridIndexAt` (pure hit tests), `Modifier.dragSource`, `LauncherViewModel.applyDrop`, `DraggedIcon`, `RemoveZone` |
+| `ui/home/HomeScreen.kt` | The single page: day + Nepali date header, glance cards (`glanceFor` maps a `GlanceCard` to label/value/caption), Today, media, pinned home-app grid (`LazyVerticalGrid` + `animateItem`, drop-index hit test), Today card (width edit mode), `HomeMiddle`, rows; recede/settle animation, midnight refresh |
+| `ui/search/SearchOverlay.kt` | Swipe-up search, **always composed** and parked off-screen while closed (instant open); A–Z list on empty query, auto-selected best match, Enter to open, web fallback, drag source |
 | `ui/settings/SettingsScreen.kt` | Grouped glass settings, slot-count segmented control, row editor, widget switches |
 | `ui/setup/Permissions.kt` | `PERMISSION_STEPS` (shared by setup guide + settings), `PermissionActions` |
 | `ui/setup/OnboardingScreen.kt` | First-run guide, `PillButton` |
 | `ui/gate/CodeGateScreen.kt` | Code screen (pause before gated apps); still the v0.2 mustard look until restyled per DESIGN.md §9 |
-| `ui/Components.kt` | `SlotView`, `GlassSearchField`, dialogs, `searchApps`/`matchRank` |
-| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` / `glassInset()`, `LocalInsideGlass`, `Radii`, typography, `Retro` palette (goes away with the v0.3 code-screen restyle) |
+| `ui/Components.kt` | `ItemIcon` (app / widget button / ghost), `Slot.label`, `dockIconSize`, `GlassSearchField`, dialogs (`AppOptionsDialog`, `ActionOptionsDialog`, `GlanceCardDialog`, …), `weatherIcon`/`weatherLabel`, `searchApps`/`matchRank` |
+| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` (fill + specular glow + hairline) / `glassInset()`, `LocalInsideGlass`, `Radii`, `TABULAR`, typography, `Retro` palette (goes away with the v0.3 code-screen restyle) |
 | `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette()`, `MeshBackground` (cached radial-gradient mesh) |
-| `ui/theme/Motion.kt` | *(planned v0.3)* spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressScale()`, reduced-motion check |
-| `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion; durations/times |
+| `ui/theme/Motion.kt` | Spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressable()` (spring press scale, no ripple, long-press haptic) |
+| `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion (`latinLabel` → "Mangsir 07", used by the home header); durations/times, `clockShort`, `alarmCaption`, `zoneDifference` |
 
 ## Conventions
 - **No stacked translucency**: only one translucent layer may be over the home page; `HomeScreen` fades its widgets out
@@ -56,7 +57,21 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - **Glass**: use `Modifier.glass(colors, shape)` for any surface over the background; text colours from `LocalLaminarColors`
   (`content` / `muted` / `faint`), "on" states use `selected` / `onSelected`. Dialogs use Material surfaces.
 - **New setting**: add to `LauncherSettings` + `Prefs` (read/write) + a row in `SettingsScreen`.
-- **New widget-button action**: `QuickAction` entry → branch in `QuickActions.run` → icon in `Components.kt` (`QuickAction.icon`).
+- **New widget button**: `QuickAction` entry (with a `short` label for the grid) → branch in `QuickActions.run` → icon in `Components.kt` (`QuickAction.icon`); Settings lists it automatically.
+- **New glance card**: `GlanceCard` entry → branch in `glanceFor` (and in `HomeScreen`'s `onClick` if it's tappable). Prefs fall back to the default for unknown ids.
+- **Layout model**: `Zone.HOME` = `homeCells: Map<Int, Slot>` (cell numbers **from the bottom**: `homeCell(rowFromBottom, col)`,
+  4 × `MAX_HOME_ROWS`); `Zone.DOCK` = ordered `List<Slot>` (≤ `MAX_DOCK`). No `Slot.Empty` stored. Change layouts only through
+  `Prefs.place/remove/add` (pure cores: `placeInCell`, `nearestFreeCell`, `placeItem`). Older keys are read once for migration (`listToCells`).
+- **Drag and drop**: one `AppDragState` lives in `LauncherRoot`; anything draggable uses `Modifier.dragSource`; each drop zone
+  registers `drag.indexAt[zone]` (`homeCellAt` / `gridIndexAt`) and renders `drag.previewHome/previewDock` with `drag.look(zone, slot)`
+  (Ghost/Gap); new drop rules go in `applyDrop`. `dragSource` (it consumes the
+  down so home's tap/long-press don't fire, but leaves moves alone until the long-press so lists scroll and home swipes work).
+  The finger position is only read in `graphicsLayer`; the drop index comes from grid geometry, not item positions.
+- **Free space**: `HomeMiddle` (multi-content `Layout`) splits the space between Today, media and the grid; the grid's minimum is
+  `MinCellHeight × rows needed by the highest placed cell`, and Today is measured with what's left (its events area clamps to
+  `constraints.maxHeight`). Never let a widget push placed apps out of view.
+- **Search stays composed**: never wrap it in `AnimatedVisibility`; it parks off-screen via `layout {}` so opening is just focus + keyboard.
+- **Tappable things**: use `Modifier.pressable(onLongClick) { … }` (spring press, no ripple), placed before `glass()` so the whole surface scales.
 - **New home widget**: `HomeWidget` entry (gets a Settings switch for free) → render it in `HomeScreen` behind `settings.shows(...)`.
 - **New permission**: add a `PermissionStep` to `PERMISSION_STEPS` and its field to `PermissionStatus`; the setup guide and Settings pick it up.
 - **Performance**: no work in composition that scales with app count (build it in the ViewModel, off main);
@@ -67,6 +82,26 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- v0.7.1: compiles, 25 unit tests pass, lint clean. Not run on a device: check Today at 3/5/8 with a full grid (card should shrink,
+  apps stay), media card appearing, edit mode tap → width toggle animation, exits.
+- v0.7.0: compiles, 25 unit tests pass, lint clean. Not run on a device: check long-press → resize mode, drag smoothness with the grid
+  re-fitting, row haptics, snap, exits (tap, Back, swipe up, returning from an app), grid shrinking to 0 rows.
+- v0.6.1: compiles, 25 unit tests pass. Not run on a device: check row count/height with Today at 3/5/8, with and without media, and large font sizes (labels may crowd at 78dp).
+- v0.6.0: compiles, 25 unit tests pass (cell placement, swap/push, bottom-anchored hit test, migration), lint has no errors.
+  **Not yet run on a device.** Check: dropping into a far empty cell, swap and push previews, rows hiding when the media card appears,
+  migration from 0.5 data.
+- v0.5.0: compiles, 20 unit tests pass (incl. placement + drop-index hit tests), lint has no errors, no Kotlin warnings.
+  **Not yet run on a device.** Check: upgrade migration from 0.4.x data, ghost preview position on grid and dock, dock spreading
+  with 1–6 items, Remove pill, widget-button switches in Settings, empty dock hint.
+- v0.4.1: compiles, 15 unit tests pass, lint has no errors, no Kotlin warnings. **Not yet run on a device.** Check: drag search/home
+  apps onto both rows, slot↔slot swaps across rows, slot → home, slot → Remove, the slot-grow highlight, long-press-release editor.
+- v0.4.0: compiles, 15 unit tests pass, lint has no errors, no Kotlin warnings. **Not yet run on a device or emulator**. Check by hand:
+  drag from search onto home (search fades, gap opens, drop lands at the right index), reorder + Remove pill, long-press-release
+  opens options, A–Z list scrolls without starting drags, swipe-up opens search mid-swipe with the keyboard, Today card scroll
+  vs. swipe-up, date header, screen time after midnight.
+- v0.3.0: compiles, 12 unit tests pass, lint has no errors. **Not yet run on a device or emulator**. Check by hand:
+  glance tiles at narrow widths (value auto-shrinks), alarm/battery updates, weather high/low after the cache expires,
+  Today card tap targets, home-app grid row fitting with/without the media card, press springs, home recede/settle.
 - v0.2.1: compiles, 10 unit tests pass, lint has no errors. **Not yet run on a device or emulator**, so check
   the rail wave, search keyboard focus, wallpaper blur (Android 12+), background switching and the setup guide by hand.
-- v0.3 design (DESIGN.md): **docs only, nothing implemented yet.**
+- v0.3 design (DESIGN.md): steps 1 (partly: motion tokens + press, no `ContinuousShape`), 2 (partly: specular glass, `tnum`) and 3 done; 4–9 open.

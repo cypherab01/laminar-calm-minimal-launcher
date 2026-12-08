@@ -17,8 +17,8 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-07 | Locking | **Accessibility service** (`GLOBAL_ACTION_LOCK_SCREEN`, Android 9+), keeps biometrics working |
 | 2026-12-07 | Code gate | Only for launches **from Laminar** (not notifications/recents) |
 | 2026-12-07 | Weather | **Open-Meteo** (no key) at the device's last known **coarse** location |
-| 2026-12-07 | Layout (v0.2) | **One page.** No separate app drawer. Swipe up = in-page search; A–Z rail = in-page app list |
-| 2026-12-07 | App browsing (v0.2) | List-first model: the two bottom rows are the user's "front" apps; everything else via the A–Z rail + scrolling list |
+| 2026-12-07 | Layout (v0.2) | **One page.** No separate app drawer. Swipe up = in-page search; A–Z rail = in-page app list *(rail removed in v0.3)* |
+| 2026-12-07 | App browsing (v0.2) | List-first model: the two bottom rows are the user's "front" apps; everything else via the A–Z rail + scrolling list *(superseded in v0.3)* |
 | 2026-12-07 | Rows (v0.2) | Two rows, each **4, 5 or 6 slots** (set separately). Any slot holds an **app or an action**; slots can be relocated |
 | 2026-12-07 | Visual style (v0.2) | **iOS-like glass**: translucent gradient surfaces, hairline bright edges, large radii, wallpaper blur behind overlays. The code screen keeps its retro mustard look from the sketch |
 | 2026-12-07 | First run (v0.2) | Guided, one-permission-per-screen setup; skippable; re-runnable from Settings |
@@ -28,13 +28,30 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-08 | Visual style (v0.3) | **Modern minimalist + iPhone-like glass**: three glass thicknesses, continuous corners, one accent per background, type-led hierarchy, tabular numerals. Full spec in DESIGN.md |
 | 2026-12-08 | Motion (v0.3) | **Spring physics everywhere**, finger-driven overlays (search, app list, settings sheet), predictive back, press feedback; only `graphicsLayer` animation during gestures |
 | 2026-12-08 | Code screen (v0.3) | Old mustard/brown look dropped; restyled in glass like the rest of the app (DESIGN.md §9) |
-| always | Performance | Pre-rendered icon bitmaps, A–Z index built off the main thread, rail wave drawn in the draw phase only (no recomposition per frame), no image/blur work on the home page itself |
+| 2026-12-08 | Home top (v0.3) | **No date header**: date is in the notification shade. Top of home is **three glance cards**, each user-chosen (Weather, Screen time, Next alarm, Battery, Longest break, World clock); defaults Weather · Screen time · Next alarm |
+| 2026-12-08 | Weather (v0.3) | Weather is **informational only, not tappable** (location is granted via setup guide / Settings). Shows today's high/low |
+| 2026-12-08 | Today card (v0.3) | Keep the existing event list. **Tapping the card opens the calendar** (so events can be added), most useful when the day is empty; tapping an event opens that event |
+| 2026-12-08 | App browsing (v0.3) | **A–Z rail and in-page app list removed.** Users pin apps to the home page (4-column grid above the rows); everything else via swipe-up search |
+| 2026-12-08 | Date (v0.4) | AD date stays off home (it's in the shade). Home shows the **weekday + Nepali date in Latin script** (`Wednesday` / `Mangsir 07`) above the glance cards |
+| 2026-12-08 | Screen time (v0.4) | Counts from **local midnight** (caption `since 12 am`); home refreshes it when the day rolls over |
+| 2026-12-08 | Today card (v0.4) | Shows **3 / 5 / 8 events** (Settings); the rest **scroll inside the card** |
+| 2026-12-08 | Home apps (v0.4) | **Pixel-style drag and drop**: long-press an app (home or search) and drag it onto home; drag a home app to reorder or onto "Remove" |
+| 2026-12-08 | Search (v0.4) | Empty search shows **every app A–Z** (vertical, letter headers) instead of most-used suggestions. Search must open **instantly** with the keyboard |
+| 2026-12-08 | Rows (v0.4.1) | Widget-button row and dock take part in drag and drop: drop an app on a slot to put it there; drag slots between rows, onto home, or onto Remove |
+| 2026-12-08 | Layout (v0.5) | **No fixed slots anywhere.** The widget-button row is gone: widget buttons are placed on the **free home grid** like apps. The dock holds 0–6 items spread evenly. Empty space shows nothing (no "+"). Widgets will be added later from a dedicated page |
+| 2026-12-08 | Drag preview (v0.5) | While dragging, show a **ghost of the icon where it will land** (Pixel-style), with the others shifted aside |
+| 2026-12-08 | Home grid (v0.6) | **Positional grid like Pixel**: every cell is a real spot; items can sit in any cell with empty cells left blank (no reflow). Cells count from the bottom so layouts stay near the thumb on any screen height |
+| 2026-12-08 | Home grid (v0.6.1) | Grid uses the **entire free space**: rows fit at a 78dp minimum, then stretch evenly (cap 104dp); up to 8 rows |
+| 2026-12-08 | Today card (v0.7) | ~~Drag-to-resize height~~ (dropped in 0.7.1: apps shifted while dragging and got pushed out) |
+| 2026-12-08 | Today card (v0.7.1) | **Height = Settings choice (3/5/8 events). Width = tap in edit mode** (long-press, then tap toggles full ↔ half), like Quick Settings tile resizing. **Placed apps are never pushed out**: the grid always keeps rows for every app; the Today card shrinks (events scroll) instead |
+| always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
 
-## Current behaviour (v0.2)
+## Current behaviour (v0.4)
 
-> What ships today. The v0.3 redesign ([DESIGN.md](./DESIGN.md)) changes how this looks and moves, not what it does.
+> v0.4.0 adds the date header, drag and drop, the A–Z search list and the scrolling Today card on top of v0.3.0, which shipped the new home layout and the first part of the design language (press springs, home recede/settle,
+> specular glass, tabular numerals). The rest of [DESIGN.md](./DESIGN.md) is still to come (see its plan).
 
 ### Background
 Settings → Background: **Aurora** (default), **Ocean**, **Ember**, **Graphite** are soft mesh gradients drawn by Laminar
@@ -42,31 +59,67 @@ Settings → Background: **Aurora** (default), **Ocean**, **Ember**, **Graphite*
 **Wallpaper** uses the phone's wallpaper with a light scrim, blurred behind overlays on Android 12+.
 
 ### Layering rule
-Only one translucent layer at a time: when search, the app list, settings or the setup guide is open, the home widgets fade
-out completely (the A–Z rail stays while browsing apps). Controls inside a glass panel use a flat inset tint.
+Only one translucent layer at a time: when search, settings or the setup guide is open, the home page recedes
+(fades out completely and scales to 0.94 with a spring). Controls inside a glass panel use a flat inset tint.
 
 ### Home page (single page, top → bottom)
-Each widget can be switched off in Settings → Widgets.
-1. **Date & weather**: `Mon Dec 7  मङ्सिर २१` on the left, weather icon + `10°` on the right.
-   Tap the date to open the calendar app; tap the weather to refresh it, or to grant location if it's off.
-2. **Clock & usage**: a glass strip with world clock (default Kathmandu), **Longest break** (longest screen-off stretch today)
-   and **Screen time** (foreground time today, excluding Laminar). Tap usage → Digital Wellbeing, or usage-access settings.
-3. **Today**: today's remaining events from every synced calendar (Google Calendar included): colour bar, title,
-   `12:30–13:30 · in 27m` / location. Up to 4, then `+N more`.
-4. **Media**: shown only while something is playing: art, title, artist, ⏮ ⏯ ⏭; tap opens the player.
-5. *(empty space with the A–Z rail on the right edge)*
-6. **Widget buttons row**: 4–6 glass circles. Defaults: Lock, Wi-Fi, Mobile data, Auto-brightness, Flashlight.
-7. **Essential apps row**: 4–6 slots on a glass dock. Defaults: Phone, Messages, Contacts, Browser, Camera.
+0. **Day & Nepali date**: `Wednesday` (large) with `Mangsir 07` under it. The AD date is in the notification shade.
+   Outside BS 2070–2090 only the weekday shows.
+1. **Glance cards**: three equal glass tiles. Each shows a small icon + label, one big value (digits large, units small) and a caption.
+   Hold a card (or Settings → Glance cards) to choose what it shows:
+   | Card | Value · caption | Tap |
+   |---|---|---|
+   | Weather (default 1) | `18°` · `H 22°  L 9°`, label = condition | **nothing** (informational) |
+   | Screen time (default 2) | `2h 14m` · `since 12 am` (counted from local midnight) | Digital Wellbeing, or usage-access settings |
+   | Next alarm (default 3) | `7:00 am` · `in 8h 30m` / `Tomorrow` / weekday, or `Off` | Clock app's alarm list |
+   | Battery | `82%` + thin meter (red ≤15%) · `Charging` / `On battery` | Battery usage settings |
+   | Longest break | `3h 5m` · `longest today` | as Screen time |
+   | World clock | `9:31 pm` · offset vs. phone (`+5h 45m`, `Same time`) | nothing |
+2. **Today**: today's remaining events from every synced calendar: colour bar, title, `12:30–13:30 · in 27m` / location.
+   **Height**: 3, 5 or 8 event rows (Settings → Widgets → Today card events), fixed regardless of how many events there are;
+   extra events scroll inside (bottom edge fades, header shows `+N more`). If home needs the room for placed apps, the card
+   gets shorter instead (the grid always keeps enough rows for every app).
+   **Width**: long-press the card → edit mode (accent outline + handle, header "Tap: half width"); **tap** it to switch
+   between full and half width (left-aligned). Tap elsewhere, Back, opening anything or leaving home ends edit mode.
+   Tap an event → that event. Tap anywhere else on the card → the calendar app (to add events). Empty day: "Free for the rest of the day · Tap to open your calendar".
+   Without calendar permission the card asks for it on tap.
+3. **Media**: shown only while something is playing (slides in/out): art, title, artist, ⏮ ⏯ ⏭; tap opens the player.
+4. **Home grid** (positional, Pixel-style): 4 columns × as many rows as fit at 78dp (max 8), anchored to the bottom.
+   Rows then **stretch to fill the entire free space** (up to 104dp each), so there's no unused strip above the grid.
+   The grid never gets fewer rows than the highest placed app needs (`HomeMiddle` shrinks the Today card first).
+   Apps **and widget buttons** (Lock, Wi-Fi, Mobile data, Auto-brightness, Flashlight) can sit in **any cell**; empty cells
+   stay empty (nothing drawn, home's own double-tap / long-press work there). Nothing reflows: an app in row 4 stays in row 4
+   even if row 1 is empty. Rows that don't fit (e.g. while the media card shows) are hidden, not lost.
+   New install default: the five widget buttons. Widgets proper will come later from a "add widgets" page.
+5. **Dock**: a glass bar holding **0–6 items** (apps or widget buttons) spread evenly; no slot count, no "+" placeholders.
+   Empty dock reads "Drag apps here". Default: Phone, Messages, Contacts, Browser, Camera.
+
+**Drag and drop** (Pixel-style), between search, the home grid and the dock:
+- Long-press an item → it lifts under the finger (1.12×, shadow). From search, search fades away and home shows.
+- Where it will land is previewed **in place**: a **ghost** (soft outline with a faint copy of the icon) sits in the exact cell
+  (grid) or position (dock) it will take on release. Its old spot stays as an empty gap until it lands elsewhere.
+- Grid: dropping on an **empty cell** just puts it there. Dropping on a **taken cell** swaps with that item (if the dragged one
+  came from the grid) or pushes it to the nearest free cell (new item); the pushed item is shown in its new cell during the drag.
+- Dock: the other items slide aside (it's a row of up to 6, spread evenly).
+- Release over the grid or dock → it goes there (moved if it came from home/dock, added if it came from search).
+  Release anywhere else → nothing changes. A full dock (6) doesn't accept new items; a full grid only accepts swaps.
+- Dragging a placed item shows a **Remove** pill at the top; drop on it to take the item off home/dock.
+- Long-press and release without moving → options (apps: add/remove home, add/remove dock, code gate, info, uninstall;
+  widget buttons: Remove).
+
+Every widget (Day & Nepali date, Glance cards, Today, Media) can be switched off in Settings → Widgets.
+Anything tappable shrinks slightly with a spring while pressed (no ripple). Returning home from an app, the page settles in (0.97 → 1).
 
 **Gestures**
 | Gesture | Result |
 |---|---|
-| Swipe up | In-page **search** (keyboard opens immediately) |
-| Touch / drag the A–Z rail | In-page **A–Z app list**, jumps to the letter under the finger, with a wave + letter bubble |
+| Swipe up | **Search** with all apps A–Z; opens as soon as the swipe passes 56dp (before release), keyboard up at once |
 | Swipe down | Notification shade |
 | Double-tap empty space | Lock (sleep) |
 | Long-press empty space | Settings |
-| Long-press a row slot | Change it (choose app / choose action / clear) |
+| Long-press a glance card | Choose what it shows |
+| Long-press the Today card | Edit mode: tap it to switch full / half width; tap elsewhere / Back to finish |
+| Long-press an item on home / dock | Drag it (grid, dock, Remove); release without moving → options |
 | Home button / Back | Closes whatever overlay is open |
 
 ### Search (swipe up)
@@ -74,19 +127,15 @@ Each widget can be switched off in Settings → Widgets.
 - Ranking: label prefix → word prefix → substring → initials (`gm` → Google Maps); ties go to the app **used most today**.
 - The top result is **pre-selected** (highlighted, ↵ icon); **Enter opens it** without tapping. Typing `you` then Enter opens YouTube.
 - No match → "Search the web for …" (Enter does that too).
-- Empty query → up to 5 **most-used-today** apps as suggestions.
+- Empty query → **every app A–Z** in a scrolling glass list with letter headers (`#` group last).
+- Long-press + drag any row onto the home grid or dock.
 - Long-press a result → app options. Tap outside / Back / ✕ closes.
 
-### A–Z app list (rail)
-- Rail lives in the empty middle area on the right edge, always at least 280dp tall.
-- Dragging shows letters bulging out in a **wave** with a glass **bubble** of the current letter, with haptic ticks per letter.
-- The list opens in place over a scrim (wallpaper blurred), simple rows (40dp icon + large label) with letter headers.
-- Tap an app to open it, long-press for options. Tap empty space or pull down past the top to close.
+### App options (long-press and release an app on home, dock or in search)
+Add to / Remove from home · Add to / Remove from dock (or "Dock is full (6)") · Require code before opening ☐ · App info · Uninstall.
+"Add to home" uses the first free cell from the bottom-left; dragging places precisely.
 
-### App options (long-press an app anywhere)
-Add to essential apps… · Add to widget row… · Require code before opening ☐ · App info · Uninstall.
-
-### Actions available
+### Widget buttons available
 | Action | Implementation |
 |---|---|
 | Lock screen | Accessibility service global action |
@@ -101,9 +150,9 @@ Pause screen before gated apps (v0.2 look is mustard/brown; v0.3 restyles it in 
 
 ### Settings (long-press home), iOS-style grouped glass sections
 - **Background**: swatches for the built-in backgrounds + Wallpaper.
-- **Essential apps**: slots 4/5/6 (segmented control) + row editor (tap slot → ← Change →).
-- **Widget buttons**: same controls for the top row.
-- **Widgets**: switches for Date & weather, Clock & usage, Today, Media; world-clock city.
+- **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
+- **Widgets**: switches for Day & Nepali date, Glance cards, Today, Media; Today card events 3/5/8 (footer: hold the card on home, then tap it to change width).
+- **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).
 - **Permissions**: "Run setup guide" + every permission with status and Allow.
 - **Code screen**: gated apps with Remove.
 
@@ -118,7 +167,11 @@ Order: default home app, usage access, calendar, location, notification access, 
 notification listener (service), accessibility (service).
 
 ### Known limitations
-- Bikram Sambat date covers BS 2070–2090 (AD 2013-04-14 → ~2034); outside it only the Gregorian date shows.
+- Items in rows that don't fit the current screen are hidden (and can't be dragged until space frees up).
+- Bikram Sambat date covers BS 2070–2090 (AD 2013-04-14 → ~2034).
+- Upgrading: ≤ 0.4 pinned apps + visible widget-button slots, or the 0.5 ordered list, become cells at the same on-screen
+  positions; the dock keeps its visible, non-empty slots.
+- Next alarm only sees alarms set through `AlarmManager.setAlarmClock` (all mainstream clock apps).
 - Lock needs Android 9+. Wallpaper blur needs Android 12+ **and** the device allowing cross-window blur
   (it's off in battery saver); otherwise overlays use the scrim only.
 - If calendar/location was denied with "don't ask again", **Allow** does nothing; the user must enable it in app info.
@@ -127,12 +180,14 @@ notification listener (service), accessibility (service).
 ---
 
 ## Backlog (not started)
+- **Widgets page**: add real widgets (and bigger tiles) to the home grid.
+- Folders; multiple home pages; dragging items between grid and glance-card area.
+- Fast-scroll letter index on the A–Z search list.
+- More glance cards: steps, next event, data usage.
 - Apply the selected built-in background as the phone's wallpaper/lock screen too (`WallpaperManager.setBitmap`).
-- Drag-and-drop slot relocation directly on the home page (today: Settings row editor).
-- Slide finger from the rail onto an app and release to open.
 - Code gate everywhere (accessibility foreground detection), per-app daily limits.
 - Hidden apps, app renaming, icon packs.
-- Notification dots on row apps.
+- Notification dots on home/dock apps.
 - More actions: Bluetooth, DND, hotspot, screenshot, alarm.
 - Weather details/forecast, units; multiple world clocks.
 - Backup/restore of settings.

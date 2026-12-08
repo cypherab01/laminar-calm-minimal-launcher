@@ -14,6 +14,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -95,6 +97,7 @@ val LocalLaminarColors = staticCompositionLocalOf { DarkLaminar }
 /** Corner radii following iOS-style continuous, generous rounding. */
 object Radii {
     val card = RoundedCornerShape(26.dp)
+    val tile = RoundedCornerShape(24.dp)
     val pill = RoundedCornerShape(50)
     val dock = RoundedCornerShape(34.dp)
     val sheet = RoundedCornerShape(30.dp)
@@ -108,6 +111,15 @@ object Radii {
 fun Modifier.glass(colors: LaminarColors, shape: Shape = Radii.card): Modifier = this
     .clip(shape)
     .background(Brush.verticalGradient(listOf(colors.glassTop, colors.glassBottom)), shape)
+    // Soft specular glow from the top-left corner, built once per size (DESIGN.md §3).
+    .drawWithCache {
+        val glow = Brush.radialGradient(
+            listOf(Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.22f), Color.Transparent),
+            center = Offset(size.width * 0.15f, 0f),
+            radius = maxOf(size.width, size.height) * 0.9f,
+        )
+        onDrawBehind { drawRect(glow) }
+    }
     .border(0.75.dp, Brush.verticalGradient(listOf(colors.glassEdgeTop, colors.glassEdgeBottom)), shape)
 
 /**
@@ -120,6 +132,9 @@ fun Modifier.glassInset(colors: LaminarColors, shape: Shape = Radii.pill): Modif
 
 /** True inside a glass container (settings groups, dialogs): nested controls use [glassInset]. */
 val LocalInsideGlass = staticCompositionLocalOf { false }
+
+/** Tabular numerals so times, durations and temperatures don't jitter as digits change. */
+const val TABULAR = "tnum"
 
 private val baseTypography = Typography()
 

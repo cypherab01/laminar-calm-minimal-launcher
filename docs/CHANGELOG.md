@@ -1,6 +1,66 @@
 # Changelog
 
-## Unreleased (v0.3 design, docs only)
+## 0.7.1 — 2026-12-08
+- Today card: drag-to-resize removed. Apps shifted around while dragging, and a tall card pushed apps out of view.
+  - **Height** is back in Settings (3 / 5 / 8 events).
+  - **Width**: long-press the card, then tap it to switch between full and half width, like resizing a Quick Settings tile.
+- **Placed apps are never pushed out of view any more.** The grid always keeps enough rows for them; the Today card gets shorter instead and its events scroll.
+
+## 0.7.0 — 2026-12-08
+- **Resizable Today card**, like an app widget.
+  - Long-press it: an outline and handle appear. Drag up or down to set its height from 1 to 8 event rows. It ticks at each row and snaps on release.
+  - The app grid makes room live. Tap anywhere or press Back to finish.
+  - The card keeps its size; more events scroll inside it. Replaces the 3/5/8 setting.
+
+## 0.6.1 — 2026-12-08
+- The home grid now fills all the free space. It fits as many rows as possible (smaller minimum row height), then stretches them evenly, so no strip above the apps goes unused. Up to 8 rows on tall screens.
+
+## 0.6.0 — 2026-12-08
+- **Place apps in any cell**, like Pixel Launcher.
+  - The home grid now has fixed positions, so an app can sit in row 4 while row 1 is empty. Nothing shifts to fill gaps.
+  - Dropping on a taken cell swaps the two apps, or nudges the other app to the nearest free cell. You see where everything will end up before you let go.
+  - Your current layout keeps the same on-screen positions.
+
+## 0.5.0 — 2026-12-08
+- **No more fixed slots.**
+  - The widget-button row is gone. Widget buttons (Lock, Wi-Fi, …) now live on the home grid like apps, and can be dragged anywhere, dock included.
+  - The dock holds up to 6 items, spread evenly, with no 4/5/6 setting.
+  - Existing layouts are migrated automatically.
+- **Empty means empty**: no "+" placeholders anywhere.
+- **Pixel-style drop preview**: while you drag, a ghost of the icon shows exactly where it will land and the others slide aside.
+- Settings: the slot editors are replaced by a "Widget buttons" list with on/off switches.
+- App options: Add/Remove home and Add/Remove dock; widget buttons get a Remove option.
+
+## 0.4.1 — 2026-12-08
+- The widget-button row and the dock now work with drag and drop too:
+  - Drop an app from search or home onto any slot.
+  - Drag slots between the two rows to swap them, drag an app out onto home, or drop a slot on "Remove" to clear it.
+  - The slot under your finger grows to show where it will land.
+  - Long-press a slot and let go to get the old editor.
+
+## 0.4.0 — 2026-12-08
+- **Day & Nepali date** back on home in the new style: `Wednesday` with `Mangsir 07` under it (AD date stays in the shade).
+- **Pixel-style drag and drop**: long-press an app in search or on home and drag it where you want it; other icons slide aside.
+  Drag a home app onto "Remove" to unpin it. Long-press and let go to get the app options.
+- **Search opens instantly**: it's pre-built while closed and opens as soon as your swipe passes the threshold, keyboard included.
+- **All apps A–Z** in search when the field is empty (replaces the most-used suggestions).
+- **Today card** shows 3, 5 or 8 events (Settings → Widgets); more scroll inside the card.
+- Screen time is labelled "since 12 am" and resets at midnight even if home stays open.
+
+## 0.3.0 — 2026-12-08
+- **New home top**: the date header is gone (it's in the notification shade). In its place, three **glance cards**.
+  - Each card can show Weather, Screen time, Next alarm, Battery, Longest break or World clock.
+  - Hold a card, or use Settings → Glance cards, to change it. Defaults: Weather · Screen time · Next alarm.
+- Weather now shows today's high/low and the condition, and is **no longer tappable**.
+- **Today card**: tap the card to open your calendar and add events; tap an event to open it. Empty days read "Free for the rest of the day".
+- **Pin apps to the home page**: hold an app in search → "Add to home page". Pinned apps sit in a 4-column grid above the rows.
+  Hold a pinned app to remove it or move it earlier/later.
+- **Removed** the A–Z rail and the in-page scrolling app list. Search (swipe up) reaches every other app.
+- Motion: everything tappable springs in on press (no ripple); home recedes under overlays and settles back when you return; the media card slides in/out.
+- Glass gets a soft specular highlight; numbers use tabular figures.
+- Settings: new "Glance cards" group; the Widgets group is now Glance cards / Today / Media.
+
+## Unreleased (v0.3 design, docs only) — folded into 0.3.0
 - Docs: Laminar now stands on its own; references to other launchers removed. `docs/CLAUDE.md` rewritten as the new brief.
 - New `docs/DESIGN.md`: modern minimalist, iPhone-like glass design language and spring-based motion spec, plus the v0.3 implementation plan.
 - SPEC decisions log: v0.3 visual style, motion and code-screen restyle. No code changes yet.

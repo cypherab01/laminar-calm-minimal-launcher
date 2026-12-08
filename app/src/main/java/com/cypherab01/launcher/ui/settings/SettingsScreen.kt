@@ -53,16 +53,17 @@ import com.cypherab01.launcher.PermissionStatus
 import com.cypherab01.launcher.data.AppEntry
 import com.cypherab01.launcher.data.BackgroundStyle
 import com.cypherab01.launcher.data.AppKey
+import com.cypherab01.launcher.data.GlanceCard
 import com.cypherab01.launcher.data.HomeWidget
 import com.cypherab01.launcher.data.LauncherSettings
-import com.cypherab01.launcher.data.SLOT_COUNTS
+import com.cypherab01.launcher.data.QuickAction
+import com.cypherab01.launcher.data.TODAY_ROWS
 import com.cypherab01.launcher.data.Slot
-import com.cypherab01.launcher.data.SlotRow
 import com.cypherab01.launcher.system.ActionStates
 import com.cypherab01.launcher.ui.AppIcon
 import com.cypherab01.launcher.ui.DialogRow
 import com.cypherab01.launcher.ui.LaminarDialog
-import com.cypherab01.launcher.ui.SlotView
+import com.cypherab01.launcher.ui.icon
 import com.cypherab01.launcher.ui.setup.PERMISSION_STEPS
 import com.cypherab01.launcher.ui.setup.PermissionActions
 import com.cypherab01.launcher.ui.theme.LaminarColors
@@ -94,11 +95,12 @@ val WORLD_CLOCKS = listOf(
 /** Everything Settings can change, so the screen stays a pure function of state. */
 class SettingsCallbacks(
     val onSetClock: (zoneId: String, label: String) -> Unit,
-    val onSetCount: (SlotRow, Int) -> Unit,
-    val onSwap: (SlotRow, Int, Int) -> Unit,
-    val onEditSlot: (SlotRow, Int) -> Unit,
+    /** Adds a widget button to home (true) or removes it from home and dock (false). */
+    val onSetAction: (QuickAction, Boolean) -> Unit,
     val onSetWidget: (HomeWidget, Boolean) -> Unit,
     val onSetBackground: (BackgroundStyle) -> Unit,
+    val onEditGlance: (Int) -> Unit,
+    val onSetTodayRows: (Int) -> Unit,
     val onUngate: (String) -> Unit,
     val onRunSetup: () -> Unit,
     val onClose: () -> Unit,
@@ -110,8 +112,6 @@ fun SettingsScreen(
     settings: LauncherSettings,
     permissions: PermissionStatus,
     apps: List<AppEntry>,
-    appsByKey: Map<AppKey, AppEntry>,
-    actionStates: ActionStates,
     actions: PermissionActions,
     callbacks: SettingsCallbacks,
 ) {
@@ -153,22 +153,20 @@ fun SettingsScreen(
         }
 
         item {
-            Group("Essential apps", "The bottom row. Hold any slot on the home screen to change it.") {
-                CountRow(settings.dockCount) { callbacks.onSetCount(SlotRow.DOCK, it) }
-                Divider(colors)
-                RowEditor(SlotRow.DOCK, settings.row(SlotRow.DOCK), appsByKey, actionStates, callbacks)
-            }
-        }
-        item {
-            Group("Widget buttons", "Quick actions like lock, Wi-Fi and brightness. Apps can go here too.") {
-                CountRow(settings.actionsCount) { callbacks.onSetCount(SlotRow.ACTIONS, it) }
-                Divider(colors)
-                RowEditor(SlotRow.ACTIONS, settings.row(SlotRow.ACTIONS), appsByKey, actionStates, callbacks)
+            Group("Widget buttons", "Quick toggles that sit on home like apps. Drag them anywhere on home or into the dock.") {
+                QuickAction.entries.forEachIndexed { i, action ->
+                    if (i > 0) Divider(colors)
+                    val item = Slot.Action(action)
+                    val placed = item in settings.homeItems || item in settings.dock
+                    SettingRow(action.label, null, icon = action.icon(true), onClick = { callbacks.onSetAction(action, !placed) }) {
+                        GlassSwitch(placed) { callbacks.onSetAction(action, it) }
+                    }
+                }
             }
         }
 
         item {
-            Group("Widgets", null) {
+            Group("Widgets", "Hold the Today card on home, then tap it to switch between full and half width.") {
                 HomeWidget.entries.forEachIndexed { i, widget ->
                     if (i > 0) Divider(colors)
                     SettingRow(widget.label, widget.description, onClick = {
@@ -178,8 +176,24 @@ fun SettingsScreen(
                     }
                 }
                 Divider(colors)
-                SettingRow("World clock", settings.clockLabel, onClick = { pickingClock = true }) {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                Segmented("Today card events", TODAY_ROWS, settings.todayRows, callbacks.onSetTodayRows)
+
+            }
+        }
+
+        item {
+            Group("Glance cards", "The three cards at the top of home. You can also hold a card to change it.") {
+                settings.glanceCards.forEachIndexed { i, card ->
+                    if (i > 0) Divider(colors)
+                    SettingRow("Card ${i + 1}", card.label, onClick = { callbacks.onEditGlance(i) }) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                    }
+                }
+                if (GlanceCard.WORLD_CLOCK in settings.glanceCards) {
+                    Divider(colors)
+                    SettingRow("World clock city", settings.clockLabel, onClick = { pickingClock = true }) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                    }
                 }
             }
         }
@@ -204,7 +218,7 @@ fun SettingsScreen(
         }
 
         item {
-            Group("Code screen", "Apps that ask for a code before opening. Hold an app in the list to add one.") {
+            Group("Code screen", "Apps that ask for a code before opening. Hold an app on home or in search, then let go, to add one.") {
                 if (gatedApps.isEmpty()) {
                     Text("No apps yet", color = colors.muted, fontSize = 15.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
@@ -228,7 +242,7 @@ fun SettingsScreen(
 
         item {
             Text(
-                "Laminar ${BuildConfig.VERSION_NAME}\nSwipe up to search · drag the letters to browse · double-tap to lock · swipe down for notifications",
+                "Laminar ${BuildConfig.VERSION_NAME}\nSwipe up for all apps · hold an app and drag it onto home · double-tap to lock · swipe down for notifications",
                 color = colors.faint,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
@@ -356,19 +370,18 @@ private fun BackgroundPicker(current: BackgroundStyle, onPick: (BackgroundStyle)
     }
 }
 
-/** iOS-style segmented control for 4 / 5 / 6 slots. */
+
+/** iOS-style segmented control. */
 @Composable
-private fun CountRow(current: Int, onSet: (Int) -> Unit) {
+private fun Segmented(title: String, options: List<Int>, current: Int, onSet: (Int) -> Unit) {
     val colors = LocalLaminarColors.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Slots", color = colors.content, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Row(
-            Modifier.glassInset(colors, Radii.pill).padding(3.dp),
-        ) {
-            SLOT_COUNTS.forEach { n ->
+        Text(title, color = colors.content, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Row(Modifier.glassInset(colors, Radii.pill).padding(3.dp)) {
+            options.forEach { n ->
                 val selected = n == current
                 Box(
                     Modifier
@@ -382,80 +395,5 @@ private fun CountRow(current: Int, onSet: (Int) -> Unit) {
                 }
             }
         }
-    }
-}
-
-/**
- * Shows a row's slots; tap one to select it, then move it left/right or change it.
- * Moving swaps with the neighbour, so the user can relocate anything anywhere.
- */
-@Composable
-private fun RowEditor(
-    row: SlotRow,
-    slots: List<Slot>,
-    appsByKey: Map<AppKey, AppEntry>,
-    states: ActionStates,
-    callbacks: SettingsCallbacks,
-) {
-    val colors = LocalLaminarColors.current
-    var selected by remember(row) { mutableIntStateOf(-1) }
-    if (selected > slots.lastIndex) selected = -1
-
-    Column(Modifier.padding(vertical = 14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            slots.forEachIndexed { i, slot ->
-                val ring = if (i == selected) Modifier.border(2.dp, colors.accent, CircleShape).padding(4.dp) else Modifier.padding(4.dp)
-                Box(ring) {
-                    SlotView(slot, appsByKey, states, 42.dp,
-                        onClick = { selected = if (selected == i) -1 else i },
-                        onLongClick = { callbacks.onEditSlot(row, i) })
-                }
-            }
-        }
-        if (selected >= 0) {
-            Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                EditorButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, label = null, enabled = selected > 0) {
-                    callbacks.onSwap(row, selected, selected - 1)
-                    selected -= 1
-                }
-                EditorButton(icon = null, label = "Change", enabled = true, modifier = Modifier.weight(1f)) {
-                    callbacks.onEditSlot(row, selected)
-                }
-                EditorButton(icon = Icons.AutoMirrored.Outlined.ArrowForward, label = null, enabled = selected < slots.lastIndex) {
-                    callbacks.onSwap(row, selected, selected + 1)
-                    selected += 1
-                }
-            }
-        } else {
-            Text("Tap a slot to move or change it", color = colors.faint, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-        }
-    }
-}
-
-@Composable
-private fun EditorButton(
-    icon: ImageVector?,
-    label: String?,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val colors = LocalLaminarColors.current
-    Box(
-        modifier
-            .heightIn(min = 40.dp)
-            .glassInset(colors, Radii.pill)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val tint = if (enabled) colors.content else colors.faint
-        if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-        if (label != null) Text(label, color = tint, fontWeight = FontWeight.SemiBold)
     }
 }

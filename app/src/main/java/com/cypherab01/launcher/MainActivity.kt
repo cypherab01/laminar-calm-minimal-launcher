@@ -39,12 +39,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cypherab01.launcher.data.AppEntry
 import com.cypherab01.launcher.data.BackgroundStyle
 import com.cypherab01.launcher.data.Slot
-import com.cypherab01.launcher.data.SlotRow
+import com.cypherab01.launcher.data.MAX_DOCK
+import com.cypherab01.launcher.data.QuickAction
+import com.cypherab01.launcher.data.Zone
+import com.cypherab01.launcher.ui.ActionOptionsDialog
 import com.cypherab01.launcher.ui.AppOptionsDialog
-import com.cypherab01.launcher.ui.SlotEditDialog
-import com.cypherab01.launcher.ui.SlotIndexPicker
+import com.cypherab01.launcher.ui.GlanceCardDialog
 import com.cypherab01.launcher.ui.gate.CodeGateScreen
+import com.cypherab01.launcher.ui.home.AppDragState
+import com.cypherab01.launcher.ui.home.DraggedIcon
+import com.cypherab01.launcher.ui.home.Drop
+import com.cypherab01.launcher.ui.home.applyDrop
 import com.cypherab01.launcher.ui.home.HomeScreen
+import com.cypherab01.launcher.ui.home.RemoveZone
 import com.cypherab01.launcher.ui.search.SearchOverlay
 import com.cypherab01.launcher.ui.settings.SettingsCallbacks
 import com.cypherab01.launcher.ui.settings.SettingsScreen
@@ -102,6 +109,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.mediaRepo.start()
+        vm.deviceStatusRepo.start()
     }
 
     override fun onResume() {
@@ -114,6 +122,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         vm.mediaRepo.stop()
+        vm.deviceStatusRepo.stop()
         super.onStop()
     }
 
@@ -146,9 +155,19 @@ private fun LauncherRoot(
     val actionStates by vm.actionStates.collectAsStateWithLifecycle()
     val usageByPackage by vm.usageByPackage.collectAsStateWithLifecycle()
 
-    var editingSlot by remember { mutableStateOf<Pair<SlotRow, Int>?>(null) }
+    val azRows by vm.azRows.collectAsStateWithLifecycle()
+    val drag = remember { AppDragState() }
+    val onDrop: (Drop?) -> Unit = remember {
+        { drop ->
+            drop?.let(vm::applyDrop)
+            // A drag out of search always ends on the home page.
+            if (vm.overlay.value == Overlay.SEARCH) vm.closeOverlay()
+        }
+    }
+
+    var actionOptions by remember { mutableStateOf<Pair<Slot.Action, Zone>?>(null) }
+    var editingGlance by remember { mutableStateOf<Int?>(null) }
     var appOptions by remember { mutableStateOf<AppEntry?>(null) }
-    var pinning by remember { mutableStateOf<Pair<AppEntry, SlotRow>?>(null) }
     // Keep the last gated app so the code screen can animate out after it clears.
     var lastGated by remember { mutableStateOf<AppEntry?>(null) }
     if (gated != null) lastGated = gated
@@ -206,43 +225,50 @@ private fun LauncherRoot(
         HomeScreen(
             vm = vm,
             resumeTick = resumeTick,
-            onEditSlot = { row, i -> editingSlot = row to i },
-            onAppLongPress = { appOptions = it },
+            onEditGlance = { editingGlance = it },
+            onItemMenu = { item, zone ->
+                when (item) {
+                    is Slot.App -> appsByKey[item.key]?.let { appOptions = it }
+                    is Slot.Action -> actionOptions = item to zone
+                    Slot.Empty -> Unit
+                }
+            },
+            drag = drag,
+            onDrop = onDrop,
             onRequestCalendar = requestCalendar,
-            onRequestLocation = requestLocation,
             onOpenUsageAccess = { start(vm.usageAccessIntent()) },
         )
 
-        AnimatedVisibility(
+        // Always composed (parked off-screen when closed) so it opens instantly.
+        SearchOverlay(
             visible = overlay == Overlay.SEARCH,
-            enter = fadeIn() + slideInVertically { it / 8 },
-            exit = fadeOut() + slideOutVertically { it / 8 },
-        ) {
-            SearchOverlay(
-                apps = apps,
-                usageMs = usageByPackage,
-                onLaunch = vm::launch,
-                onLongPress = { appOptions = it },
-                onWebSearch = vm::webSearch,
-                onClose = vm::closeOverlay,
-            )
-        }
+            apps = apps,
+            azRows = azRows,
+            usageMs = usageByPackage,
+            drag = drag,
+            onLaunch = vm::launch,
+            onMenu = { appOptions = it },
+            onDrop = onDrop,
+            onWebSearch = vm::webSearch,
+            onClose = vm::closeOverlay,
+        )
 
         AnimatedVisibility(visible = overlay == Overlay.SETTINGS, enter = fadeIn(), exit = fadeOut()) {
             SettingsScreen(
                 settings = settings,
                 permissions = permissions,
                 apps = apps,
-                appsByKey = appsByKey,
-                actionStates = actionStates,
                 actions = permissionActions,
                 callbacks = SettingsCallbacks(
                     onSetClock = vm::setClock,
-                    onSetCount = vm::setCount,
-                    onSwap = vm::swapSlots,
-                    onEditSlot = { row, i -> editingSlot = row to i },
+                    onSetAction = { action, on ->
+                        val item = Slot.Action(action)
+                        if (on) vm.add(Zone.HOME, item) else { vm.remove(Zone.HOME, item); vm.remove(Zone.DOCK, item) }
+                    },
                     onSetWidget = vm::setWidgetVisible,
                     onSetBackground = vm::setBackground,
+                    onEditGlance = { editingGlance = it },
+                    onSetTodayRows = vm::setTodayRows,
                     onUngate = { vm.setGated(it, false) },
                     onRunSetup = {
                         vm.closeOverlay()
@@ -274,26 +300,41 @@ private fun LauncherRoot(
                 onFinish = { vm.setOnboarded(true) },
             )
         }
+
+        RemoveZone(drag)
+        DraggedIcon(drag)
     }
 
-    editingSlot?.let { (row, index) ->
-        SlotEditDialog(
-            title = if (row == SlotRow.DOCK) "Essential app ${index + 1}" else "Widget button ${index + 1}",
-            apps = apps,
-            onSet = { slot: Slot ->
-                vm.setSlot(row, index, slot)
-                editingSlot = null
+    editingGlance?.let { index ->
+        GlanceCardDialog(
+            index = index,
+            current = settings.glanceCards[index],
+            onPick = {
+                vm.setGlanceCard(index, it)
+                editingGlance = null
             },
-            onDismiss = { editingSlot = null },
+            onDismiss = { editingGlance = null },
         )
     }
 
     appOptions?.let { app ->
+        val item = Slot.App(app.key)
+        val onHome = item in settings.homeItems
+        val inDock = item in settings.dock
         AppOptionsDialog(
             app = app,
+            onHome = onHome,
+            inDock = inDock,
+            dockFull = settings.dock.size >= MAX_DOCK,
+            onToggleHome = {
+                if (onHome) vm.remove(Zone.HOME, item) else vm.add(Zone.HOME, item)
+                appOptions = null
+            },
+            onToggleDock = {
+                if (inDock) vm.remove(Zone.DOCK, item) else vm.add(Zone.DOCK, item)
+                appOptions = null
+            },
             gated = app.packageName in settings.gatedPackages,
-            onPinToDock = { pinning = app to SlotRow.DOCK; appOptions = null },
-            onPinToActions = { pinning = app to SlotRow.ACTIONS; appOptions = null },
             onToggleGate = { vm.setGated(app.packageName, it) },
             onAppInfo = { vm.appInfo(app); appOptions = null },
             onUninstall = { vm.uninstall(app); appOptions = null },
@@ -301,17 +342,14 @@ private fun LauncherRoot(
         )
     }
 
-    pinning?.let { (app, row) ->
-        SlotIndexPicker(
-            title = if (row == SlotRow.DOCK) "Add to essential apps" else "Add to widget row",
-            slots = settings.row(row),
-            appsByKey = appsByKey,
-            states = actionStates,
-            onPick = { i ->
-                vm.setSlot(row, i, Slot.App(app.key))
-                pinning = null
+    actionOptions?.let { (action, zone) ->
+        ActionOptionsDialog(
+            action = action.action,
+            onRemove = {
+                vm.remove(zone, action)
+                actionOptions = null
             },
-            onDismiss = { pinning = null },
+            onDismiss = { actionOptions = null },
         )
     }
 }
