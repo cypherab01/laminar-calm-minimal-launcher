@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 — 2026-12-08
+First public release.
+- **New app icon**: three white streamlines calming from a wave into a straight line (turbulence settling into laminar flow),
+  over the Aurora mesh. Supports Android 13 themed icons. Sources and Play Store graphics are in `design/`.
+- **Release build**: signed, R8-optimised, about 2 MB. Play Store bundle (`.aab`) included.
+- Accessibility service narrowed: it no longer receives any accessibility events (it only ever locked the screen and opened notifications).
+- Privacy policy (`docs/PRIVACY.md`) and release guide (`docs/RELEASE.md`).
+
 ## 0.10.0 — 2026-12-08
 - **AD or BS date**: Settings → Widgets → Date. **AD is the default** (for users outside Nepal); BS shows the Bikram Sambat date.
 - **Cleaner date header**: a small `TUESDAY` label over the date (`8 December`, or `22 Mangsir` in BS) with the year on the right
