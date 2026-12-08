@@ -38,7 +38,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `system/QuickActions.kt` | Widget-button behaviour (Wi-Fi/data panels, auto-brightness, torch, lock) |
 | `ui/home/AppDrag.kt` | Drag and drop: `DragItem`/`DragSource`(Search/Placed(zone))/`DropTarget`(Place(zone, index)/Remove)/`Drop`, `AppDragState` (finger, target, per-zone `indexAt`, `homeCellCount`, `previewHome()`/`previewDock()`/`look()` for ghost + gap), `homeCellAt` / `gridIndexAt` (pure hit tests), `Modifier.dragSource`, `LauncherViewModel.applyDrop`, `DraggedIcon`, `RemoveZone` |
 | `ui/home/HomeScreen.kt` | The single page: day + Nepali date header, glance cards (`glanceFor` maps a `GlanceCard` to label/value/caption), Today, media, pinned home-app grid (`LazyVerticalGrid` + `animateItem`, drop-index hit test), Today card (width edit mode), `HomeMiddle`, rows; recede/settle animation, midnight refresh |
-| `ui/search/SearchOverlay.kt` | Swipe-up search, **always composed** and parked off-screen while closed (instant open); A–Z list on empty query, auto-selected best match, Enter to open, web fallback, drag source |
+| `ui/search/SearchOverlay.kt` | Swipe-up search, **always composed** and parked off-screen while closed (instant open); A–Z list on empty query, reverse-layout scrolling results (best match above the field), Enter to open, web fallback, Close/Clear label, drag source; swipe-down pull via `NestedScrollConnection` + root drag |
+| `ui/search/SearchReveal.kt` | `SearchReveal` (shared 0–1 `progress`, `dragTo`/`settle`/`animateTo`, `keyboardWanted` with show/hide hysteresis), `RevealDistance`, `shouldOpenSearch` (pure release rule, unit-tested) |
+| `ui/ScrollIndicator.kt` | `Modifier.scrollIndicator(LazyListState)`: thin draw-phase scroll bar, only when the list overflows |
 | `ui/settings/SettingsScreen.kt` | Grouped glass settings, slot-count segmented control, row editor, widget switches |
 | `ui/setup/Permissions.kt` | `PERMISSION_STEPS` (shared by setup guide + settings), `PermissionActions` |
 | `ui/setup/OnboardingScreen.kt` | First-run guide, `PillButton` |
@@ -70,6 +72,10 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - **Free space**: `HomeMiddle` (multi-content `Layout`) splits the space between Today, media and the grid; the grid's minimum is
   `MinCellHeight × rows needed by the highest placed cell`, and Today is measured with what's left (its events area clamps to
   `constraints.maxHeight`). Never let a widget push placed apps out of view.
+- **Search reveal**: one `SearchReveal` lives in `LauncherRoot`. Gestures call `dragTo` (snap, finger-driven) and `settle` (release);
+  if the outcome changes the overlay they call `vm.openSearch`/`closeOverlay` and `SearchOverlay`'s `LaunchedEffect(visible)` animates
+  with the handed-off velocity. Home's alpha/scale multiply in `1 - progress` (ignored while an app is dragged out of search).
+  The keyboard follows `keyboardWanted`, never `visible` directly.
 - **Search stays composed**: never wrap it in `AnimatedVisibility`; it parks off-screen via `layout {}` so opening is just focus + keyboard.
 - **Tappable things**: use `Modifier.pressable(onLongClick) { … }` (spring press, no ripple), placed before `glass()` so the whole surface scales.
 - **New home widget**: `HomeWidget` entry (gets a Settings switch for free) → render it in `HomeScreen` behind `settings.shows(...)`.
@@ -82,6 +88,10 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- v0.8.0: compiles, 29 unit tests pass, lint has no errors. **Not run on a device.** Check: swipe-up follows the finger and keyboard
+  appears/disappears around halfway without jank (imePadding moving the list mid-gesture), slow vs. flick release, swipe down on the A–Z
+  list at top / mid-list / on results / on the field, scroll bar position on both lists (results list is reverse-layout), Close/Clear,
+  swipe down on home still opens the shade, screen-time card not tappable with access, dragging an app out of search (home must show).
 - v0.7.1: compiles, 25 unit tests pass, lint clean. Not run on a device: check Today at 3/5/8 with a full grid (card should shrink,
   apps stay), media card appearing, edit mode tap → width toggle animation, exits.
 - v0.7.0: compiles, 25 unit tests pass, lint clean. Not run on a device: check long-press → resize mode, drag smoothness with the grid

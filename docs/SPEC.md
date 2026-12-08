@@ -33,7 +33,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-08 | Today card (v0.3) | Keep the existing event list. **Tapping the card opens the calendar** (so events can be added), most useful when the day is empty; tapping an event opens that event |
 | 2026-12-08 | App browsing (v0.3) | **A–Z rail and in-page app list removed.** Users pin apps to the home page (4-column grid above the rows); everything else via swipe-up search |
 | 2026-12-08 | Date (v0.4) | AD date stays off home (it's in the shade). Home shows the **weekday + Nepali date in Latin script** (`Wednesday` / `Mangsir 07`) above the glance cards |
-| 2026-12-08 | Screen time (v0.4) | Counts from **local midnight** (caption `since 12 am`); home refreshes it when the day rolls over |
+| 2026-12-08 | Screen time (v0.4) | Counts from **local midnight** (caption `since 12 am`, *removed in v0.8*); home refreshes it when the day rolls over |
 | 2026-12-08 | Today card (v0.4) | Shows **3 / 5 / 8 events** (Settings); the rest **scroll inside the card** |
 | 2026-12-08 | Home apps (v0.4) | **Pixel-style drag and drop**: long-press an app (home or search) and drag it onto home; drag a home app to reorder or onto "Remove" |
 | 2026-12-08 | Search (v0.4) | Empty search shows **every app A–Z** (vertical, letter headers) instead of most-used suggestions. Search must open **instantly** with the keyboard |
@@ -44,6 +44,9 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-08 | Home grid (v0.6.1) | Grid uses the **entire free space**: rows fit at a 78dp minimum, then stretch evenly (cap 104dp); up to 8 rows |
 | 2026-12-08 | Today card (v0.7) | ~~Drag-to-resize height~~ (dropped in 0.7.1: apps shifted while dragging and got pushed out) |
 | 2026-12-08 | Today card (v0.7.1) | **Height = Settings choice (3/5/8 events). Width = tap in edit mode** (long-press, then tap toggles full ↔ half), like Quick Settings tile resizing. **Placed apps are never pushed out**: the grid always keeps rows for every app; the Today card shrinks (events scroll) instead |
+| 2026-12-08 | Search (v0.8) | **Finger-driven reveal**: swipe up moves search with the finger (no instant jump); keyboard comes up past halfway and goes again if the finger moves back down; release/flick decides. Swiping down on search pushes it away the same way |
+| 2026-12-08 | Search (v0.8) | Results **scroll** (never squash the field), scroll bar when the list overflows. Trailing button reads **Close** / **Clear** instead of ✕ |
+| 2026-12-08 | Screen time (v0.8) | **No caption** (counting from midnight is the norm). Screen time / Longest break are **not tappable** once usage access is granted; tap only asks for access when it's missing |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -70,7 +73,7 @@ Only one translucent layer at a time: when search, settings or the setup guide i
    | Card | Value · caption | Tap |
    |---|---|---|
    | Weather (default 1) | `18°` · `H 22°  L 9°`, label = condition | **nothing** (informational) |
-   | Screen time (default 2) | `2h 14m` · `since 12 am` (counted from local midnight) | Digital Wellbeing, or usage-access settings |
+   | Screen time (default 2) | `2h 14m`, no caption (counted from local midnight) | nothing; without usage access: `Tap to allow` → usage-access settings |
    | Next alarm (default 3) | `7:00 am` · `in 8h 30m` / `Tomorrow` / weekday, or `Off` | Clock app's alarm list |
    | Battery | `82%` + thin meter (red ≤15%) · `Charging` / `On battery` | Battery usage settings |
    | Longest break | `3h 5m` · `longest today` | as Screen time |
@@ -113,7 +116,7 @@ Anything tappable shrinks slightly with a spring while pressed (no ripple). Retu
 **Gestures**
 | Gesture | Result |
 |---|---|
-| Swipe up | **Search** with all apps A–Z; opens as soon as the swipe passes 56dp (before release), keyboard up at once |
+| Swipe up | **Search** with all apps A–Z, **following the finger** (full at 280dp of travel) while home fades back. Keyboard comes up past halfway and hides again below ~35 % if you move back down. Release past 45 % or flick up → opens; otherwise it falls back |
 | Swipe down | Notification shade |
 | Double-tap empty space | Lock (sleep) |
 | Long-press empty space | Settings |
@@ -129,7 +132,9 @@ Anything tappable shrinks slightly with a spring while pressed (no ripple). Retu
 - No match → "Search the web for …" (Enter does that too).
 - Empty query → **every app A–Z** in a scrolling glass list with letter headers (`#` group last).
 - Long-press + drag any row onto the home grid or dock.
-- Long-press a result → app options. Tap outside / Back / ✕ closes.
+- Long-press a result → app options. Tap outside / Back / **Close** closes; with text typed the button reads **Clear** and empties the field.
+- Results (up to 12) and the A–Z list **scroll** in the space above the field; the field never shrinks. A thin scroll bar shows when a list is longer than its space.
+- **Swipe down** on search (on the A–Z list once it's at the top, on the results, or anywhere else) pushes it down with the finger; the keyboard leaves below ~35 %. Release / flick decides like opening.
 
 ### App options (long-press and release an app on home, dock or in search)
 Add to / Remove from home · Add to / Remove from dock (or "Dock is full (6)") · Require code before opening ☐ · App info · Uninstall.

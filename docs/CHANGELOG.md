@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 — 2026-12-08
+- **Search follows your finger.** Swipe up and hold: search rises with your finger and the home page fades with it.
+  Past halfway the keyboard comes up; move back down (still holding) and it goes away again. Let go past ~45 % or flick up to open; otherwise it falls back.
+- **Swipe down to put search away**: on the app list (once it's at the top), the results or anywhere else on search. It follows the finger the same way.
+- **Results scroll** instead of squashing the search bar: with many matches the list scrolls above the field, and both lists show a thin scroll bar when they're longer than the screen. Up to 12 results now.
+- The ✕ in the search bar is now a label: **Close** when the field is empty, **Clear** when you've typed something.
+- Screen time card: no "since 12 am" caption, and it's **no longer tappable** once usage access is granted (same for Longest break). Without access, tapping still asks for it.
+
 ## 0.7.1 — 2026-12-08
 - Today card: drag-to-resize removed. Apps shifted around while dragging, and a tall card pushed apps out of view.
   - **Height** is back in Settings (3 / 5 / 8 events).
