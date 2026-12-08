@@ -85,7 +85,7 @@ fun OnboardingScreen(status: PermissionStatus, actions: PermissionActions, onFin
                     body = if (grantedCount == PERMISSION_STEPS.size) {
                         "Everything is enabled. Swipe up to search, drag the letters on the right to browse apps, double-tap to lock."
                     } else {
-                        "You can enable the rest any time from Settings (long-press the home screen). Swipe up to search, drag the letters on the right to browse apps."
+                        "You can enable the rest any time from Laminar Settings (last in the app list). Swipe up to search and browse every app."
                     },
                     icon = Icons.Outlined.CheckCircle,
                     progress = null,

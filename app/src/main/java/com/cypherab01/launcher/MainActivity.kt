@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -181,12 +182,15 @@ private fun LauncherRoot(
 
     // Animate the wallpaper blur in/out with the overlays (radius changes are cheap on 12+).
     // Only meaningful with the system wallpaper; built-in backgrounds are already soft.
-    val blurred = useWallpaper && (overlay != Overlay.NONE || !settings.onboarded)
+    // Search is finger-driven: its blur follows the reveal progress frame by frame instead.
+    val blurred = useWallpaper && ((overlay != Overlay.NONE && overlay != Overlay.SEARCH) || !settings.onboarded)
     val blur = remember { Animatable(0f) }
-    LaunchedEffect(blurred) {
-        blur.animateTo(if (blurred) BLUR_RADIUS_PX.toFloat() else 0f, tween(220)) {
-            setBlur(value.toInt())
-        }
+    LaunchedEffect(blurred) { blur.animateTo(if (blurred) BLUR_RADIUS_PX.toFloat() else 0f, tween(220)) }
+    LaunchedEffect(useWallpaper) {
+        snapshotFlow {
+            val searchBlur = if (useWallpaper) reveal.progress.value * BLUR_RADIUS_PX else 0f
+            maxOf(blur.value, searchBlur).toInt()
+        }.collect { setBlur(it) }
     }
 
     fun start(intent: Intent) {
@@ -273,6 +277,8 @@ private fun LauncherRoot(
                     onSetBackground = vm::setBackground,
                     onEditGlance = { editingGlance = it },
                     onSetTodayRows = vm::setTodayRows,
+                    onSetCalendar = vm::setCalendar,
+                    onSetShowLabels = vm::setShowLabels,
                     onUngate = { vm.setGated(it, false) },
                     onRunSetup = {
                         vm.closeOverlay()

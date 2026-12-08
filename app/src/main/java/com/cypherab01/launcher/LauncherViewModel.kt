@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cypherab01.launcher.data.AppEntry
+import com.cypherab01.launcher.data.CalendarSystem
 import com.cypherab01.launcher.data.AzRow
 import com.cypherab01.launcher.data.buildAzRows
 import com.cypherab01.launcher.data.AppKey
@@ -167,7 +168,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     // --- Launching --------------------------------------------------------------------------
 
     fun launch(app: AppEntry) {
-        if (app.packageName in settings.value.gatedPackages) {
+        if (app.isSettings) {
+            openSettings()
+        } else if (app.packageName in settings.value.gatedPackages) {
             _gated.value = app
         } else {
             launchNow(app)
@@ -212,7 +215,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setBackground(style: BackgroundStyle) = prefs.setBackground(style)
     fun setGlanceCard(index: Int, card: GlanceCard) = prefs.setGlanceCard(index, card)
     fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
-    fun setTodayWide(wide: Boolean) = prefs.setTodayWide(wide)
+    fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
+    fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
 
     // Home grid + dock layout (apps and widget buttons placed freely).
     /** Places [item] (coming from [from], or from search when null) at cell/position [index] of [to]. */

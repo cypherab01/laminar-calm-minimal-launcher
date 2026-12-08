@@ -1,11 +1,13 @@
 package com.cypherab01.launcher.ui.home
 
+import android.os.Build
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+
 import android.text.format.DateFormat
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.border
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -32,7 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.cypherab01.launcher.util.NepaliDate
+import androidx.compose.ui.layout.LastBaseline
 import java.time.LocalDate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -120,6 +122,7 @@ import com.cypherab01.launcher.data.AppEntry
 import com.cypherab01.launcher.data.AppKey
 import com.cypherab01.launcher.data.CalendarEvent
 import com.cypherab01.launcher.data.CalendarState
+import com.cypherab01.launcher.data.CalendarSystem
 import com.cypherab01.launcher.data.GlanceCard
 import com.cypherab01.launcher.data.HOME_COLUMNS
 import com.cypherab01.launcher.data.HomeWidget
@@ -134,7 +137,9 @@ import com.cypherab01.launcher.ui.AppIcon
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 import com.cypherab01.launcher.ui.theme.Motion
 import com.cypherab01.launcher.ui.theme.Radii
+import com.cypherab01.launcher.ui.theme.Inter
 import com.cypherab01.launcher.ui.theme.TABULAR
+import com.cypherab01.launcher.ui.theme.TabularStyle
 import com.cypherab01.launcher.ui.theme.glass
 import com.cypherab01.launcher.ui.theme.glassInset
 import com.cypherab01.launcher.ui.theme.pressable
@@ -190,15 +195,10 @@ fun HomeScreen(
     LaunchedEffect(shown) { presence.animateTo(if (shown) 1f else 0f, Motion.smooth) }
     val dragShow = remember { Animatable(0f) }
     LaunchedEffect(drag.active) { dragShow.animateTo(if (drag.active) 1f else 0f, Motion.smooth) }
-    // Today card resize mode (long-press the card). Ends on tap, Back, or when anything opens.
-    var editingToday by remember { mutableStateOf(false) }
-    LaunchedEffect(shown, overlay) { if (!shown || overlay != Overlay.NONE) editingToday = false }
-    BackHandler(enabled = editingToday) { editingToday = false }
 
     // Small "settle" each time the user comes back home from an app.
     val settle = remember { Animatable(1f) }
     LaunchedEffect(resumeTick) {
-        editingToday = false
         if (resumeTick > 1 && shown) {
             settle.snapTo(0.97f)
             settle.animateTo(1f, Motion.gentle)
@@ -209,17 +209,23 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val p = presence.value * (1f - reveal.progress.value * (1f - dragShow.value))
+                // How far search is pulled in (ignored while an app is dragged out of search).
+                val r = reveal.progress.value * (1f - dragShow.value)
+                val p = presence.value * (1f - r)
                 alpha = p
                 val s = (0.94f + 0.06f * p) * settle.value
                 scaleX = s
                 scaleY = s
+                // Pixel-style: home blurs a little more the further search is pulled (Android 12+).
+                // GPU RenderEffect on this layer only; none at rest, so the idle home costs nothing.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val radius = HomeBlur.toPx() * r
+                    renderEffect = if (radius >= 0.5f) BlurEffect(radius, radius, TileMode.Decal) else null
+                }
             }
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { editingToday = false },
                     onDoubleTap = { vm.lockScreen() },
-                    onLongPress = { vm.openSettings() },
                 )
             }
             .pointerInput(Unit) {
@@ -246,7 +252,6 @@ fun HomeScreen(
                         change.consume()
                         if (mode == SwipeMode.NONE) {
                             mode = if (delta < 0) SwipeMode.SEARCH else SwipeMode.SHADE
-                            if (mode == SwipeMode.SEARCH) editingToday = false
                         }
                         when (mode) {
                             SwipeMode.SEARCH -> reveal.dragTo(scope, -total / distance)
@@ -265,7 +270,7 @@ fun HomeScreen(
     ) {
         Spacer(Modifier.height(4.dp))
         if (settings.shows(HomeWidget.DATE)) {
-            DateHeader(now)
+            DateHeader(now, settings.calendar)
             Spacer(Modifier.height(14.dp))
         } else {
             Spacer(Modifier.height(4.dp))
@@ -306,10 +311,6 @@ fun HomeScreen(
                             state = calendar,
                             now = now,
                             rows = settings.todayRows,
-                            wide = settings.todayWide,
-                            editing = editingToday,
-                            onStartEdit = { editingToday = true },
-                            onToggleWidth = { vm.setTodayWide(!settings.todayWide) },
                             onRequestPermission = onRequestCalendar,
                             onOpenCalendar = vm::openCalendar,
                             onOpenEvent = vm::openEvent,
@@ -335,6 +336,7 @@ fun HomeScreen(
                     appsByKey = appsByKey,
                     states = states,
                     showHint = settings.onboarded,
+                    showLabels = settings.showLabels,
                     drag = drag,
                     onTap = vm::launchSlot,
                     onMenu = onItemMenu,
@@ -417,6 +419,7 @@ private fun HomeGrid(
     appsByKey: Map<AppKey, AppEntry>,
     states: ActionStates,
     showHint: Boolean,
+    showLabels: Boolean,
     drag: AppDragState,
     onTap: (Slot) -> Unit,
     onMenu: (Slot, Zone) -> Unit,
@@ -484,18 +487,21 @@ private fun HomeGrid(
                         ItemLook.Gap -> Spacer(Modifier.size(ItemSize))
                         else -> ItemIcon(slot, appsByKey, states, ItemSize, ghost = look == ItemLook.Ghost)
                     }
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        if (look == ItemLook.Normal) slot.label(appsByKey) else "",
-                        color = colors.content,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        style = wallpaperText(),
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
+                    // Hidden labels: the icon alone, centred in its cell (row heights don't change).
+                    if (showLabels) {
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            if (look == ItemLook.Normal) slot.label(appsByKey) else "",
+                            color = colors.content,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            style = wallpaperText(),
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
                 }
             }
         }
@@ -568,24 +574,40 @@ private fun Dock(
 
 // --- Date -------------------------------------------------------------------------------------
 
-/** "Wednesday" with the Nepali date under it ("Mangsir 22"). The AD date is in the shade. */
+/**
+ * Date header, spanning the full width so it lines up with the cards below:
+ * a small weekday label over the date ("8 December", or "22 Mangsir" in BS), with the year
+ * on the right ("2026", or "2083 BS"). The date is the one emphasized element.
+ */
 @Composable
-private fun DateHeader(now: Long) {
+private fun DateHeader(now: Long, calendar: CalendarSystem) {
     val colors = LocalLaminarColors.current
     val date = remember(now / 60_000) { java.time.Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate() }
-    val weekday = remember(date) { date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) }
-    val bs = remember(date) { NepaliDate.latinLabel(date) }
-    val style = wallpaperText()
-    Column(Modifier.padding(start = 4.dp)) {
-        Text(weekday, color = colors.content, fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.6).sp, style = style)
-        if (bs != null) {
-            Text(bs, color = colors.muted, fontSize = 17.sp, fontWeight = FontWeight.Medium, style = style.merge(TextStyle(fontFeatureSettings = TABULAR)))
+    val parts = remember(date, calendar) { Format.dateParts(date, bs = calendar == CalendarSystem.BS) }
+    val style = wallpaperText().merge(TabularStyle)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        // Both sides align on the date line's baseline.
+        Column(Modifier.weight(1f).alignBy(LastBaseline)) {
+            Text(parts.weekday.uppercase(), color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.4.sp, style = style)
+            Text(
+                "${parts.day} ${parts.month}",
+                color = colors.content, fontSize = 28.sp, fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.4).sp, maxLines = 1, style = style,
+            )
         }
+        Text(
+            if (parts.isBs) "${parts.year} BS" else parts.year,
+            color = colors.faint, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, style = style,
+            modifier = Modifier.alignBy(LastBaseline),
+        )
     }
 }
 
 private enum class SwipeMode { NONE, SEARCH, SHADE, DONE }
+
+/** Home's blur radius with search fully pulled in (scaled by reveal progress). */
+private val HomeBlur = 14.dp
 
 /** Current time, re-emitted on each minute boundary and whenever the launcher resumes. */
 @Composable
@@ -603,7 +625,9 @@ private fun rememberMinuteClock(resumeTick: Int): Long {
 @Composable
 private fun wallpaperText(): TextStyle {
     val colors = LocalLaminarColors.current
-    return if (colors.isDark) TextStyle(shadow = Shadow(Color(0x66000000), Offset(0f, 1f), 8f)) else TextStyle.Default
+    // Explicit styles replace the theme's, so this carries the font family too.
+    return if (colors.isDark) TextStyle(fontFamily = Inter, shadow = Shadow(Color(0x66000000), Offset(0f, 1f), 8f))
+    else TextStyle(fontFamily = Inter)
 }
 
 // --- Glance cards -----------------------------------------------------------------------------
@@ -741,7 +765,7 @@ private fun GlanceTile(
             Spacer(Modifier.height(2.dp))
         }
         Text(glance.caption, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFeatureSettings = TABULAR))
+            style = TabularStyle)
     }
 }
 
@@ -779,7 +803,7 @@ private fun FitText(text: AnnotatedString, color: Color, maxSize: TextUnit) {
         letterSpacing = (-0.8).sp,
         maxLines = 1,
         softWrap = false,
-        style = TextStyle(fontFeatureSettings = TABULAR),
+        style = TabularStyle,
         onTextLayout = { result ->
             if (result.didOverflowWidth && size.value > 16f) size = (size.value * 0.9f).sp else ready = true
         },
@@ -790,21 +814,14 @@ private fun FitText(text: AnnotatedString, color: Color, maxSize: TextUnit) {
 // --- Today ------------------------------------------------------------------------------------
 
 /**
- * Today's events as a widget. Height = [rows] event rows (Settings), or less if the app grid
- * needs the space; extra events scroll inside.
- *
- * Long-press → edit mode (accent outline + handle), then **tap to switch width** between full
- * and half, like resizing a Quick Settings tile. Tap outside / Back ends edit mode.
+ * Today's events as a full-width widget. Height = [rows] event rows (Settings, default 3), or
+ * less if the app grid needs the space; extra events scroll inside.
  */
 @Composable
 private fun TodayCard(
     state: CalendarState,
     now: Long,
     rows: Int,
-    wide: Boolean,
-    editing: Boolean,
-    onStartEdit: () -> Unit,
-    onToggleWidth: () -> Unit,
     onRequestPermission: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenEvent: (CalendarEvent) -> Unit,
@@ -812,7 +829,6 @@ private fun TodayCard(
     val colors = LocalLaminarColors.current
     val rowPx = with(LocalDensity.current) { EventRowHeight.toPx() }
     val areaPx = animateFloatAsState(rows * rowPx, Motion.snappy, label = "todayHeight")
-    val widthFraction by animateFloatAsState(if (wide) 1f else 0.5f, Motion.snappy, label = "todayWidth")
 
     val events = (state as? CalendarState.Events)?.events.orEmpty()
     val extra = events.size - rows
@@ -822,26 +838,16 @@ private fun TodayCard(
 
     Column(
         Modifier
-            .fillMaxWidth(widthFraction)
-            .pressable(
-                onLongClick = if (editing) null else onStartEdit,
-                onClick = if (editing) onToggleWidth else onCardClick,
-            )
+            .fillMaxWidth()
+            .pressable(onClick = onCardClick)
             .glass(colors, shape)
-            .then(if (editing) Modifier.border(1.5.dp, colors.accent, shape).resizeHandle(colors.accent) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("TODAY", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.6.sp, modifier = Modifier.weight(1f))
-            val hint = when {
-                editing -> if (wide) "Tap: half width" else "Tap: full width"
-                extra > 0 -> "+$extra more"
-                else -> null
-            }
-            if (hint != null) {
-                Text(hint, color = if (editing) colors.accent else colors.faint, fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium, maxLines = 1)
+            if (extra > 0) {
+                Text("+$extra more", color = colors.faint, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -856,7 +862,7 @@ private fun TodayCard(
                     layout(placeable.width, h) { placeable.place(0, 0) }
                 }
                 .fadingBottomEdge(scroll)
-                .verticalScroll(scroll, enabled = !editing),
+                .verticalScroll(scroll),
         ) {
             when (state) {
                 CalendarState.NoPermission ->
@@ -866,24 +872,11 @@ private fun TodayCard(
                         Text("Free for the rest of the day", color = colors.content, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         Text("Tap to open your calendar", color = colors.muted, fontSize = 13.sp)
                     }
-                    events.forEach { EventRow(it, now, enabled = !editing, onOpenEvent) }
+                    events.forEach { EventRow(it, now, onOpenEvent) }
                 }
             }
         }
     }
-}
-
-/** Widget-style resize handle: a short pill centred on the bottom edge. */
-private fun Modifier.resizeHandle(color: Color): Modifier = drawWithContent {
-    drawContent()
-    val w = 36.dp.toPx()
-    val h = 4.dp.toPx()
-    drawRoundRect(
-        color = color,
-        topLeft = Offset((size.width - w) / 2, size.height - h - 5.dp.toPx()),
-        size = androidx.compose.ui.geometry.Size(w, h),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2),
-    )
 }
 
 private val EventRowHeight = 48.dp
@@ -904,7 +897,7 @@ private fun Modifier.fadingBottomEdge(scroll: ScrollState): Modifier = this
     }
 
 @Composable
-private fun EventRow(event: CalendarEvent, now: Long, enabled: Boolean, onOpen: (CalendarEvent) -> Unit) {
+private fun EventRow(event: CalendarEvent, now: Long, onOpen: (CalendarEvent) -> Unit) {
     val colors = LocalLaminarColors.current
     val subtitle = if (event.allDay) {
         listOfNotNull("All day", event.location).joinToString(" · ")
@@ -916,7 +909,7 @@ private fun EventRow(event: CalendarEvent, now: Long, enabled: Boolean, onOpen: 
         Modifier
             .fillMaxWidth()
             .height(EventRowHeight)
-            .pressable(enabled = enabled) { onOpen(event) }
+            .pressable { onOpen(event) }
             .padding(vertical = 5.dp),
     ) {
         Box(
@@ -930,7 +923,7 @@ private fun EventRow(event: CalendarEvent, now: Long, enabled: Boolean, onOpen: 
             Text(event.title, color = colors.content, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFeatureSettings = TABULAR))
+                style = TabularStyle)
         }
     }
 }

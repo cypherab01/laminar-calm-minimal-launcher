@@ -154,3 +154,16 @@ class SearchRevealTest {
     @Test fun upwardFlickOpensFromLow() = org.junit.Assert.assertTrue(open(0.1f, 3f))
     @Test fun downwardFlickClosesFromHigh() = org.junit.Assert.assertFalse(open(0.9f, -3f))
 }
+
+class DatePartsTest {
+    private val day = LocalDate.of(2026, 12, 7)
+
+    @Test fun adByDefault() =
+        assertEquals(Format.DateParts("Monday", "7", "December", "2026", isBs = false), Format.dateParts(day, bs = false))
+
+    @Test fun bikramSambat() =
+        assertEquals(Format.DateParts("Monday", "21", "Mangsir", "2083", isBs = true), Format.dateParts(day, bs = true))
+
+    @Test fun bsOutOfRangeFallsBackToAd() =
+        assertEquals("2010", Format.dateParts(LocalDate.of(2010, 1, 1), bs = true).year)
+}

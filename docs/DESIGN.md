@@ -22,7 +22,7 @@ Related: [SPEC.md](./SPEC.md) (behaviour) · [DEVELOPMENT.md](./DEVELOPMENT.md) 
   - Glance tile anatomy: 14dp icon + Micro label → big Light value with **digits large, units at 0.55em** (auto-shrinks to fit) → Caption.
   - The free space above the rows belongs to the user's pinned apps; with none pinned it stays empty except a faint hint.
   - The A–Z rail is gone (decision 2026-12-08). Above the cards: weekday (30sp SemiBold) + Nepali date (17sp muted) ✅ v0.4.0.
-  - Today card edit mode ✅ v0.7.1: 1.5dp accent outline + 36×4dp accent pill 5dp above the bottom edge; tap animates width
+  - Today card edit mode (removed in v0.9.2) ✅ v0.7.1: 1.5dp accent outline + 36×4dp accent pill 5dp above the bottom edge; tap animates width
     1 ↔ 0.5 with `Motion.snappy` (no drag resize: it made the grid shift under the finger).
   - Home grid rows ✅ v0.6.1: min 78dp, stretched to fill the free space (max 104dp); 54dp icons, label 5dp below, centred in the cell.
   - No fixed slots ✅ v0.5.0: nothing is drawn for empty space (no "+" circles). Drop preview = **ghost**: rounded square
@@ -63,7 +63,7 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
 - Backgrounds: keep the four mesh gradients, desaturated ~10–15% for calmer contrast.
 
 ## 6. Typography
-- System sans (Roboto Flex where available). **Tabular numerals** (`fontFeatureSettings = "tnum"`) for every time,
+- **Inter** (v0.10, bundled variable font; weights via the `wght` axis). **Tabular numerals** (`fontFeatureSettings = "tnum"`) for every time,
   duration and temperature so digits do not jitter (✅ on glance tiles and event times).
 
 | Role | Size / weight / tracking | Where |
@@ -104,7 +104,7 @@ Time-based crossfades (text swaps) use 220ms, easing `CubicBezier(0.2, 0, 0, 1)`
 | Swipe up → search (v0.4 ✅ partly: opens mid-swipe, keyboard first, then fade + 48dp rise with `smooth`; not yet finger-driven) | **Finger-driven**: field and results follow the drag; home content recedes (scale 1 → 0.96, alpha 1 → 0) in proportion. On release, position **and** fling velocity decide open/close; finishes with `smooth` from the current velocity |
 | Search results | Enter with fade + 8dp rise, 18ms stagger, max 6 staggered; re-ranking uses `animateItem()` so rows glide |
 | Selected result changes | Highlight pill slides to the new row (`snappy`) |
-| Settings (long-press) | Sheet rises from the bottom (`smooth`), home recedes to 0.94 behind it; drag down to dismiss |
+| Settings (Laminar Settings entry) | Sheet rises from the bottom (`smooth`), home recedes to 0.94 behind it; drag down to dismiss |
 | Predictive back (Android 14+) | Every overlay follows back-gesture progress (scale to 0.92, shift toward the edge), commits or cancels with `smooth` |
 | Opening an app | Slot springs back; launch uses `ActivityOptions.makeScaleUpAnimation` from the icon bounds |
 | Overlay opens / closes | Home recedes: alpha 1 → 0, scale 1 → 0.94 (`smooth`) ✅ |

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.10.0 — 2026-12-08
+- **AD or BS date**: Settings → Widgets → Date. **AD is the default** (for users outside Nepal); BS shows the Bikram Sambat date.
+- **Cleaner date header**: a small `TUESDAY` label over the date (`8 December`, or `22 Mangsir` in BS) with the year on the right
+  (`2026` / `2083 BS`), spanning the full width so it lines up with the cards. The weekday is no longer the oversized element.
+- **New font: Inter** across the whole app (closest open typeface to iOS's SF Pro). Bundled, so it's there from the first frame.
+- **App labels are off by default**: home shows icons only. Turn names back on in Settings → Home → App labels.
+
+## 0.9.2 — 2026-12-08
+- Today card: the width setting is gone. Long-pressing the card no longer enters edit mode; the card is always full width.
+  Height stays in Settings (3 / 5 / 8 events), **3 by default**.
+
+## 0.9.1 — 2026-12-08
+- **Home blurs as you swipe**, like Pixel Launcher: the home page gets slightly blurrier the further search is pulled up (and clears again as you
+  swipe it away). With the phone wallpaper as background, the wallpaper blur follows the finger too. Android 12+.
+
+## 0.9.0 — 2026-12-08
+- **The keyboard follows your finger** (Android 11+), like Pixel Launcher: swipe up and it rises from the bottom bit by bit,
+  fully up when search is fully open; move back down and it goes back down with you. Swiping search away takes it down the same way.
+  Older Android versions keep the simple show/hide.
+- **Soft edges on the app lists**: rows fade out at the top/bottom edge while there's more to scroll to.
+- **Laminar Settings** is now an app at the very end of the app list (under a thin line). Open it, search for it, or drag it to home/dock like any app.
+- Long-pressing empty space on home no longer opens Settings.
+
 ## 0.8.0 — 2026-12-08
 - **Search follows your finger.** Swipe up and hold: search rises with your finger and the home page fades with it.
   Past halfway the keyboard comes up; move back down (still holding) and it goes away again. Let go past ~45 % or flick up to open; otherwise it falls back.

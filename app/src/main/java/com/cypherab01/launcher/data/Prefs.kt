@@ -27,12 +27,14 @@ class Prefs(context: Context) {
         background = BackgroundStyle.fromId(sp.getString(KEY_BACKGROUND, null)),
         glanceCards = readGlance(),
         // v0.7 allowed any 1–8; snap to the nearest choice.
-        todayRows = sp.getInt(KEY_TODAY_ROWS, TODAY_ROWS.first()).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
-        todayWide = sp.getBoolean(KEY_TODAY_WIDE, true),
+        todayRows = sp.getInt(KEY_TODAY_ROWS, DEFAULT_TODAY_ROWS).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
+        calendar = CalendarSystem.fromId(sp.getString(KEY_CALENDAR, null)),
+        showLabels = sp.getBoolean(KEY_SHOW_LABELS, false),
     )
 
     fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }
-    fun setTodayWide(wide: Boolean) = update { putBoolean(KEY_TODAY_WIDE, wide) }
+    fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
+    fun setShowLabels(show: Boolean) = update { putBoolean(KEY_SHOW_LABELS, show) }
 
     private fun readGlance(): List<GlanceCard> {
         val stored = sp.getString(KEY_GLANCE, null)?.split('|')
@@ -203,7 +205,8 @@ class Prefs(context: Context) {
         private const val KEY_BACKGROUND = "background"
         private const val KEY_GLANCE = "glance_cards"
         private const val KEY_TODAY_ROWS = "today_rows"
-        private const val KEY_TODAY_WIDE = "today_wide"
+        private const val KEY_CALENDAR = "calendar"
+        private const val KEY_SHOW_LABELS = "show_labels"
         private const val KEY_W_HIGH = "weather_high"
         private const val KEY_W_LOW = "weather_low"
         private const val KEY_W_TEMP = "weather_temp"

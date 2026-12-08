@@ -19,15 +19,16 @@ private const val KEYBOARD_HIDE = 0.35f
 
 /**
  * How open search is, shared by the home page (swipe up to pull it in) and search itself (swipe
- * down to push it away). One [progress] drives everything: search's fade/rise, home's recede and,
- * past halfway, the keyboard. Gestures [dragTo] the finger position and [settle] on release.
+ * down to push it away). One [progress] drives everything: search's fade/rise, home's recede and
+ * the keyboard's position (finger-controlled on Android 11+, see [ImeControl]). Gestures [dragTo]
+ * the finger position and [settle] on release.
  */
 @Stable
 class SearchReveal {
     /** 0 = closed, 1 = open. Only read in graphicsLayer / layout so dragging never recomposes. */
     val progress = Animatable(0f)
 
-    /** Last position set by a gesture (progress.snapTo is async, so gestures read this instead). */
+    /** Last position set by a gesture or animation (snapTo is async, so gestures read this instead). */
     var target = 0f
         private set
 
@@ -35,46 +36,56 @@ class SearchReveal {
     var dragging by mutableStateOf(false)
         private set
 
-    /** Whether the search field should hold focus with the keyboard up. */
+    /** Following a finger or springing to rest after one: the keyboard tracks [progress] meanwhile. */
+    var moving by mutableStateOf(false)
+        private set
+
+    /** Whether the search field should hold focus with the keyboard up (show/hide fallback below Android 11). */
     var keyboardWanted by mutableStateOf(false)
 
-    /** Fling speed (progress/s) handed from a committed gesture to the open/close animation. */
-    private var handoffVelocity = 0f
+    private var generation = 0
 
     fun dragTo(scope: CoroutineScope, p: Float) {
         val v = p.coerceIn(0f, 1f)
+        generation++
         target = v
         dragging = true
+        moving = true
         scope.launch { progress.snapTo(v) }
         if (!keyboardWanted && v >= KEYBOARD_SHOW) keyboardWanted = true
         else if (keyboardWanted && v < KEYBOARD_HIDE) keyboardWanted = false
     }
 
     /**
-     * Finger lifted. [velocity] is in progress/s (positive = towards open). If the outcome changes
-     * the overlay state, [open]/[close] is called and the overlay's own animation takes over with
-     * this velocity; otherwise search springs back to where it was.
+     * Finger lifted. [velocity] is in progress/s (positive = towards open). Springs to the outcome
+     * from the finger's speed; if that changes the overlay state, [open]/[close] tells the app.
      */
     fun settle(scope: CoroutineScope, velocity: Float, isOpen: Boolean, open: () -> Unit, close: () -> Unit) {
-        dragging = false
         val toOpen = shouldOpenSearch(target, velocity)
+        dragging = false
         keyboardWanted = toOpen
         target = if (toOpen) 1f else 0f
-        if (toOpen != isOpen) {
-            handoffVelocity = velocity
-            if (toOpen) open() else close()
-        } else {
-            scope.launch { progress.animateTo(target, Motion.smooth, velocity) }
+        val gen = ++generation
+        val to = target
+        scope.launch {
+            try {
+                progress.animateTo(to, Motion.smooth, velocity)
+            } finally {
+                if (gen == generation) moving = false
+            }
         }
+        if (toOpen != isOpen) { if (toOpen) open() else close() }
     }
 
-    /** Opened or closed by anything (gesture, Home, Back, a launch): animate to match. */
+    /** Opened or closed by anything else (Back, Home, a launch, Close): animate to match. */
     suspend fun animateTo(open: Boolean) {
-        target = if (open) 1f else 0f
+        val t = if (open) 1f else 0f
+        if (target == t) return // a gesture already took it there (or is springing there)
+        generation++
+        target = t
+        moving = false
         keyboardWanted = open
-        val v = handoffVelocity
-        handoffVelocity = 0f
-        progress.animateTo(target, Motion.smooth, v)
+        progress.animateTo(t, Motion.smooth)
     }
 }
 

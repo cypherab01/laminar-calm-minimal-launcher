@@ -52,6 +52,7 @@ import com.cypherab01.launcher.BuildConfig
 import com.cypherab01.launcher.PermissionStatus
 import com.cypherab01.launcher.data.AppEntry
 import com.cypherab01.launcher.data.BackgroundStyle
+import com.cypherab01.launcher.data.CalendarSystem
 import com.cypherab01.launcher.data.AppKey
 import com.cypherab01.launcher.data.GlanceCard
 import com.cypherab01.launcher.data.HomeWidget
@@ -101,6 +102,8 @@ class SettingsCallbacks(
     val onSetBackground: (BackgroundStyle) -> Unit,
     val onEditGlance: (Int) -> Unit,
     val onSetTodayRows: (Int) -> Unit,
+    val onSetCalendar: (CalendarSystem) -> Unit,
+    val onSetShowLabels: (Boolean) -> Unit,
     val onUngate: (String) -> Unit,
     val onRunSetup: () -> Unit,
     val onClose: () -> Unit,
@@ -153,6 +156,16 @@ fun SettingsScreen(
         }
 
         item {
+            Group("Home", null) {
+                SettingRow("App labels", "Names under the icons on home", onClick = {
+                    callbacks.onSetShowLabels(!settings.showLabels)
+                }) {
+                    GlassSwitch(settings.showLabels) { callbacks.onSetShowLabels(it) }
+                }
+            }
+        }
+
+        item {
             Group("Widget buttons", "Quick toggles that sit on home like apps. Drag them anywhere on home or into the dock.") {
                 QuickAction.entries.forEachIndexed { i, action ->
                     if (i > 0) Divider(colors)
@@ -166,7 +179,7 @@ fun SettingsScreen(
         }
 
         item {
-            Group("Widgets", "Hold the Today card on home, then tap it to switch between full and half width.") {
+            Group("Widgets", "Date: AD is the international (Gregorian) calendar, BS is Bikram Sambat (Nepali).") {
                 HomeWidget.entries.forEachIndexed { i, widget ->
                     if (i > 0) Divider(colors)
                     SettingRow(widget.label, widget.description, onClick = {
@@ -176,7 +189,9 @@ fun SettingsScreen(
                     }
                 }
                 Divider(colors)
-                Segmented("Today card events", TODAY_ROWS, settings.todayRows, callbacks.onSetTodayRows)
+                Segmented("Date", CalendarSystem.entries, settings.calendar, { it.label }, callbacks.onSetCalendar)
+                Divider(colors)
+                Segmented("Today card events", TODAY_ROWS, settings.todayRows, onSet = callbacks.onSetTodayRows)
 
             }
         }
@@ -373,7 +388,13 @@ private fun BackgroundPicker(current: BackgroundStyle, onPick: (BackgroundStyle)
 
 /** iOS-style segmented control. */
 @Composable
-private fun Segmented(title: String, options: List<Int>, current: Int, onSet: (Int) -> Unit) {
+private fun <T> Segmented(
+    title: String,
+    options: List<T>,
+    current: T,
+    label: (T) -> String = { it.toString() },
+    onSet: (T) -> Unit,
+) {
     val colors = LocalLaminarColors.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -390,7 +411,7 @@ private fun Segmented(title: String, options: List<Int>, current: Int, onSet: (I
                         .clickable { onSet(n) }
                         .padding(horizontal = 18.dp, vertical = 6.dp),
                 ) {
-                    Text("$n", color = if (selected) colors.onSelected else colors.content,
+                    Text(label(n), color = if (selected) colors.onSelected else colors.content,
                         fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
             }

@@ -72,6 +72,7 @@ import com.cypherab01.launcher.data.GlanceCard
 import com.cypherab01.launcher.data.QuickAction
 import com.cypherab01.launcher.data.Slot
 import com.cypherab01.launcher.system.ActionStates
+import com.cypherab01.launcher.ui.theme.Inter
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 import com.cypherab01.launcher.ui.theme.glass
 import com.cypherab01.launcher.ui.theme.glassInset
@@ -212,7 +213,7 @@ fun GlassSearchField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = TextStyle(color = colors.content, fontSize = 17.sp),
+                textStyle = TextStyle(color = colors.content, fontSize = 17.sp, fontFamily = Inter),
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions,
@@ -316,6 +317,8 @@ fun AppOptionsDialog(
             dockFull -> DialogRow("Dock is full (6)", onClick = {})
             else -> DialogRow("Add to dock", onClick = onToggleDock)
         }
+        // Laminar Settings is part of the launcher: no code gate, info or uninstall for it.
+        if (app.isSettings) return@LaminarDialog
         DialogRow(
             "Require code before opening",
             trailing = { Checkbox(checked = gated, onCheckedChange = onToggleGate) },
