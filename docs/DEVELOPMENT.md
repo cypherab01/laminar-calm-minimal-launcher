@@ -25,7 +25,7 @@ Which overlay is open is a single `Overlay` enum in `LauncherViewModel`; Back/Ho
 repositories and exposes `StateFlow`s; the UI is stateless apart from transient picker/dialog state.
 `MainActivity.setWallpaperBlur` animates window background blur whenever an overlay is open.
 
-## Code layout (`app/src/main/java/com/cypherab01/launcher/`)
+## Code layout (`app/src/main/java/com/cypherab01/laminar/`)
 | Path | What |
 |---|---|
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
@@ -113,10 +113,13 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
-- 1.0.0: compiles; signed `assembleRelease` (≈2 MB) + `bundleRelease` OK, `apksigner verify` passes, badging shows 1.0.0 / code 100;
-  32 unit tests pass, lint has no errors. **Release build not run on a device**: check the R8 build launches and works end to end
-  (search, drag and drop, settings, lock via accessibility with the narrowed config, media card, weather), the icon in several
-  launchers/masks and as a themed icon (Android 13+).
+- 1.0.0 (package `com.cypherab01.laminar`): clean build of debug + release + bundle OK after the rename; manifest components resolve to the
+  new package. The renamed build was not installed on a device (the R8 run below used the old ID; nothing else changed).
+- 1.0.0: compiles; signed `assembleRelease` (≈1.8 MB) + `bundleRelease` OK, `apksigner verify` passes, badging shows 1.0.0 / code 100;
+  32 unit tests pass, lint has no errors. The first release build **crashed at startup** (R8 partial mode, see RELEASE.md); with
+  full R8 a side-by-side release copy **launched on a Pixel 6a (Android 16)** with no crashes, rendered the setup guide in Inter,
+  and bound its notification listener and accessibility service. Still to try by hand on the release build: home, search, drag and
+  drop, settings, double-tap lock, media card, weather; the icon in other launchers and as a themed icon.
 - v0.10.0: compiles, 32 unit tests pass (incl. `dateParts` AD/BS/fallback), lint has no errors. Not run on a device: check header alignment
   with the glance cards, the year sitting on the date's baseline, long month names (`September`, `Shrawan`) with large font sizes, AD/BS switch.
   Also in 0.10.0: Inter font + app-labels setting. Check every screen renders in Inter (search field, dialogs, settings, code screen

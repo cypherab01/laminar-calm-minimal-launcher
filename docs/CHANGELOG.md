@@ -4,7 +4,11 @@
 First public release.
 - **New app icon**: three white streamlines calming from a wave into a straight line (turbulence settling into laminar flow),
   over the Aurora mesh. Supports Android 13 themed icons. Sources and Play Store graphics are in `design/`.
-- **Release build**: signed, R8-optimised, about 2 MB. Play Store bundle (`.aab`) included.
+- **Release build**: signed, R8-optimised (full mode), about 1.8 MB. Play Store bundle (`.aab`) included.
+  Fixed before distribution: the first release build crashed on launch (`IllegalAccessError` in kotlin-stdlib) because of R8's
+  partial-optimisation mode; it now uses full R8 and was verified starting on a Pixel 6a.
+- **Package name is now `com.cypherab01.laminar`** (was `com.cypherab01.launcher`), app ID and Kotlin package. Android treats
+  it as a new app: settings and home layout from earlier test builds don't carry over; uninstall the old one.
 - Accessibility service narrowed: it no longer receives any accessibility events (it only ever locked the screen and opened notifications).
 - Privacy policy (`docs/PRIVACY.md`) and release guide (`docs/RELEASE.md`).
 
