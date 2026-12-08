@@ -26,8 +26,8 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 |---|---|
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
 | `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps`, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
-| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`/`HOME_COLUMNS`, `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
-| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, weather cache (incl. high/low) |
+| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`/`HOME_COLUMNS`, `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
+| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default false), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents` |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
@@ -37,19 +37,20 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `system/DeviceStatus.kt` | Battery level/charging + next alarm (`AlarmManager.nextAlarmClock`); receiver registered only between `onStart`/`onStop` |
 | `system/QuickActions.kt` | Widget-button behaviour (Wi-Fi/data panels, auto-brightness, torch, lock) |
 | `ui/home/AppDrag.kt` | Drag and drop: `DragItem`/`DragSource`(Search/Placed(zone))/`DropTarget`(Place(zone, index)/Remove)/`Drop`, `AppDragState` (finger, target, per-zone `indexAt`, `homeCellCount`, `previewHome()`/`previewDock()`/`look()` for ghost + gap), `homeCellAt` / `gridIndexAt` (pure hit tests), `Modifier.dragSource`, `LauncherViewModel.applyDrop`, `DraggedIcon`, `RemoveZone` |
-| `ui/home/HomeScreen.kt` | The single page: day + Nepali date header, glance cards (`glanceFor` maps a `GlanceCard` to label/value/caption), Today, media, pinned home-app grid (`LazyVerticalGrid` + `animateItem`, drop-index hit test), Today card (width edit mode), `HomeMiddle`, rows; recede/settle animation, midnight refresh |
+| `ui/home/HomeScreen.kt` | The single page: day + Nepali date header, glance cards (`glanceFor` maps a `GlanceCard` to label/value/caption), Today, media, pinned home-app grid (`LazyVerticalGrid` + `animateItem`, drop-index hit test), Today card (full width, height from `todayRows`), `HomeMiddle`, rows; recede/settle animation, midnight refresh |
 | `ui/search/SearchOverlay.kt` | Swipe-up search, **always composed** and parked off-screen while closed (instant open); A–Z list on empty query, reverse-layout scrolling results (best match above the field), Enter to open, web fallback, Close/Clear label, drag source; swipe-down pull via `NestedScrollConnection` + root drag |
 | `ui/search/SearchReveal.kt` | `SearchReveal` (shared 0–1 `progress`, `dragTo`/`settle`/`animateTo`, `keyboardWanted` with show/hide hysteresis), `RevealDistance`, `shouldOpenSearch` (pure release rule, unit-tested) |
-| `ui/ScrollIndicator.kt` | `Modifier.scrollIndicator(LazyListState)`: thin draw-phase scroll bar, only when the list overflows |
+| `ui/search/ImeControl.kt` | `ImeControl` (Android 11+ `WindowInsetsAnimationController`: `start`/`setFraction`/`finish`), `rememberImeControl()` (null below API 30) |
+| `ui/ScrollIndicator.kt` | `Modifier.scrollIndicator(LazyListState)` (thin draw-phase scroll bar when the list overflows), `Modifier.fadingEdges(LazyListState)` (offscreen layer + `DstIn` gradient on sides with more content) |
 | `ui/settings/SettingsScreen.kt` | Grouped glass settings, slot-count segmented control, row editor, widget switches |
 | `ui/setup/Permissions.kt` | `PERMISSION_STEPS` (shared by setup guide + settings), `PermissionActions` |
 | `ui/setup/OnboardingScreen.kt` | First-run guide, `PillButton` |
 | `ui/gate/CodeGateScreen.kt` | Code screen (pause before gated apps); still the v0.2 mustard look until restyled per DESIGN.md §9 |
 | `ui/Components.kt` | `ItemIcon` (app / widget button / ghost), `Slot.label`, `dockIconSize`, `GlassSearchField`, dialogs (`AppOptionsDialog`, `ActionOptionsDialog`, `GlanceCardDialog`, …), `weatherIcon`/`weatherLabel`, `searchApps`/`matchRank` |
-| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` (fill + specular glow + hairline) / `glassInset()`, `LocalInsideGlass`, `Radii`, `TABULAR`, typography, `Retro` palette (goes away with the v0.3 code-screen restyle) |
+| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` (fill + specular glow + hairline) / `glassInset()`, `LocalInsideGlass`, `Radii`, `TABULAR`, `Inter` (font family from `res/font/inter_variable.ttf`), `TabularStyle`, typography (Inter on every style), `Retro` palette (goes away with the v0.3 code-screen restyle) |
 | `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette()`, `MeshBackground` (cached radial-gradient mesh) |
 | `ui/theme/Motion.kt` | Spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressable()` (spring press scale, no ripple, long-press haptic) |
-| `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion (`latinLabel` → "Mangsir 07", used by the home header); durations/times, `clockShort`, `alarmCaption`, `zoneDifference` |
+| `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion (`fromGregorian`, `monthLatin`); `Format.dateParts(date, bs)` → weekday/day/month/year for the home header (BS falls back to AD out of range); durations/times, `clockShort`, `alarmCaption`, `zoneDifference` |
 
 ## Conventions
 - **No stacked translucency**: only one translucent layer may be over the home page; `HomeScreen` fades its widgets out
@@ -58,6 +59,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   wallpaper blur is only applied for `BackgroundStyle.SYSTEM`.
 - **Glass**: use `Modifier.glass(colors, shape)` for any surface over the background; text colours from `LocalLaminarColors`
   (`content` / `muted` / `faint`), "on" states use `selected` / `onSelected`. Dialogs use Material surfaces.
+- **Font**: Inter comes from the theme typography (`LocalTextStyle`). Any explicit `style = TextStyle(…)` or `BasicTextField`
+  `textStyle` **replaces** it, so include `fontFamily = Inter` (or use `TabularStyle` / `wallpaperText()`). Licence: `docs/licenses/Inter-OFL.txt`
+  (keep it if the font ships).
 - **New setting**: add to `LauncherSettings` + `Prefs` (read/write) + a row in `SettingsScreen`.
 - **New widget button**: `QuickAction` entry (with a `short` label for the grid) → branch in `QuickActions.run` → icon in `Components.kt` (`QuickAction.icon`); Settings lists it automatically.
 - **New glance card**: `GlanceCard` entry → branch in `glanceFor` (and in `HomeScreen`'s `onClick` if it's tappable). Prefs fall back to the default for unknown ids.
@@ -73,9 +77,17 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   `MinCellHeight × rows needed by the highest placed cell`, and Today is measured with what's left (its events area clamps to
   `constraints.maxHeight`). Never let a widget push placed apps out of view.
 - **Search reveal**: one `SearchReveal` lives in `LauncherRoot`. Gestures call `dragTo` (snap, finger-driven) and `settle` (release);
-  if the outcome changes the overlay they call `vm.openSearch`/`closeOverlay` and `SearchOverlay`'s `LaunchedEffect(visible)` animates
-  with the handed-off velocity. Home's alpha/scale multiply in `1 - progress` (ignored while an app is dragged out of search).
-  The keyboard follows `keyboardWanted`, never `visible` directly.
+  if the outcome changes the overlay they also call `vm.openSearch`/`closeOverlay`.
+  Home's alpha/scale multiply in `1 - progress` (ignored while an app is dragged out of search), and its `graphicsLayer.renderEffect`
+  is a `BlurEffect` of `HomeBlur × progress` (API 31+, null at 0 so idle home has no effect). `MainActivity` sets the window
+  wallpaper blur to `max(other-overlay tween, progress × BLUR_RADIUS_PX)` via `snapshotFlow`.
+  `settle` runs the spring itself and only *notifies* the overlay; `animateTo` (non-gesture open/close) is a no-op when `target` already matches.
+  Keyboard: while `reveal.moving` (finger or settle spring), `ImeControl` drives the IME to `progress` (the field has
+  `showKeyboardOnFocus = false`, so focusing doesn't pop it up); at rest `finish(keyboardWanted)`. If control isn't granted or below API 30,
+  it falls back to plain show/hide from `keyboardWanted`. Guard every `ImeControl` call with an inline `SDK_INT >= R` check (lint NewApi).
+- **Laminar Settings entry**: `AppRepository` keeps Laminar's own launcher activity (main profile) as an `AppEntry` with `isSettings = true`
+  and label `SETTINGS_LABEL`, appended after the sorted list; `buildAzRows` puts it last after `AzRow.Divider`; `vm.launch` opens Settings
+  for it; `AppOptionsDialog` hides gate/info/uninstall.
 - **Search stays composed**: never wrap it in `AnimatedVisibility`; it parks off-screen via `layout {}` so opening is just focus + keyboard.
 - **Tappable things**: use `Modifier.pressable(onLongClick) { … }` (spring press, no ripple), placed before `glass()` so the whole surface scales.
 - **New home widget**: `HomeWidget` entry (gets a Settings switch for free) → render it in `HomeScreen` behind `settings.shows(...)`.
@@ -88,6 +100,18 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- v0.10.0: compiles, 32 unit tests pass (incl. `dateParts` AD/BS/fallback), lint has no errors. Not run on a device: check header alignment
+  with the glance cards, the year sitting on the date's baseline, long month names (`September`, `Shrawan`) with large font sizes, AD/BS switch.
+  Also in 0.10.0: Inter font + app-labels setting. Check every screen renders in Inter (search field, dialogs, settings, code screen
+  keeps its serif/mono), weights look right (variable `wght` axis), tabular digits still on, and icons-only home with labels off/on.
+- v0.9.2: compiles, 29 unit tests pass, lint has no errors. Not run on a device: check the Today card is full width (also for users who had
+  set it to half: the old `today_wide` pref is simply ignored now), long-press on it does nothing, a fresh install shows 3 rows.
+- v0.9.1: compiles, 29 unit tests pass, lint has no errors. **Not run on a device.** Check: blur builds smoothly with the swipe (60/120 fps on
+  a mid-range phone), clears fully when search closes, no blur on home while dragging an app out of search, wallpaper blur with the System background.
+- v0.9.0: compiles, 29 unit tests pass, lint has no errors. **Not run on a device.** Most important to check: the keyboard actually
+  follows the finger on Android 11+ (control may be refused if the field's input connection isn't up yet; then it falls back to show/hide at
+  rest), no keyboard flash when a short swipe falls back, swipe-down from open search lowering the keyboard, fading edges on both lists,
+  Laminar Settings last in the list / in search / on home, long-press empty home does nothing.
 - v0.8.0: compiles, 29 unit tests pass, lint has no errors. **Not run on a device.** Check: swipe-up follows the finger and keyboard
   appears/disappears around halfway without jank (imePadding moving the list mid-gesture), slow vs. flick release, swipe down on the A–Z
   list at top / mid-list / on results / on the field, scroll bar position on both lists (results list is reverse-layout), Close/Clear,

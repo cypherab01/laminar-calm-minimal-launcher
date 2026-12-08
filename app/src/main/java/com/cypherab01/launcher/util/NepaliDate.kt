@@ -68,6 +68,9 @@ object NepaliDate {
     fun devanagari(n: Int, pad: Int = 0): String =
         n.toString().padStart(pad, '0').map { if (it.isDigit()) '०' + (it - '0') else it }.joinToString("")
 
+    /** 1 → "Baisakh" … 12 → "Chaitra". */
+    fun monthLatin(month: Int): String = MONTHS_LATIN[month - 1]
+
     /** e.g. "Mangsir 07"; null outside the supported range. */
     fun latinLabel(date: LocalDate = LocalDate.now()): String? =
         fromGregorian(date)?.let { "${MONTHS_LATIN[it.month - 1]} ${it.day.toString().padStart(2, '0')}" }

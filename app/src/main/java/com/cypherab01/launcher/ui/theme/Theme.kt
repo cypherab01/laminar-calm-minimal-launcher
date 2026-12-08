@@ -20,7 +20,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import com.cypherab01.launcher.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -136,17 +140,40 @@ val LocalInsideGlass = staticCompositionLocalOf { false }
 /** Tabular numerals so times, durations and temperatures don't jitter as digits change. */
 const val TABULAR = "tnum"
 
+/**
+ * Inter (rsms/inter v4.1, SIL OFL; licence in docs/licenses): the closest open typeface to
+ * Apple's SF Pro. Bundled (not a downloadable font) so home draws in its final font on the
+ * very first frame. One variable file; each weight is a point on its `wght` axis.
+ */
+@OptIn(ExperimentalTextApi::class) // variationSettings: stable behaviour since API 26 (our minSdk)
+val Inter = FontFamily(
+    listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { w ->
+        Font(R.font.inter_variable, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+    },
+)
+
+/** For `style =` on a Text: an explicit style replaces the theme's, so it must carry the family. */
+val TabularStyle = TextStyle(fontFamily = Inter, fontFeatureSettings = TABULAR)
+
 private val baseTypography = Typography()
 
-/** Clean sans typography with slightly tighter tracking, iOS-like. */
+/** Inter everywhere, slightly tighter tracking at large sizes, iOS-like. */
 private val LaminarTypography = Typography(
-    displaySmall = baseTypography.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    headlineMedium = baseTypography.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-    titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-    titleMedium = baseTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    bodyLarge = baseTypography.bodyLarge.copy(letterSpacing = 0.sp),
-    bodyMedium = baseTypography.bodyMedium.copy(letterSpacing = 0.sp),
-    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
+    displayLarge = baseTypography.displayLarge.copy(fontFamily = Inter),
+    displayMedium = baseTypography.displayMedium.copy(fontFamily = Inter),
+    displaySmall = baseTypography.displaySmall.copy(fontFamily = Inter, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = Inter),
+    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = Inter, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = Inter),
+    titleLarge = baseTypography.titleLarge.copy(fontFamily = Inter, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+    titleMedium = baseTypography.titleMedium.copy(fontFamily = Inter, fontWeight = FontWeight.SemiBold),
+    titleSmall = baseTypography.titleSmall.copy(fontFamily = Inter),
+    bodyLarge = baseTypography.bodyLarge.copy(fontFamily = Inter, letterSpacing = 0.sp),
+    bodyMedium = baseTypography.bodyMedium.copy(fontFamily = Inter, letterSpacing = 0.sp),
+    bodySmall = baseTypography.bodySmall.copy(fontFamily = Inter),
+    labelLarge = baseTypography.labelLarge.copy(fontFamily = Inter),
+    labelMedium = baseTypography.labelMedium.copy(fontFamily = Inter),
+    labelSmall = TextStyle(fontFamily = Inter, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
 )
 
 @Composable

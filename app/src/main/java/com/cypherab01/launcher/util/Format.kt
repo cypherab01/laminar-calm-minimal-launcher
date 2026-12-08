@@ -58,4 +58,22 @@ object Format {
         beginMs > nowMs && beginMs - nowMs <= 3 * 60 * 60_000L -> "in " + duration(beginMs - nowMs + 59_999)
         else -> null
     }
+
+    /** The home date header split into its parts (so the UI can style each one). */
+    data class DateParts(val weekday: String, val day: String, val month: String, val year: String, val isBs: Boolean)
+
+    /**
+     * 2026-12-08, AD → Tuesday · 8 · December · 2026. With [bs] → Tuesday · 22 · Mangsir · 2083;
+     * outside the Bikram Sambat table's range it falls back to AD.
+     */
+    fun dateParts(date: java.time.LocalDate, bs: Boolean): DateParts {
+        val weekday = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)
+        val nepali = if (bs) NepaliDate.fromGregorian(date) else null
+        return if (nepali != null) {
+            DateParts(weekday, nepali.day.toString(), NepaliDate.monthLatin(nepali.month), nepali.year.toString(), isBs = true)
+        } else {
+            DateParts(weekday, date.dayOfMonth.toString(),
+                date.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH), date.year.toString(), isBs = false)
+        }
+    }
 }

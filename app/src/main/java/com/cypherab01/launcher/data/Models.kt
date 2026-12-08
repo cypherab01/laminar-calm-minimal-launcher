@@ -27,9 +27,14 @@ data class AppEntry(
     val isWorkProfile: Boolean,
     val icon: ImageBitmap,
     val info: LauncherActivityInfo,
+    /** Laminar's own entry: "Laminar Settings", always last in the A–Z list; opening it opens Settings. */
+    val isSettings: Boolean = false,
 ) {
     val packageName: String get() = key.component.packageName
 }
+
+/** Label of Laminar's own entry in the app list. */
+const val SETTINGS_LABEL = "Laminar Settings"
 
 /** Widget buttons: actions that sit on the home grid or dock like apps. */
 enum class QuickAction(val id: String, val label: String, val short: String = label) {
@@ -73,10 +78,20 @@ const val MAX_DOCK = 6
 
 /** Home widgets that can be shown or hidden from Settings. */
 enum class HomeWidget(val id: String, val label: String, val description: String) {
-    DATE("date", "Day & Nepali date", "Wednesday · Mangsir 07"),
+    DATE("date", "Day & date", "Tuesday · 8 December"),
     GLANCE("glance", "Glance cards", "Three small cards at the top"),
     TODAY("today", "Today", "Today's calendar events"),
     MEDIA("media", "Media", "Now playing with controls");
+}
+
+/** Calendar for the home date header. AD (Gregorian) is the default; BS = Bikram Sambat (Nepali). */
+enum class CalendarSystem(val id: String, val label: String) {
+    AD("ad", "AD"),
+    BS("bs", "BS");
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: AD
+    }
 }
 
 /** What one of the three glance cards at the top of home shows. */
@@ -106,6 +121,9 @@ const val HOME_COLUMNS = 4
 
 /** Today card height choices, in event rows (Settings). More events scroll inside the card. */
 val TODAY_ROWS = listOf(3, 5, 8)
+
+/** Today card height on a fresh install. */
+const val DEFAULT_TODAY_ROWS = 3
 
 /** Home background: a built-in glass-friendly gradient, or the user's system wallpaper. */
 enum class BackgroundStyle(val id: String, val label: String) {
@@ -140,8 +158,10 @@ data class LauncherSettings(
     val glanceCards: List<GlanceCard>,
     /** Today card height in event rows (one of [TODAY_ROWS]); more events scroll inside it. */
     val todayRows: Int,
-    /** Today card width: full (true) or half (false). Toggled by tapping it in edit mode on home. */
-    val todayWide: Boolean,
+    /** Calendar the home date header uses. */
+    val calendar: CalendarSystem,
+    /** Names under the icons on the home grid. Off by default (icons only). */
+    val showLabels: Boolean,
 ) {
     val homeItems: Collection<Slot> get() = homeCells.values
     fun contains(zone: Zone, item: Slot): Boolean = if (zone == Zone.HOME) item in homeCells.values else item in dock
@@ -153,6 +173,8 @@ sealed interface AzRow {
     val key: String
     data class Header(val letter: Char) : AzRow { override val key get() = "h:$letter" }
     data class App(val app: AppEntry) : AzRow { override val key get() = app.key.encode() }
+    /** Thin line before Laminar Settings at the very end. */
+    data object Divider : AzRow { override val key get() = "divider" }
 }
 
 /** Letter used to group [label]: its first letter uppercased, or '#' for digits/other scripts. */
@@ -163,7 +185,8 @@ fun azLetter(label: String): Char {
 
 /** [apps] must already be sorted by label. '#' apps go last. */
 fun buildAzRows(apps: List<AppEntry>): List<AzRow> {
-    val (letters, other) = apps.partition { azLetter(it.label) != '#' }
+    val (own, regular) = apps.partition { it.isSettings }
+    val (letters, other) = regular.partition { azLetter(it.label) != '#' }
     val rows = ArrayList<AzRow>(apps.size + 27)
     var last: Char? = null
     for (app in letters + other) {
@@ -173,6 +196,10 @@ fun buildAzRows(apps: List<AppEntry>): List<AzRow> {
             last = l
         }
         rows += AzRow.App(app)
+    }
+    if (own.isNotEmpty()) {
+        rows += AzRow.Divider
+        own.forEach { rows += AzRow.App(it) }
     }
     return rows
 }

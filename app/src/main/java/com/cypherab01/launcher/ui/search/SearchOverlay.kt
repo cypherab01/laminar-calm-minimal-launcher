@@ -1,5 +1,7 @@
 package com.cypherab01.launcher.ui.search
 
+import android.os.Build
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +76,7 @@ import com.cypherab01.launcher.ui.home.DragSource
 import com.cypherab01.launcher.ui.home.Drop
 import com.cypherab01.launcher.ui.home.dragSource
 import com.cypherab01.launcher.data.Slot
+import com.cypherab01.launcher.ui.fadingEdges
 import com.cypherab01.launcher.ui.scrollIndicator
 import com.cypherab01.launcher.ui.searchApps
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
@@ -128,15 +134,32 @@ fun SearchOverlay(
             listState.scrollToItem(0)
         }
     }
-    // Keyboard follows the reveal (also mid-gesture), not just the open/closed state.
+    // Keyboard. While a finger moves search (and while it springs to rest after), Android 11+
+    // moves the keyboard with it, fraction by fraction, like Pixel Launcher. Otherwise (and as a
+    // fallback when the system doesn't grant control) it simply shows or hides.
+    val ime = rememberImeControl()
+    val moving = reveal.moving
     val wantKeyboard = reveal.keyboardWanted
-    LaunchedEffect(wantKeyboard) {
-        if (wantKeyboard) {
+    LaunchedEffect(moving, wantKeyboard) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && moving && ime != null) {
+            // Focus first (the field doesn't pop the keyboard up on focus), give its input
+            // connection a frame to start, then take over the keyboard's position.
             runCatching { focusRequester.requestFocus() }
-            keyboard?.show()
+            withFrameNanos {}
+            ime.start(progress.value)
+            snapshotFlow { progress.value }.collect { ime.setFraction(it) }
         } else {
-            keyboard?.hide()
-            focusManager.clearFocus(force = true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && ime != null && ime.active && ime.finish(wantKeyboard)) {
+                if (!wantKeyboard) focusManager.clearFocus(force = true)
+                return@LaunchedEffect
+            }
+            if (wantKeyboard) {
+                runCatching { focusRequester.requestFocus() }
+                keyboard?.show()
+            } else {
+                keyboard?.hide()
+                focusManager.clearFocus(force = true)
+            }
         }
     }
     // Best match stays in view right above the field as the query changes.
@@ -233,10 +256,11 @@ fun SearchOverlay(
                         .weight(1f, fill = false)
                         .fillMaxWidth()
                         .glass(colors, Radii.card)
-                        .scrollIndicator(listState, colors.content),
+                        .scrollIndicator(listState, colors.content)
+                        .fadingEdges(listState),
                     contentPadding = PaddingValues(vertical = 6.dp),
                 ) {
-                    items(azRows, key = { it.key }, contentType = { it is AzRow.Header }) { row ->
+                    items(azRows, key = { it.key }, contentType = { it::class }) { row ->
                         when (row) {
                             is AzRow.Header -> Text(
                                 row.letter.toString(),
@@ -246,6 +270,11 @@ fun SearchOverlay(
                                 modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 2.dp),
                             )
                             is AzRow.App -> AppRow(row.app, selected = false, drag, onLaunch, onMenu, onDrop)
+                            AzRow.Divider -> HorizontalDivider(
+                                Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                                thickness = 0.5.dp,
+                                color = colors.faint,
+                            )
                         }
                     }
                 }
@@ -258,7 +287,8 @@ fun SearchOverlay(
                         .weight(1f, fill = false)
                         .fillMaxWidth()
                         .glass(colors, Radii.card)
-                        .scrollIndicator(resultsState, colors.content, reverse = true),
+                        .scrollIndicator(resultsState, colors.content, reverse = true)
+                        .fadingEdges(resultsState),
                     contentPadding = PaddingValues(6.dp),
                 ) {
                     item(key = "web") {
@@ -274,7 +304,7 @@ fun SearchOverlay(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = "Search apps",
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false, showKeyboardOnFocus = false),
                 keyboardActions = KeyboardActions(onGo = { submit() }, onDone = { submit() }),
                 fieldModifier = Modifier.focusRequester(focusRequester),
                 trailing = {

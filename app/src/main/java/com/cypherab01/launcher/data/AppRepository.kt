@@ -55,21 +55,27 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         val self = context.packageName
         val myUser = Process.myUserHandle()
         val collator = Collator.getInstance()
-        return launcherApps.profiles.flatMap { user ->
+        val all = launcherApps.profiles.flatMap { user ->
             val serial = userManager.getSerialNumberForUser(user)
             launcherApps.getActivityList(null, user)
-                .filter { it.componentName.packageName != self }
+                // Laminar itself shows once, as "Laminar Settings" (main profile only).
+                .filter { it.componentName.packageName != self || user == myUser }
                 .map { info ->
+                    val own = info.componentName.packageName == self
                     AppEntry(
                         key = AppKey(info.componentName, serial),
-                        label = info.label.toString(),
+                        label = if (own) SETTINGS_LABEL else info.label.toString(),
                         user = user,
                         isWorkProfile = user != myUser,
                         icon = info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx).asImageBitmap(),
                         info = info,
+                        isSettings = own,
                     )
                 }
-        }.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        }
+        val (own, others) = all.partition { it.isSettings }
+        // Sorted A–Z, with Laminar Settings always last.
+        return others.sortedWith { a, b -> collator.compare(a.label, b.label) } + own
     }
 
     fun launch(app: AppEntry): Boolean = runCatching {

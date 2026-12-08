@@ -6,7 +6,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -39,3 +44,35 @@ fun Modifier.scrollIndicator(state: LazyListState, color: Color, reverse: Boolea
             cornerRadius = CornerRadius(width / 2),
         )
     }
+
+/**
+ * Pixel-style soft edges: rows fade out towards the top/bottom edge, but only on a side where
+ * there is more to scroll to. Masked in the list's own offscreen layer; the scroll state is read
+ * in the draw phase only.
+ */
+fun Modifier.fadingEdges(state: LazyListState, length: Dp = 28.dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val edge = length.toPx().coerceAtMost(size.height / 3)
+            // Visual top/bottom; a reverse-layout list's "backward" is at the bottom.
+            val reversed = state.layoutInfo.reverseLayout
+            val moreAbove = if (reversed) state.canScrollForward else state.canScrollBackward
+            val moreBelow = if (reversed) state.canScrollBackward else state.canScrollForward
+            if (moreAbove) {
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = edge),
+                    size = Size(size.width, edge),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (moreBelow) {
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent,
+                        startY = size.height - edge, endY = size.height),
+                    topLeft = Offset(0f, size.height - edge),
+                    size = Size(size.width, edge),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
