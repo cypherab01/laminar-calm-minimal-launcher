@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — 2026-12-08
+- Fixed: **"Make Laminar your home screen" did nothing** in the setup guide and Settings → Permissions. Android's
+  "default home app" dialog only appears when the app opens it for a result; it's now opened that way. If Android
+  won't show the dialog any more (declined twice before), Laminar opens the system's Default home app page instead.
+- "Is Laminar the default?" is now checked with Android's role system on Android 10+, so the setup step ticks off reliably.
+
 ## 1.0.0 — 2026-12-08
 First public release.
 - **New app icon**: three white streamlines calming from a wave into a straight line (turbulence settling into laminar flow),

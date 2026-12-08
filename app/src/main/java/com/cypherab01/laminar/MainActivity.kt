@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.app.Activity
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -139,6 +141,9 @@ class MainActivity : ComponentActivity() {
 
 private const val BLUR_RADIUS_PX = 80
 
+/** A role-dialog result faster than this means the system refused to show it (declined twice before). */
+private const val HOME_DIALOG_AUTO_DENY_MS = 600L
+
 @Composable
 private fun LauncherRoot(
     vm: LauncherViewModel,
@@ -202,11 +207,30 @@ private fun LauncherRoot(
         vm.refresh()
         vm.refreshWeather(force = true)
     }
+    // Default home app. The role dialog only appears when launched for a result. Android stops
+    // showing it after the user declines it twice and answers "cancelled" at once; an
+    // instant non-OK result therefore falls back to the system's Default home app page.
+    val homeRequestedAt = remember { longArrayOf(0L) }
+    val homeRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        vm.refresh()
+        val instant = SystemClock.elapsedRealtime() - homeRequestedAt[0] < HOME_DIALOG_AUTO_DENY_MS
+        if (result.resultCode != Activity.RESULT_OK && instant) start(vm.homeSettingsIntent())
+    }
+    val requestDefaultHome: () -> Unit = {
+        val intent = vm.defaultHomeRoleIntent()
+        if (intent == null) {
+            start(vm.homeSettingsIntent())
+        } else {
+            homeRequestedAt[0] = SystemClock.elapsedRealtime()
+            runCatching { homeRole.launch(intent) }.onFailure { start(vm.homeSettingsIntent()) }
+            Unit
+        }
+    }
     val requestCalendar = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) }
     val requestLocation = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
     val permissionActions = remember {
         PermissionActions(
-            defaultHome = { start(vm.defaultHomeIntent()) },
+            defaultHome = requestDefaultHome,
             usageAccess = { start(vm.usageAccessIntent()) },
             calendar = requestCalendar,
             location = requestLocation,

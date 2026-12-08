@@ -104,6 +104,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - **Search stays composed**: never wrap it in `AnimatedVisibility`; it parks off-screen via `layout {}` so opening is just focus + keyboard.
 - **Tappable things**: use `Modifier.pressable(onLongClick) { … }` (spring press, no ripple), placed before `glass()` so the whole surface scales.
 - **New home widget**: `HomeWidget` entry (gets a Settings switch for free) → render it in `HomeScreen` behind `settings.shows(...)`.
+- **Opening system screens**: special-access pages (usage, notifications, accessibility…) open with plain `startActivity`, but the
+  **home role dialog must use `rememberLauncherForActivityResult(StartActivityForResult)`** (it's closed instantly otherwise). A non-OK
+  result within `HOME_DIALOG_AUTO_DENY_MS` means Android auto-denied it → open `homeSettingsIntent()`.
 - **New permission**: add a `PermissionStep` to `PERMISSION_STEPS` and its field to `PermissionStatus`; the setup guide and Settings pick it up.
 - **Performance**: no work in composition that scales with app count (build it in the ViewModel, off main);
   animate via `graphicsLayer`/`offset {}` lambdas so drags don't recompose; keep icons as pre-rendered `ImageBitmap`s.
@@ -113,6 +116,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- 1.0.1: compiles, 32 unit tests pass, lint has no errors, release builds. **Not tried on a device** (phone disconnected): check the setup
+  guide's first step shows the "Set Laminar as default home app" dialog, that choosing Laminar ticks the step off, that cancelling
+  stays on the card, and the fallback to the settings page after declining twice.
 - 1.0.0 (package `com.cypherab01.laminar`): clean build of debug + release + bundle OK after the rename; manifest components resolve to the
   new package. The renamed build was not installed on a device (the R8 run below used the old ID; nothing else changed).
 - 1.0.0: compiles; signed `assembleRelease` (≈1.8 MB) + `bundleRelease` OK, `apksigner verify` passes, badging shows 1.0.0 / code 100;
