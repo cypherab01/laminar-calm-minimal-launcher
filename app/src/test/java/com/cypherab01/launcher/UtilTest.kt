@@ -145,3 +145,12 @@ class PlacementTest {
         assertEquals(mapOf(4 to lock, 5 to wifi, 6 to torch, 7 to data, 0 to bright), out)
     }
 }
+
+class SearchRevealTest {
+    private fun open(p: Float, v: Float) = com.cypherab01.launcher.ui.search.shouldOpenSearch(p, v)
+
+    @Test fun slowReleasePastMidOpens() = org.junit.Assert.assertTrue(open(0.6f, 0f))
+    @Test fun slowReleaseNearStartCloses() = org.junit.Assert.assertFalse(open(0.2f, 0f))
+    @Test fun upwardFlickOpensFromLow() = org.junit.Assert.assertTrue(open(0.1f, 3f))
+    @Test fun downwardFlickClosesFromHigh() = org.junit.Assert.assertFalse(open(0.9f, -3f))
+}

@@ -53,6 +53,7 @@ import com.cypherab01.launcher.ui.home.applyDrop
 import com.cypherab01.launcher.ui.home.HomeScreen
 import com.cypherab01.launcher.ui.home.RemoveZone
 import com.cypherab01.launcher.ui.search.SearchOverlay
+import com.cypherab01.launcher.ui.search.SearchReveal
 import com.cypherab01.launcher.ui.settings.SettingsCallbacks
 import com.cypherab01.launcher.ui.settings.SettingsScreen
 import com.cypherab01.launcher.ui.setup.OnboardingScreen
@@ -157,6 +158,7 @@ private fun LauncherRoot(
 
     val azRows by vm.azRows.collectAsStateWithLifecycle()
     val drag = remember { AppDragState() }
+    val reveal = remember { SearchReveal() }
     val onDrop: (Drop?) -> Unit = remember {
         { drop ->
             drop?.let(vm::applyDrop)
@@ -234,6 +236,7 @@ private fun LauncherRoot(
                 }
             },
             drag = drag,
+            reveal = reveal,
             onDrop = onDrop,
             onRequestCalendar = requestCalendar,
             onOpenUsageAccess = { start(vm.usageAccessIntent()) },
@@ -242,6 +245,7 @@ private fun LauncherRoot(
         // Always composed (parked off-screen when closed) so it opens instantly.
         SearchOverlay(
             visible = overlay == Overlay.SEARCH,
+            reveal = reveal,
             apps = apps,
             azRows = azRows,
             usageMs = usageByPackage,

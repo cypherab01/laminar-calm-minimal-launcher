@@ -96,6 +96,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.runtime.rememberCoroutineScope
+import com.cypherab01.launcher.ui.search.RevealDistance
+import com.cypherab01.launcher.ui.search.SearchReveal
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -153,6 +158,7 @@ fun HomeScreen(
     /** Long-press released without dragging: options for that app / widget button. */
     onItemMenu: (Slot, Zone) -> Unit,
     drag: AppDragState,
+    reveal: SearchReveal,
     onDrop: (Drop?) -> Unit,
     onRequestCalendar: () -> Unit,
     onOpenUsageAccess: () -> Unit,
@@ -173,16 +179,20 @@ fun HomeScreen(
     LaunchedEffect(day) { if (day != firstDay) vm.refresh() }
 
     val threshold = with(LocalDensity.current) { 56.dp.toPx() }
+    val scope = rememberCoroutineScope()
 
     // Home recedes (fade + scale down) under any overlay so translucent layers never stack,
     // and settles back with a spring. Only graphicsLayer values animate: nothing recomposes.
-    // Also shown while an app is dragged out of search, so it can be dropped here.
-    val shown = (overlay == Overlay.NONE || drag.active) && settings.onboarded
+    // Search is the exception: home follows the finger-driven reveal progress instead, except
+    // while an app is dragged out of search (home must show so it can be dropped here).
+    val shown = (overlay == Overlay.NONE || overlay == Overlay.SEARCH || drag.active) && settings.onboarded
     val presence = remember { Animatable(if (shown) 1f else 0f) }
     LaunchedEffect(shown) { presence.animateTo(if (shown) 1f else 0f, Motion.smooth) }
+    val dragShow = remember { Animatable(0f) }
+    LaunchedEffect(drag.active) { dragShow.animateTo(if (drag.active) 1f else 0f, Motion.smooth) }
     // Today card resize mode (long-press the card). Ends on tap, Back, or when anything opens.
     var editingToday by remember { mutableStateOf(false) }
-    LaunchedEffect(shown) { if (!shown) editingToday = false }
+    LaunchedEffect(shown, overlay) { if (!shown || overlay != Overlay.NONE) editingToday = false }
     BackHandler(enabled = editingToday) { editingToday = false }
 
     // Small "settle" each time the user comes back home from an app.
@@ -199,7 +209,7 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val p = presence.value
+                val p = presence.value * (1f - reveal.progress.value * (1f - dragShow.value))
                 alpha = p
                 val s = (0.94f + 0.06f * p) * settle.value
                 scaleX = s
@@ -213,17 +223,39 @@ fun HomeScreen(
                 )
             }
             .pointerInput(Unit) {
+                val distance = RevealDistance.toPx()
+                val tracker = VelocityTracker()
                 var total = 0f
-                var fired = false
-                // Fire as soon as the swipe passes the threshold, not on release: search (and its
-                // keyboard) opens while the finger is still moving.
+                var mode = SwipeMode.NONE
+                fun release(velocityY: Float) {
+                    if (mode == SwipeMode.SEARCH) {
+                        reveal.settle(scope, -velocityY / distance, isOpen = false, open = vm::openSearch, close = {})
+                    }
+                    mode = SwipeMode.NONE
+                }
+                // Swipe up pulls search in with the finger (keyboard past halfway); moving back
+                // down, still holding, takes it away again. Release decides (position + fling).
+                // Swipe down opens the notification shade once it passes the threshold.
                 detectVerticalDragGestures(
-                    onDragStart = { total = 0f; fired = false },
+                    onDragStart = { total = 0f; mode = SwipeMode.NONE; tracker.resetTracking() },
+                    onDragEnd = { release(tracker.calculateVelocity().y) },
+                    onDragCancel = { release(0f) },
                     onVerticalDrag = { change, delta ->
+                        tracker.addPointerInputChange(change)
                         total += delta
                         change.consume()
-                        if (!fired && total < -threshold) { fired = true; vm.openSearch() }
-                        if (!fired && total > threshold) { fired = true; vm.expandNotifications() }
+                        if (mode == SwipeMode.NONE) {
+                            mode = if (delta < 0) SwipeMode.SEARCH else SwipeMode.SHADE
+                            if (mode == SwipeMode.SEARCH) editingToday = false
+                        }
+                        when (mode) {
+                            SwipeMode.SEARCH -> reveal.dragTo(scope, -total / distance)
+                            SwipeMode.SHADE -> if (total > threshold) {
+                                mode = SwipeMode.DONE
+                                vm.expandNotifications()
+                            }
+                            else -> Unit
+                        }
                     },
                 )
             }
@@ -248,8 +280,8 @@ fun HomeScreen(
                 onClick = { card ->
                     when (card) {
                         GlanceCard.WEATHER, GlanceCard.WORLD_CLOCK -> Unit // informational only
-                        GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK ->
-                            if (usage == null || !openWellbeing(vm)) onOpenUsageAccess()
+                        // Only tappable while usage access is missing (then it asks for it).
+                        GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK -> onOpenUsageAccess()
                         GlanceCard.NEXT_ALARM -> vm.openAlarms()
                         GlanceCard.BATTERY -> vm.openBattery()
                     }
@@ -553,13 +585,7 @@ private fun DateHeader(now: Long) {
     }
 }
 
-/** Opens Digital Wellbeing if installed; returns false so the caller can fall back. */
-private fun openWellbeing(vm: LauncherViewModel): Boolean {
-    val app = vm.appsByKey.value.values.firstOrNull { it.packageName == "com.google.android.apps.wellbeing" }
-        ?: return false
-    vm.launch(app)
-    return true
-}
+private enum class SwipeMode { NONE, SEARCH, SHADE, DONE }
 
 /** Current time, re-emitted on each minute boundary and whenever the launcher resumes. */
 @Composable
@@ -607,13 +633,20 @@ private fun GlanceRow(
             val glance = glanceFor(card, settings, now, weather, usage, device, is24h)
             GlanceTile(
                 glance = glance,
-                clickable = card != GlanceCard.WEATHER && card != GlanceCard.WORLD_CLOCK,
+                clickable = card.isTappable(usage != null),
                 onClick = { onClick(card) },
                 onLongPress = { onLongPress(i) },
                 modifier = Modifier.weight(1f),
             )
         }
     }
+}
+
+/** Weather and world clock are informational; usage cards only react while access is missing. */
+private fun GlanceCard.isTappable(hasUsage: Boolean) = when (this) {
+    GlanceCard.WEATHER, GlanceCard.WORLD_CLOCK -> false
+    GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK -> !hasUsage
+    GlanceCard.NEXT_ALARM, GlanceCard.BATTERY -> true
 }
 
 private fun glanceFor(
@@ -637,7 +670,7 @@ private fun glanceFor(
     GlanceCard.SCREEN_TIME -> Glance(
         "Screen time", Icons.Outlined.HourglassEmpty,
         usage?.screenTimeMs?.let(Format::duration) ?: "—",
-        if (usage == null) "Tap to allow" else "since 12 am",
+        if (usage == null) "Tap to allow" else "",
     )
     GlanceCard.LONGEST_BREAK -> Glance(
         "Break", Icons.Outlined.Bedtime,

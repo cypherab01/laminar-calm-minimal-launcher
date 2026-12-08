@@ -1,10 +1,12 @@
 package com.cypherab01.launcher.ui.search
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,31 +28,38 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardReturn
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.sp
 import com.cypherab01.launcher.data.AppEntry
 import com.cypherab01.launcher.data.AzRow
@@ -62,18 +71,24 @@ import com.cypherab01.launcher.ui.home.DragSource
 import com.cypherab01.launcher.ui.home.Drop
 import com.cypherab01.launcher.ui.home.dragSource
 import com.cypherab01.launcher.data.Slot
+import com.cypherab01.launcher.ui.scrollIndicator
 import com.cypherab01.launcher.ui.searchApps
 import com.cypherab01.launcher.ui.theme.LocalLaminarColors
 import com.cypherab01.launcher.ui.theme.Motion
 import com.cypherab01.launcher.ui.theme.Radii
 import com.cypherab01.launcher.ui.theme.glass
+import com.cypherab01.launcher.ui.theme.pressable
 
-private const val MAX_RESULTS = 7
+private const val MAX_RESULTS = 12
 
 /**
  * Swipe-up search. It stays composed (parked off-screen) while closed, so opening it is just a
  * focus request: the keyboard comes up in the same frame as the overlay, with no first-open
  * composition cost.
+ *
+ * It follows the finger: [reveal] is pulled up from home, and swiping down on the list (once it's
+ * at its top) or anywhere else on search pushes it back down. Past halfway the keyboard comes up;
+ * back below it, it goes away again.
  *
  * Empty query → every app A–Z. Typing → best matches right above the field, best one
  * pre-selected so Enter opens it. Long-press any app and drag it onto the home page.
@@ -81,6 +96,7 @@ private const val MAX_RESULTS = 7
 @Composable
 fun SearchOverlay(
     visible: Boolean,
+    reveal: SearchReveal,
     apps: List<AppEntry>,
     azRows: List<AzRow>,
     usageMs: Map<String, Long>,
@@ -100,27 +116,64 @@ fun SearchOverlay(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
-    val progress = remember { Animatable(0f) }
+    val resultsState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val distance = with(LocalDensity.current) { RevealDistance.toPx() }
+    val progress = reveal.progress
 
     LaunchedEffect(visible) {
-        if (visible) {
-            // Focus + keyboard first, then animate: the keyboard doesn't wait for the animation.
+        reveal.animateTo(visible)
+        if (!visible) {
+            query = ""
+            listState.scrollToItem(0)
+        }
+    }
+    // Keyboard follows the reveal (also mid-gesture), not just the open/closed state.
+    val wantKeyboard = reveal.keyboardWanted
+    LaunchedEffect(wantKeyboard) {
+        if (wantKeyboard) {
             runCatching { focusRequester.requestFocus() }
             keyboard?.show()
-            listState.scrollToItem(0)
-            progress.animateTo(1f, Motion.smooth)
         } else {
             keyboard?.hide()
             focusManager.clearFocus(force = true)
-            progress.animateTo(0f, Motion.smooth)
-            query = ""
         }
     }
+    // Best match stays in view right above the field as the query changes.
+    LaunchedEffect(query) { if (query.isNotBlank()) resultsState.scrollToItem(0) }
     // While an app is dragged out to the home page, search fades away (but stays alive so the
     // drag gesture keeps running) and the keyboard gets out of the way.
     val dragging = drag.active
     LaunchedEffect(dragging) { if (dragging) keyboard?.hide() }
     val dragFade by animateFloatAsState(if (dragging) 0f else 1f, Motion.smooth, label = "dragFade")
+
+    // Swiping down pushes search away with the finger; back up restores it. Returns what it used.
+    fun pullBy(dy: Float): Float {
+        val from = reveal.target
+        val to = (from - dy / distance).coerceIn(0f, 1f)
+        if (to != from) reveal.dragTo(scope, to)
+        return (from - to) * distance
+    }
+    fun release(velocityY: Float) =
+        reveal.settle(scope, -velocityY / distance, isOpen = true, open = {}, close = onClose)
+
+    // Lists hand their leftover downward scroll (at the top) to the pull, and take the pull
+    // back first when the finger moves up again.
+    val pull = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+                if (source == NestedScrollSource.UserInput && available.y < 0 && reveal.target < 1f) {
+                    Offset(0f, pullBy(available.y))
+                } else Offset.Zero
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                if (source == NestedScrollSource.UserInput && available.y > 0) Offset(0f, pullBy(available.y))
+                else Offset.Zero
+
+            override suspend fun onPreFling(available: Velocity): Velocity =
+                if (reveal.dragging) { release(available.y); available } else Velocity.Zero
+        }
+    }
 
     fun submit() {
         val top = results.firstOrNull()
@@ -143,10 +196,25 @@ fun SearchOverlay(
             }
             .graphicsLayer {
                 alpha = progress.value * dragFade
-                translationY = (1f - progress.value) * 48.dp.toPx()
+                translationY = (1f - progress.value) * 96.dp.toPx()
             }
             .background(colors.overlayScrim)
-            .pointerInput(Unit) { detectTapGestures { onClose() } },
+            .nestedScroll(pull)
+            .pointerInput(Unit) { detectTapGestures { onClose() } }
+            // Drags on anything that doesn't scroll (field, empty space, a short result list).
+            .pointerInput(Unit) {
+                val tracker = VelocityTracker()
+                detectVerticalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onDragEnd = { release(tracker.calculateVelocity().y) },
+                    onDragCancel = { release(0f) },
+                    onVerticalDrag = { change, dy ->
+                        tracker.addPointerInputChange(change)
+                        change.consume()
+                        pullBy(dy)
+                    },
+                )
+            },
     ) {
         Column(
             Modifier
@@ -157,11 +225,16 @@ fun SearchOverlay(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.Bottom,
         ) {
+            // weight(fill = false): lists take only what's left after the field, never squeezing it.
             if (query.isBlank()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(1f, fill = false).fillMaxWidth().glass(colors, Radii.card),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .glass(colors, Radii.card)
+                        .scrollIndicator(listState, colors.content),
+                    contentPadding = PaddingValues(vertical = 6.dp),
                 ) {
                     items(azRows, key = { it.key }, contentType = { it is AzRow.Header }) { row ->
                         when (row) {
@@ -177,12 +250,23 @@ fun SearchOverlay(
                     }
                 }
             } else {
-                Column(Modifier.fillMaxWidth().glass(colors, Radii.card).padding(6.dp)) {
-                    // Reverse so the best match sits right above the search field.
-                    results.asReversed().forEach { app ->
+                // Bottom-up: the web row sits on the field, the best match right above it.
+                LazyColumn(
+                    state = resultsState,
+                    reverseLayout = true,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .glass(colors, Radii.card)
+                        .scrollIndicator(resultsState, colors.content, reverse = true),
+                    contentPadding = PaddingValues(6.dp),
+                ) {
+                    item(key = "web") {
+                        WebRow(query, selected = results.isEmpty(), onClick = { onWebSearch(query.trim()) })
+                    }
+                    items(results, key = { it.key.encode() }) { app ->
                         AppRow(app, selected = app == results.first(), drag, onLaunch, onMenu, onDrop)
                     }
-                    WebRow(query, selected = results.isEmpty(), onClick = { onWebSearch(query.trim()) })
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -194,9 +278,18 @@ fun SearchOverlay(
                 keyboardActions = KeyboardActions(onGo = { submit() }, onDone = { submit() }),
                 fieldModifier = Modifier.focusRequester(focusRequester),
                 trailing = {
-                    IconButton(onClick = { if (query.isEmpty()) onClose() else query = "" }) {
-                        Icon(Icons.Outlined.Close, if (query.isEmpty()) "Close search" else "Clear", tint = colors.muted)
-                    }
+                    // Labelled, so it's clear whether it empties the field or closes search.
+                    val clear = query.isNotEmpty()
+                    Text(
+                        if (clear) "Clear" else "Close",
+                        color = colors.muted,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .pressable { if (clear) query = "" else onClose() }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
