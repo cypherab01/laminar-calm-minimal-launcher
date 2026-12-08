@@ -3,9 +3,10 @@
 Start every session by reading, in order:
 1. `docs/SPEC.md`: what the app does, the decisions log, known limitations, backlog.
 2. `docs/DEVELOPMENT.md`: build commands, architecture, code layout, conventions, verification status.
-3. `docs/CHANGELOG.md`: what changed recently.
+3. `docs/DESIGN.md`: design language and motion rules (v0.3 on).
+4. `docs/CHANGELOG.md`: what changed recently.
 
-`docs/CLAUDE.md` is the user's original brief and `docs/Untitled-2026-12-06-1747.png` is the UI sketch.
+`docs/CLAUDE.md` is the brief and `docs/Untitled-2026-12-06-1747.png` is the UI sketch.
 
 ## Keep the docs current (required)
 Every piece of work must leave the docs accurate enough that the next session can continue without this one's context:

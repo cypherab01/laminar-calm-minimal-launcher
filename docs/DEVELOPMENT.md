@@ -1,6 +1,6 @@
 # Laminar — Development notes
 
-What the app does and why: [SPEC.md](./SPEC.md). What changed when: [CHANGELOG.md](./CHANGELOG.md).
+What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN.md](./DESIGN.md). What changed when: [CHANGELOG.md](./CHANGELOG.md).
 
 ## Build & run
 ```sh
@@ -41,10 +41,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `ui/settings/SettingsScreen.kt` | Grouped glass settings, slot-count segmented control, row editor, widget switches |
 | `ui/setup/Permissions.kt` | `PERMISSION_STEPS` (shared by setup guide + settings), `PermissionActions` |
 | `ui/setup/OnboardingScreen.kt` | First-run guide, `PillButton` |
-| `ui/gate/CodeGateScreen.kt` | Retro code screen |
+| `ui/gate/CodeGateScreen.kt` | Code screen (pause before gated apps); still the v0.2 mustard look until restyled per DESIGN.md §9 |
 | `ui/Components.kt` | `SlotView`, `GlassSearchField`, dialogs, `searchApps`/`matchRank` |
-| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` / `glassInset()`, `LocalInsideGlass`, `Radii`, typography, `Retro` palette |
+| `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` / `glassInset()`, `LocalInsideGlass`, `Radii`, typography, `Retro` palette (goes away with the v0.3 code-screen restyle) |
 | `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette()`, `MeshBackground` (cached radial-gradient mesh) |
+| `ui/theme/Motion.kt` | *(planned v0.3)* spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressScale()`, reduced-motion check |
 | `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion; durations/times |
 
 ## Conventions
@@ -60,8 +61,12 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - **New permission**: add a `PermissionStep` to `PERMISSION_STEPS` and its field to `PermissionStatus`; the setup guide and Settings pick it up.
 - **Performance**: no work in composition that scales with app count (build it in the ViewModel, off main);
   animate via `graphicsLayer`/`offset {}` lambdas so drags don't recompose; keep icons as pre-rendered `ImageBitmap`s.
+- **Design & motion** (v0.3): follow [DESIGN.md](./DESIGN.md). Springs from the `Motion` tokens, never ad-hoc `tween`s;
+  one `Animatable` progress per overlay with everything derived from it; animate only `graphicsLayer` during gestures;
+  no infinite animations on home; respect Remove animations. Glass via the `thin/regular/thick` materials only.
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
 - v0.2.1: compiles, 10 unit tests pass, lint has no errors. **Not yet run on a device or emulator**, so check
   the rail wave, search keyboard focus, wallpaper blur (Android 12+), background switching and the setup guide by hand.
+- v0.3 design (DESIGN.md): **docs only, nothing implemented yet.**

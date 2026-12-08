@@ -1,10 +1,10 @@
 # Laminar — Launcher Spec
 
-Laminar is an Android home-screen launcher that fuses the minimal, list-first feel of
-**Niagara Launcher** with the intentional-use ideas of **SmarterPhone: Retro Launcher**
-(a "pause" before distracting apps, screen-time awareness), wrapped in an **iOS-style glass** look.
+Laminar is a calm, minimal Android home-screen launcher: one quiet page, a few front apps, everything else one gesture
+away, plus gentle intentional-use tools (screen-time awareness, a short pause before chosen apps).
+From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring motion**: see [`DESIGN.md`](./DESIGN.md).
 
-- Original brief: [`CLAUDE.md`](./CLAUDE.md) (in this folder) · UI sketch: [`Untitled-2026-12-06-1747.png`](./Untitled-2026-12-06-1747.png)
+- Brief: [`CLAUDE.md`](./CLAUDE.md) (in this folder) · Design language: [`DESIGN.md`](./DESIGN.md) · UI sketch: [`Untitled-2026-12-06-1747.png`](./Untitled-2026-12-06-1747.png)
 - How the code is organised: [`DEVELOPMENT.md`](./DEVELOPMENT.md) · History: [`CHANGELOG.md`](./CHANGELOG.md)
 
 ---
@@ -18,17 +18,23 @@ Laminar is an Android home-screen launcher that fuses the minimal, list-first fe
 | 2026-12-07 | Code gate | Only for launches **from Laminar** (not notifications/recents) |
 | 2026-12-07 | Weather | **Open-Meteo** (no key) at the device's last known **coarse** location |
 | 2026-12-07 | Layout (v0.2) | **One page.** No separate app drawer. Swipe up = in-page search; A–Z rail = in-page app list |
-| 2026-12-07 | App browsing (v0.2) | Niagara model: the two bottom rows are the user's "front" apps; everything else via the A–Z rail + scrolling list |
+| 2026-12-07 | App browsing (v0.2) | List-first model: the two bottom rows are the user's "front" apps; everything else via the A–Z rail + scrolling list |
 | 2026-12-07 | Rows (v0.2) | Two rows, each **4, 5 or 6 slots** (set separately). Any slot holds an **app or an action**; slots can be relocated |
 | 2026-12-07 | Visual style (v0.2) | **iOS-like glass**: translucent gradient surfaces, hairline bright edges, large radii, wallpaper blur behind overlays. The code screen keeps its retro mustard look from the sketch |
 | 2026-12-07 | First run (v0.2) | Guided, one-permission-per-screen setup; skippable; re-runnable from Settings |
 | 2026-12-07 | Background (v0.2.1) | Built-in **mesh-gradient backgrounds** (Aurora default, Ocean, Ember, Graphite; light + dark variants) for a consistent glass look; system wallpaper remains an option |
 | 2026-12-07 | Layering (v0.2.1) | Never stack translucent layers: home widgets fade out fully under any overlay; controls nested in glass use a flat inset tint, not more glass |
+| 2026-12-08 | Brief (v0.3) | Laminar stands on its own: references to other launchers removed from the docs; `docs/CLAUDE.md` rewritten as the new brief |
+| 2026-12-08 | Visual style (v0.3) | **Modern minimalist + iPhone-like glass**: three glass thicknesses, continuous corners, one accent per background, type-led hierarchy, tabular numerals. Full spec in DESIGN.md |
+| 2026-12-08 | Motion (v0.3) | **Spring physics everywhere**, finger-driven overlays (search, app list, settings sheet), predictive back, press feedback; only `graphicsLayer` animation during gestures |
+| 2026-12-08 | Code screen (v0.3) | Old mustard/brown look dropped; restyled in glass like the rest of the app (DESIGN.md §9) |
 | always | Performance | Pre-rendered icon bitmaps, A–Z index built off the main thread, rail wave drawn in the draw phase only (no recomposition per frame), no image/blur work on the home page itself |
 
 ---
 
 ## Current behaviour (v0.2)
+
+> What ships today. The v0.3 redesign ([DESIGN.md](./DESIGN.md)) changes how this looks and moves, not what it does.
 
 ### Background
 Settings → Background: **Aurora** (default), **Ocean**, **Ember**, **Graphite** are soft mesh gradients drawn by Laminar
@@ -74,7 +80,7 @@ Each widget can be switched off in Settings → Widgets.
 ### A–Z app list (rail)
 - Rail lives in the empty middle area on the right edge, always at least 280dp tall.
 - Dragging shows letters bulging out in a **wave** with a glass **bubble** of the current letter, with haptic ticks per letter.
-- The list opens in place over a scrim (wallpaper blurred), Niagara-style rows (40dp icon + large label) with letter headers.
+- The list opens in place over a scrim (wallpaper blurred), simple rows (40dp icon + large label) with letter headers.
 - Tap an app to open it, long-press for options. Tap empty space or pull down past the top to close.
 
 ### App options (long-press an app anywhere)
@@ -90,7 +96,7 @@ Add to essential apps… · Add to widget row… · Require code before opening 
 | Flashlight | `CameraManager.setTorchMode`; filled when on |
 
 ### Code screen ("A short pause before the rest.")
-Retro mustard/brown screen before gated apps: app icon + name, `Xm today`, random 4-digit code, keypad
+Pause screen before gated apps (v0.2 look is mustard/brown; v0.3 restyles it in glass, see DESIGN.md §9): app icon + name, `Xm today`, random 4-digit code, keypad
 (`1–9 / CLR / 0 / ⌫`), `NOT NOW`. Correct → launches; wrong → shake + new code.
 
 ### Settings (long-press home), iOS-style grouped glass sections
@@ -123,10 +129,12 @@ notification listener (service), accessibility (service).
 ## Backlog (not started)
 - Apply the selected built-in background as the phone's wallpaper/lock screen too (`WallpaperManager.setBitmap`).
 - Drag-and-drop slot relocation directly on the home page (today: Settings row editor).
-- Slide finger from the rail onto an app and release to open (full Niagara gesture).
+- Slide finger from the rail onto an app and release to open.
 - Code gate everywhere (accessibility foreground detection), per-app daily limits.
 - Hidden apps, app renaming, icon packs.
 - Notification dots on row apps.
 - More actions: Bluetooth, DND, hotspot, screenshot, alarm.
 - Weather details/forecast, units; multiple world clocks.
 - Backup/restore of settings.
+- Live blur of the background behind home glass (RenderEffect, Android 12+), only if it holds 60/120 fps.
+- Optional custom font (e.g. Inter) instead of the system sans.
