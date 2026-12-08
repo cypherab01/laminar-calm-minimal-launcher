@@ -8,7 +8,11 @@ What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN
 ./gradlew :app:installDebug           # with a device/emulator attached
 ./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank)
 ./gradlew :app:lintDebug              # expected: no errors; one intentional StaticFieldLeak warning
+./gradlew :app:assembleRelease        # signed release APK (needs keystore.properties, see RELEASE.md)
+./gradlew :app:bundleRelease          # Play Store bundle (.aab)
+python3 design/icon/generate_icon.py  # regenerate the icon drawables + design/ SVG/PNG exports
 ```
+Releasing (signing key, Play checklist, giving it to friends): [RELEASE.md](./RELEASE.md). Privacy policy: [PRIVACY.md](./PRIVACY.md).
 After installing, press Home and pick **Laminar**. On first launch the setup guide walks through permissions.
 
 Stack: AGP 9.5 (built-in Kotlin 2.2.10), Jetpack Compose 1.10, Material3 1.4, minSdk 26, targetSdk 37.
@@ -51,6 +55,15 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette()`, `MeshBackground` (cached radial-gradient mesh) |
 | `ui/theme/Motion.kt` | Spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressable()` (spring press scale, no ripple, long-press haptic) |
 | `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion (`fromGregorian`, `monthLatin`); `Format.dateParts(date, bs)` → weekday/day/month/year for the home header (BS falls back to AD out of range); durations/times, `clockShort`, `alarmCaption`, `zoneDifference` |
+
+## Outside `app/src/main/java`
+| Path | What |
+|---|---|
+| `design/` | Icon + Play Store graphics sources (SVG/PNG) and `design/icon/generate_icon.py`, the single source of truth for the icon. See `design/README.md` |
+| `app/src/main/res/drawable/ic_launcher_{background,foreground,monochrome}.xml` | Adaptive icon layers, **generated**: edit the script, not these. No density bitmaps (minSdk 26 always uses `mipmap-anydpi`) |
+| `app/src/main/res/font/inter_variable.ttf` | Inter (OFL, licence in `docs/licenses/`) |
+| `app/src/main/res/xml/accessibility_service.xml` | No event types, no window content: the service only calls `performGlobalAction` |
+| `keystore.properties` (git-ignored) | Release signing; read by `app/build.gradle.kts` (missing → unsigned release) |
 
 ## Conventions
 - **No stacked translucency**: only one translucent layer may be over the home page; `HomeScreen` fades its widgets out
@@ -100,6 +113,10 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- 1.0.0: compiles; signed `assembleRelease` (≈2 MB) + `bundleRelease` OK, `apksigner verify` passes, badging shows 1.0.0 / code 100;
+  32 unit tests pass, lint has no errors. **Release build not run on a device**: check the R8 build launches and works end to end
+  (search, drag and drop, settings, lock via accessibility with the narrowed config, media card, weather), the icon in several
+  launchers/masks and as a themed icon (Android 13+).
 - v0.10.0: compiles, 32 unit tests pass (incl. `dateParts` AD/BS/fallback), lint has no errors. Not run on a device: check header alignment
   with the glance cards, the year sitting on the date's baseline, long month names (`September`, `Shrawan`) with large font sizes, AD/BS switch.
   Also in 0.10.0: Inter font + app-labels setting. Check every screen renders in Inter (search field, dialogs, settings, code screen

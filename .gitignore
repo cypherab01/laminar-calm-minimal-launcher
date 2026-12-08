@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Release signing secrets (see docs/RELEASE.md)
+keystore.properties
+*.jks
+*.keystore

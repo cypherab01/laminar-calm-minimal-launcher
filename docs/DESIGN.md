@@ -79,6 +79,8 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
 ## 7. Iconography
 - Rounded outlined Material Symbols for actions, 22dp, one stroke weight; filled variant only for on states.
 - No coloured icons except app icons and the weather glyph.
+- **App icon (1.0.0)**: three white streamlines over the Aurora mesh, calming from a wave to a straight line (100/75/50 % white).
+  Mark scaled to ~0.7 of the canvas so it sits well inside the 66dp safe zone. Themed-icon layer included. Source: `design/icon/generate_icon.py`, see `design/README.md`.
 
 ---
 
