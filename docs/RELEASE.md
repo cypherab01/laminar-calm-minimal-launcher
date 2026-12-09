@@ -20,9 +20,16 @@ forget the default home app, so press Home and pick Laminar again afterwards. Cr
 obfuscated stack traces with `app/build/outputs/mapping/release/mapping.txt` (keep it for every release you ship; Play does this automatically).
 
 ## Signing (upload key)
-- Key: `~/keystores/laminar-upload.jks` (alias `laminar-upload`, RSA 4096, valid ~27 years).
+- Key: `~/keystores/laminar-upload.jks` (alias `laminar-upload`, RSA 4096, PKCS12, CN=Laminar, valid ~27 years).
+  **Current key created 2026-12-09** on the Linux workstation; certificate SHA-256
+  `F0:B3:D3:10:31:9F:61:CA:B9:42:06:34:2B:E2:88:4F:EA:1B:44:3A:CF:F9:DF:DF:15:7D:74:0C:A5:3A:98:47`.
+  An earlier key (on the Mac, `/Users/cypherab01/keystores/`) was never used for a shared or published build and is
+  **retired**: delete it so it can't be confused with this one. Its old `keystore.properties` is kept only as
+  `~/keystores/keystore.properties.old-mac-key.bak` (delete it too once the Mac copy is gone).
 - Passwords: `keystore.properties` at the repo root. **Never commit it** (it's in `.gitignore`, as are `*.jks` / `*.keystore`).
 - Without `keystore.properties`, release builds come out unsigned (useful on CI or another machine).
+- Testing an unsigned release on a phone: `zipalign -p 4` it, then `apksigner sign --ks ~/.android/debug.keystore`
+  (pass `android`, alias `androiddebugkey`). R8 output doesn't depend on the key, so this is a valid crash test; never share that copy.
 - **Back up both files** (password manager + offline copy). Sideloaded installs can only be updated by an APK signed with
   the same key. On Play, enable **Play App Signing**: Google holds the real app-signing key and this file is only the
   *upload* key, which can be reset through Play support if it's ever lost.
