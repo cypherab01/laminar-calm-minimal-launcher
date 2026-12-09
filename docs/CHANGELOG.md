@@ -1,6 +1,20 @@
 # Changelog
 
-## 1.1.0 — 2026-12-09
+## 1.0.0 — 2026-12-09
+First public release. (Builds numbered 1.0.1 / 1.1.0 during testing were never shared; their changes ship here.)
+- **New app icon**: three white streamlines calming from a wave into a straight line (turbulence settling into laminar flow),
+  over the Aurora mesh. Supports Android 13 themed icons. Sources and Play Store graphics are in `design/`.
+- **Release build**: signed, R8-optimised (full mode), about 1.8 MB. Play Store bundle (`.aab`) included.
+  Fixed before distribution: the first release build crashed on launch (`IllegalAccessError` in kotlin-stdlib) because of R8's
+  partial-optimisation mode; it now uses full R8 and was verified starting on a Pixel 6a.
+- **Package name is now `com.cypherab01.laminar`** (was `com.cypherab01.launcher`), app ID and Kotlin package. Android treats
+  it as a new app: settings and home layout from earlier test builds don't carry over; uninstall the old one.
+- Accessibility service narrowed: it no longer receives any accessibility events (it only ever locked the screen and opened notifications).
+- Privacy policy (`docs/PRIVACY.md`) and release guide (`docs/RELEASE.md`).
+- Fixed: **"Make Laminar your home screen" did nothing** in the setup guide and Settings → Permissions. Android's
+  "default home app" dialog only appears when the app opens it for a result; it's now opened that way. If Android
+  won't show the dialog any more (declined twice before), Laminar opens the system's Default home app page instead.
+- "Is Laminar the default?" is now checked with Android's role system on Android 10+, so the setup step ticks off reliably.
 - Fixed: **Today and media cards touched** when home was short on space. The gap under the Today card was part of the card
   and got squeezed away first; it is now reserved by the home layout, so it always stays.
 - **Apps per row on home: 4, 5, 6 or 7** (Settings → Home → Apps per row; default 4). Rows still fit the screen (up to 8),
@@ -16,24 +30,6 @@
   app, and a long-press drag cancelled by a system gesture is dropped without moving anything.
 - **More room between home rows when app labels are on** (rows min 96dp / max 116dp instead of 78/104, label 6dp below
   the icon). Icons-only home is unchanged. On short screens this can mean one row fewer with labels on.
-
-## 1.0.1 — 2026-12-08
-- Fixed: **"Make Laminar your home screen" did nothing** in the setup guide and Settings → Permissions. Android's
-  "default home app" dialog only appears when the app opens it for a result; it's now opened that way. If Android
-  won't show the dialog any more (declined twice before), Laminar opens the system's Default home app page instead.
-- "Is Laminar the default?" is now checked with Android's role system on Android 10+, so the setup step ticks off reliably.
-
-## 1.0.0 — 2026-12-08
-First public release.
-- **New app icon**: three white streamlines calming from a wave into a straight line (turbulence settling into laminar flow),
-  over the Aurora mesh. Supports Android 13 themed icons. Sources and Play Store graphics are in `design/`.
-- **Release build**: signed, R8-optimised (full mode), about 1.8 MB. Play Store bundle (`.aab`) included.
-  Fixed before distribution: the first release build crashed on launch (`IllegalAccessError` in kotlin-stdlib) because of R8's
-  partial-optimisation mode; it now uses full R8 and was verified starting on a Pixel 6a.
-- **Package name is now `com.cypherab01.laminar`** (was `com.cypherab01.launcher`), app ID and Kotlin package. Android treats
-  it as a new app: settings and home layout from earlier test builds don't carry over; uninstall the old one.
-- Accessibility service narrowed: it no longer receives any accessibility events (it only ever locked the screen and opened notifications).
-- Privacy policy (`docs/PRIVACY.md`) and release guide (`docs/RELEASE.md`).
 
 ## 0.10.0 — 2026-12-08
 - **AD or BS date**: Settings → Widgets → Date. **AD is the default** (for users outside Nepal); BS shows the Bikram Sambat date.

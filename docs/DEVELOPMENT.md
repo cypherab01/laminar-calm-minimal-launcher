@@ -116,6 +116,13 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **1.0.0 release candidate (2026-12-09)**: 37 unit tests pass, lint 0 errors (20 warnings). `assembleRelease` (full R8, ~1.8 MB) +
+  `bundleRelease` OK. The upload key was **not on this machine** (no `keystore.properties`, no `~/keystores/laminar-upload.jks`),
+  so the APK came out unsigned; a copy signed with the debug key was installed on a **Pixel 6a** (debug build uninstalled first):
+  launched with **no crashes** (`logcat -b crash` empty), setup guide → Skip → home, swipe-up search + Enter, Settings via search,
+  Apps per row 4 → 6 (positions kept), all rendered. Then a **new upload key** was created (see RELEASE.md) and the properly
+  signed `app-release.apk` (1.0.0 / code 100, cert SHA-256 F0:B3:…:98:47) + `app-release.aab` were built; the signed APK
+  installed on the Pixel 6a and launched with no crashes.
 - 1.1.0: compiles, 37 unit tests pass (incl. reflow + 7-column hit test). **Not tried on a device**: check Apps per row 4→7→4
   (positions kept going wider, re-packed in order going narrower), drag-and-drop into every column at 5/6/7, icon/label fit on
   a narrow phone at 7, and that an existing 4-wide layout is unchanged after updating.
