@@ -18,13 +18,14 @@ Related: [SPEC.md](./SPEC.md) (behaviour) · [DEVELOPMENT.md](./DEVELOPMENT.md) 
 ## 2. Layout & spacing
 - **8dp grid**, 4dp for fine adjustments. Screen side margin **24dp**; gap between home sections **24dp**; inside panels **16dp**.
 - Home (SPEC → Home page) ✅ v0.3.0: no date header; a **bento row of three glance tiles** (radius 24dp, 112dp tall,
-  10dp gaps), Today card, media card, pinned-app grid (4 columns, 56dp icons, bottom-aligned), rows. Side margin 20dp.
+  10dp gaps), Today card, media card, pinned-app grid (4–7 columns per Settings, bottom-aligned), rows. Side margin 20dp.
   - Glance tile anatomy: 14dp icon + Micro label → big Light value with **digits large, units at 0.55em** (auto-shrinks to fit) → Caption.
   - The free space above the rows belongs to the user's pinned apps; with none pinned it stays empty except a faint hint.
   - The A–Z rail is gone (decision 2026-12-08). Above the cards: weekday (30sp SemiBold) + Nepali date (17sp muted) ✅ v0.4.0.
   - Today card edit mode (removed in v0.9.2) ✅ v0.7.1: 1.5dp accent outline + 36×4dp accent pill 5dp above the bottom edge; tap animates width
     1 ↔ 0.5 with `Motion.snappy` (no drag resize: it made the grid shift under the finger).
-  - Home grid rows ✅ v0.6.1: min 78dp, stretched to fill the free space (max 104dp); 54dp icons, label 5dp below, centred in the cell.
+  - Home grid rows ✅ v0.6.1: min 78dp, stretched to fill the free space (max 104dp); 54dp icons, centred in the cell.
+    With labels (1.0.2): min 96dp / max 116dp, label 6dp below the icon.
   - No fixed slots ✅ v0.5.0: nothing is drawn for empty space (no "+" circles). Drop preview = **ghost**: rounded square
     (radius 30% of icon), content 10% fill + 1.5dp content-45% outline, with the icon at 78% size and 35% alpha.
   - Drag and drop ✅ v0.4.0: lifted icon 64dp at 1.12× with 12dp shadow, floating above the finger; neighbours glide with a
