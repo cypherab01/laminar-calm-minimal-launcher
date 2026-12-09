@@ -124,7 +124,6 @@ import com.cypherab01.laminar.data.CalendarEvent
 import com.cypherab01.laminar.data.CalendarState
 import com.cypherab01.laminar.data.CalendarSystem
 import com.cypherab01.laminar.data.GlanceCard
-import com.cypherab01.laminar.data.HOME_COLUMNS
 import com.cypherab01.laminar.data.HomeWidget
 import com.cypherab01.laminar.data.LauncherSettings
 import com.cypherab01.laminar.data.Slot
@@ -298,25 +297,22 @@ fun HomeScreen(
         val visibleHome = remember(settings.homeCells, appsByKey) { settings.homeCells.filterValues { it.isShown(appsByKey) } }
         val visibleDock = remember(settings.dock, appsByKey) { settings.dock.filter { it.isShown(appsByKey) } }
         // Rows the grid must keep so no placed app is ever pushed out of view.
-        val neededRows = remember(settings.homeCells) {
-            (settings.homeCells.keys.maxOrNull()?.let { it / HOME_COLUMNS + 1 } ?: 0).coerceAtMost(MAX_HOME_ROWS)
+        val neededRows = remember(settings.homeCells, settings.homeColumns) {
+            (settings.homeCells.keys.maxOrNull()?.let { it / settings.homeColumns + 1 } ?: 0).coerceAtMost(MAX_HOME_ROWS)
         }
         val playing = media
         HomeMiddle(
-            gridMinHeight = MinCellHeight * neededRows,
+            gridMinHeight = minCellHeight(settings.showLabels) * neededRows,
             today = {
                 if (settings.shows(HomeWidget.TODAY)) {
-                    Column {
-                        TodayCard(
-                            state = calendar,
-                            now = now,
-                            rows = settings.todayRows,
-                            onRequestPermission = onRequestCalendar,
-                            onOpenCalendar = vm::openCalendar,
-                            onOpenEvent = vm::openEvent,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                    }
+                    TodayCard(
+                        state = calendar,
+                        now = now,
+                        rows = settings.todayRows,
+                        onRequestPermission = onRequestCalendar,
+                        onOpenCalendar = vm::openCalendar,
+                        onOpenEvent = vm::openEvent,
+                    )
                 }
             },
             media = {
@@ -337,6 +333,7 @@ fun HomeScreen(
                     states = states,
                     showHint = settings.onboarded,
                     showLabels = settings.showLabels,
+                    columns = settings.homeColumns,
                     drag = drag,
                     onTap = vm::launchSlot,
                     onMenu = onItemMenu,
@@ -355,6 +352,8 @@ fun HomeScreen(
  * Today card, media card and the app grid share the free space. The grid always gets at least
  * [gridMinHeight] (enough rows for every placed app); the Today card is measured with what's
  * left and shrinks (its events scroll) rather than ever pushing an app out of view.
+ * The gap under the Today card is part of this layout, not of the card, so squeezing the card
+ * never eats the gap (the cards would touch).
  */
 @Composable
 private fun HomeMiddle(
@@ -370,14 +369,17 @@ private fun HomeMiddle(
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val mediaP = mediaM.map { it.measure(loose) }
         val mediaH = mediaP.sumOf { it.height }
-        val todayMax = (total - mediaH - gridMinHeight.roundToPx()).coerceAtLeast(TodayMinHeight.roundToPx())
+        val gap = SectionGap.roundToPx()
+        val todayMax = (total - mediaH - gap - gridMinHeight.roundToPx()).coerceAtLeast(TodayMinHeight.roundToPx())
         val todayP = todayM.map { it.measure(loose.copy(maxHeight = todayMax)) }
-        val todayH = todayP.sumOf { it.height }
+        val todayCardH = todayP.sumOf { it.height }
+        val todayH = if (todayCardH > 0) todayCardH + gap else 0
         val gridH = (total - mediaH - todayH).coerceAtLeast(0)
         val gridP = gridM.map { it.measure(Constraints.fixed(width, gridH)) }
         layout(width, total) {
             var y = 0
             todayP.forEach { it.place(0, y); y += it.height }
+            if (todayCardH > 0) y += gap
             mediaP.forEach { it.place(0, y); y += it.height }
             gridP.forEach { it.place(0, y) }
         }
@@ -386,6 +388,8 @@ private fun HomeMiddle(
 
 /** Header + one event row + padding: the Today card never gets smaller than this. */
 private val TodayMinHeight = 112.dp
+/** Space under the Today card (above the media card or the app grid). */
+private val SectionGap = 12.dp
 
 /** Apps that were uninstalled (or aren't loaded yet) are skipped. */
 private fun Slot.isShown(appsByKey: Map<AppKey, AppEntry>) = when (this) {
@@ -399,14 +403,23 @@ private fun Slot.dragItem(appsByKey: Map<AppKey, AppEntry>, zone: Zone) =
 
 // --- Home grid --------------------------------------------------------------------------------
 
-/** Smallest a home row may get (icon + label); rows then stretch to fill the free space exactly. */
-private val MinCellHeight = 78.dp
+/**
+ * Smallest a home row may get; rows then stretch to fill the free space exactly. With labels an
+ * item is icon + label (~75dp), so rows get extra room to keep a clear gap between them.
+ */
+private fun minCellHeight(showLabels: Boolean) = if (showLabels) 96.dp else 78.dp
 /** Rows never grow taller than this, so a nearly empty home doesn't spread icons far apart. */
-private val MaxCellHeight = 104.dp
-private val ItemSize = 54.dp
+private fun maxCellHeight(showLabels: Boolean) = if (showLabels) 116.dp else 104.dp
+/** Icon size per apps-per-row: smaller icons in denser rows so 7 still fit a 360dp-wide phone. */
+private fun itemSize(columns: Int) = when (columns) {
+    4 -> 54.dp
+    5 -> 50.dp
+    6 -> 46.dp
+    else -> 42.dp
+}
 
 /**
- * The home grid, Pixel-style: 4 columns × the rows that fit, anchored to the bottom (near the
+ * The home grid, Pixel-style: [columns] (4–7, Settings) × the rows that fit, anchored to the bottom (near the
  * thumb). Every cell is a real position: an item can sit in any cell and empty cells stay empty
  * (nothing is drawn), so filling row 1 isn't needed to use row 4.
  *
@@ -420,6 +433,7 @@ private fun HomeGrid(
     states: ActionStates,
     showHint: Boolean,
     showLabels: Boolean,
+    columns: Int,
     drag: AppDragState,
     onTap: (Slot) -> Unit,
     onMenu: (Slot, Zone) -> Unit,
@@ -433,16 +447,19 @@ private fun HomeGrid(
     BoxWithConstraints(modifier.onGloballyPositioned { area = it.boundsInRoot() }) {
         // As many rows as fit at the minimum height, then share out the leftover so the grid uses
         // the entire free space (no dead strip above it).
-        val rows = minOf((maxHeight / MinCellHeight).toInt(), MAX_HOME_ROWS).coerceAtLeast(0)
-        val cellHeight = if (rows == 0) MinCellHeight else minOf(maxHeight / rows, MaxCellHeight)
-        val cellCount = rows * HOME_COLUMNS
+        val minCell = minCellHeight(showLabels)
+        val rows = minOf((maxHeight / minCell).toInt(), MAX_HOME_ROWS).coerceAtLeast(0)
+        val cellHeight = if (rows == 0) minCell else minOf(maxHeight / rows, maxCellHeight(showLabels))
+        val cellCount = rows * columns
+        val itemSize = itemSize(columns)
         val cellPx = with(density) { cellHeight.toPx() }
         // Cells above the rows that fit this screen are kept but not shown.
         val shown = remember(cells, cellCount) { cells.filterKeys { it < cellCount } }
 
         SideEffect {
             drag.homeCellCount = cellCount
-            drag.indexAt[Zone.HOME] = { root, slot -> homeCellAt(root, area, rows, cellPx, shown, slot) }
+            drag.homeColumns = columns
+            drag.indexAt[Zone.HOME] = { root, slot -> homeCellAt(root, area, rows, columns, cellPx, shown, slot) }
         }
         DisposableEffect(Unit) { onDispose { drag.indexAt.remove(Zone.HOME) } }
 
@@ -457,11 +474,11 @@ private fun HomeGrid(
             )
         }
         // Top-to-bottom visual order; cell numbers count from the bottom row.
-        val visual = remember(layout, rows) {
-            List(cellCount) { v -> layout[homeCell(rows - 1 - v / HOME_COLUMNS, v % HOME_COLUMNS)] }
+        val visual = remember(layout, rows, columns) {
+            List(cellCount) { v -> layout[homeCell(rows - 1 - v / columns, v % columns, columns)] }
         }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(HOME_COLUMNS),
+            columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Bottom,
             userScrollEnabled = false,
@@ -484,16 +501,16 @@ private fun HomeGrid(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     when (look) {
-                        ItemLook.Gap -> Spacer(Modifier.size(ItemSize))
-                        else -> ItemIcon(slot, appsByKey, states, ItemSize, ghost = look == ItemLook.Ghost)
+                        ItemLook.Gap -> Spacer(Modifier.size(itemSize))
+                        else -> ItemIcon(slot, appsByKey, states, itemSize, ghost = look == ItemLook.Ghost)
                     }
                     // Hidden labels: the icon alone, centred in its cell (row heights don't change).
                     if (showLabels) {
-                        Spacer(Modifier.height(5.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             if (look == ItemLook.Normal) slot.label(appsByKey) else "",
                             color = colors.content,
-                            fontSize = 12.sp,
+                            fontSize = if (columns >= 6) 11.sp else 12.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

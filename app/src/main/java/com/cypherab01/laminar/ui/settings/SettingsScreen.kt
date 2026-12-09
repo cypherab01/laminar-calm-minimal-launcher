@@ -59,6 +59,7 @@ import com.cypherab01.laminar.data.HomeWidget
 import com.cypherab01.laminar.data.LauncherSettings
 import com.cypherab01.laminar.data.QuickAction
 import com.cypherab01.laminar.data.TODAY_ROWS
+import com.cypherab01.laminar.data.HOME_COLUMN_CHOICES
 import com.cypherab01.laminar.data.Slot
 import com.cypherab01.laminar.system.ActionStates
 import com.cypherab01.laminar.ui.AppIcon
@@ -104,6 +105,7 @@ class SettingsCallbacks(
     val onSetTodayRows: (Int) -> Unit,
     val onSetCalendar: (CalendarSystem) -> Unit,
     val onSetShowLabels: (Boolean) -> Unit,
+    val onSetHomeColumns: (Int) -> Unit,
     val onUngate: (String) -> Unit,
     val onRunSetup: () -> Unit,
     val onClose: () -> Unit,
@@ -156,7 +158,9 @@ fun SettingsScreen(
         }
 
         item {
-            Group("Home", null) {
+            Group("Home", "Fewer apps per row moves your home apps up and left, in order, to fit.") {
+                Segmented("Apps per row", HOME_COLUMN_CHOICES, settings.homeColumns, onSet = callbacks.onSetHomeColumns)
+                Divider(colors)
                 SettingRow("App labels", "Names under the icons on home", onClick = {
                     callbacks.onSetShowLabels(!settings.showLabels)
                 }) {

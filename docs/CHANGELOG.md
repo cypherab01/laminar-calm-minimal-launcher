@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 — 2026-12-09
+- Fixed: **Today and media cards touched** when home was short on space. The gap under the Today card was part of the card
+  and got squeezed away first; it is now reserved by the home layout, so it always stays.
+- **Apps per row on home: 4, 5, 6 or 7** (Settings → Home → Apps per row; default 4). Rows still fit the screen (up to 8),
+  so 7 per row can hold up to 56 apps on a tall phone. Icons shrink a little in denser rows (54 → 50 → 46 → 42dp) and
+  labels drop to 11sp at 6–7 so everything fits a 360dp-wide phone.
+  - More per row: every app keeps its row and column. Fewer per row: home apps re-pack in reading order (top-left first,
+    gaps closed). Refused if they wouldn't all fit.
+- Fixed: **Back on the home page made Laminar look like it closed and reopened.** With nothing open, Back used to fall
+  through to Android, which sent the launcher task to the back (with the back-to-home animation) and brought it straight
+  back. Back on the plain home page now does nothing; it still closes search, the app list, settings and the code screen.
+- Fixed: **an edge back swipe that started on an app opened that app.** When Android takes over a touch for a system
+  gesture it cancels it; the app/slot touch handler treated that cancel as a tap. Now only a real finger lift opens an
+  app, and a long-press drag cancelled by a system gesture is dropped without moving anything.
+- **More room between home rows when app labels are on** (rows min 96dp / max 116dp instead of 78/104, label 6dp below
+  the icon). Icons-only home is unchanged. On short screens this can mean one row fewer with labels on.
+
 ## 1.0.1 — 2026-12-08
 - Fixed: **"Make Laminar your home screen" did nothing** in the setup guide and Settings → Permissions. Android's
   "default home app" dialog only appears when the app opens it for a result; it's now opened that way. If Android

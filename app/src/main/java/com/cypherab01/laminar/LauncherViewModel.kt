@@ -221,6 +221,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
     fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
     fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
+    fun setHomeColumns(columns: Int) = prefs.setHomeColumns(columns)
 
     // Home grid + dock layout (apps and widget buttons placed freely).
     /** Places [item] (coming from [from], or from search when null) at cell/position [index] of [to]. */

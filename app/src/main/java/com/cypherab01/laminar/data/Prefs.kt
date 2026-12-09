@@ -14,8 +14,12 @@ class Prefs(context: Context) {
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<LauncherSettings> = _settings.asStateFlow()
 
+    private fun readHomeColumns(): Int =
+        sp.getInt(KEY_HOME_COLUMNS, DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMN_CHOICES } ?: DEFAULT_HOME_COLUMNS
+
     private fun read(): LauncherSettings = LauncherSettings(
-        homeCells = readHomeCells(),
+        homeCells = readHomeCells(readHomeColumns()),
+        homeColumns = readHomeColumns(),
         dock = readDock(),
         hiddenWidgets = sp.getStringSet(KEY_HIDDEN_WIDGETS, emptySet())!!
             .mapNotNull { id -> HomeWidget.entries.firstOrNull { it.id == id } }.toSet(),
@@ -36,6 +40,21 @@ class Prefs(context: Context) {
     fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
     fun setShowLabels(show: Boolean) = update { putBoolean(KEY_SHOW_LABELS, show) }
 
+    /**
+     * Apps per home row. Wider keeps every app in place; narrower re-packs them in reading order
+     * (see [reflowCells]). False when the placed apps wouldn't fit the narrower grid.
+     */
+    fun setHomeColumns(columns: Int): Boolean {
+        if (columns !in HOME_COLUMN_CHOICES) return false
+        val s = _settings.value
+        val cells = reflowCells(s.homeCells, s.homeColumns, columns) ?: return false
+        update {
+            putInt(KEY_HOME_COLUMNS, columns)
+            putHome(cells)
+        }
+        return true
+    }
+
     private fun readGlance(): List<GlanceCard> {
         val stored = sp.getString(KEY_GLANCE, null)?.split('|')
         return List(GLANCE_COUNT) { i -> GlanceCard.fromId(stored?.getOrNull(i)) ?: GlanceCard.DEFAULTS[i] }
@@ -49,17 +68,18 @@ class Prefs(context: Context) {
      * row (only the first `count_actions` slots visible); both are folded into the grid, the
      * buttons last so they stay at the bottom where the row used to be.
      */
-    private fun readHomeCells(): Map<Int, Slot> {
+    private fun readHomeCells(columns: Int): Map<Int, Slot> {
         sp.getString(KEY_HOME_CELLS, null)?.let { raw ->
             return raw.split('|').mapNotNull { entry ->
                 val at = entry.indexOf('@')
                 if (at <= 0) return@mapNotNull null
                 val cell = entry.substring(0, at).toIntOrNull() ?: return@mapNotNull null
                 val slot = Slot.decode(entry.substring(at + 1))
-                if (slot == Slot.Empty || cell !in 0 until HOME_COLUMNS * MAX_HOME_ROWS) null else cell to slot
+                if (slot == Slot.Empty || cell !in 0 until columns * MAX_HOME_ROWS) null else cell to slot
             }.distinctBy { it.second }.toMap()
         }
-        return listToCells(readHomeList())
+        // Layouts from before the column setting are 4 wide, which is still the default.
+        return listToCells(readHomeList(), DEFAULT_HOME_COLUMNS)
     }
 
     /** v0.5 stored the grid as an ordered list; earlier versions as pinned apps + a widget-button row. */
@@ -108,7 +128,7 @@ class Prefs(context: Context) {
             if (from == Zone.HOME) home = home.filterValues { it != item } else dock = dock - item
         }
         if (to == Zone.HOME) {
-            home = placeInCell(home, item, index, homeCellCount) ?: return false
+            home = placeInCell(home, item, index, homeCellCount, s.homeColumns) ?: return false
         } else {
             dock = placeItem(dock, item, index, MAX_DOCK) ?: return false
         }
@@ -129,7 +149,7 @@ class Prefs(context: Context) {
         val s = _settings.value
         if (s.contains(zone, item)) return true
         return if (zone == Zone.HOME) {
-            val cell = firstFreeCell(s.homeCells) ?: return false
+            val cell = firstFreeCell(s.homeCells, s.homeColumns * MAX_HOME_ROWS) ?: return false
             update { putHome(s.homeCells + (cell to item)) }
             true
         } else {
@@ -207,6 +227,7 @@ class Prefs(context: Context) {
         private const val KEY_TODAY_ROWS = "today_rows"
         private const val KEY_CALENDAR = "calendar"
         private const val KEY_SHOW_LABELS = "show_labels"
+        private const val KEY_HOME_COLUMNS = "home_columns"
         private const val KEY_W_HIGH = "weather_high"
         private const val KEY_W_LOW = "weather_low"
         private const val KEY_W_TEMP = "weather_temp"

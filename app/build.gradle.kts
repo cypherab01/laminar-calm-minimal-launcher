@@ -22,8 +22,8 @@ android {
         applicationId = "com.cypherab01.laminar"
         minSdk = 26
         targetSdk = 37
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 110
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

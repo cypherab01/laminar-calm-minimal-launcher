@@ -131,7 +131,7 @@ class PlacementTest {
     @Test fun cellHitTestCountsFromTheBottom() {
         val area = androidx.compose.ui.geometry.Rect(0f, 0f, 400f, 1000f)
         fun at(x: Float, y: Float) = com.cypherab01.laminar.ui.home.homeCellAt(
-            androidx.compose.ui.geometry.Offset(x, y), area, 4, 100f, emptyMap(), data)
+            androidx.compose.ui.geometry.Offset(x, y), area, 4, 4, 100f, emptyMap(), data)
         // 4 rows at the bottom: y 600–1000. Bottom-left = cell 0, top-right = cell 15.
         assertEquals(0, at(10f, 990f))
         assertEquals(15, at(390f, 610f))
@@ -143,6 +143,39 @@ class PlacementTest {
         val bright = com.cypherab01.laminar.data.Slot.Action(com.cypherab01.laminar.data.QuickAction.AUTO_BRIGHTNESS)
         val out = com.cypherab01.laminar.data.listToCells(listOf(lock, wifi, torch, data, bright))
         assertEquals(mapOf(4 to lock, 5 to wifi, 6 to torch, 7 to data, 0 to bright), out)
+    }
+
+    @Test fun cellHitTestUsesColumnCount() {
+        val area = androidx.compose.ui.geometry.Rect(0f, 0f, 700f, 1000f)
+        val cell = com.cypherab01.laminar.ui.home.homeCellAt(
+            androidx.compose.ui.geometry.Offset(690f, 610f), area, 4, 7, 100f, emptyMap(), data)
+        assertEquals(27, cell) // top-right of a 7 × 4 grid
+    }
+
+    @Test fun widerGridKeepsRowAndColumn() {
+        // 4 wide: lock bottom-left (0), wifi one row up, 3rd column (6).
+        val out = com.cypherab01.laminar.data.reflowCells(mapOf(0 to lock, 6 to wifi), 4, 6)
+        assertEquals(mapOf(0 to lock, 8 to wifi), out)
+    }
+
+    @Test fun narrowerGridRepacksInReadingOrder() {
+        // 6 wide, one row: lock torch _ _ _ wifi → 4 wide keeps the order and closes the gap:
+        // rows [lock torch wifi] read top-left first, bottom-aligned → one row of 3.
+        val out = com.cypherab01.laminar.data.reflowCells(mapOf(0 to lock, 1 to torch, 5 to wifi), 6, 4)
+        assertEquals(mapOf(0 to lock, 1 to torch, 2 to wifi), out)
+    }
+
+    @Test fun narrowerGridKeepsTopRowsOnTop() {
+        // 5 wide: data on the row above, lock wifi torch bright in the bottom row (cells 0–3).
+        val bright = com.cypherab01.laminar.data.Slot.Action(com.cypherab01.laminar.data.QuickAction.AUTO_BRIGHTNESS)
+        val out = com.cypherab01.laminar.data.reflowCells(mapOf(5 to data, 0 to lock, 1 to wifi, 2 to torch, 3 to bright), 5, 4)
+        // Reading order: data, lock, wifi, torch, bright → [data lock wifi torch] / [bright].
+        assertEquals(mapOf(4 to data, 5 to lock, 6 to wifi, 7 to torch, 0 to bright), out)
+    }
+
+    @Test fun narrowerGridRejectsWhenAppsDoNotFit() {
+        val many = (0 until 33).associateWith { com.cypherab01.laminar.data.Slot.Action(com.cypherab01.laminar.data.QuickAction.LOCK) }
+        assertNull(com.cypherab01.laminar.data.reflowCells(many, 5, 4))
     }
 }
 

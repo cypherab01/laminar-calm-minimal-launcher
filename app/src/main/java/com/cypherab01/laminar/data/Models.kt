@@ -112,12 +112,15 @@ enum class GlanceCard(val id: String, val label: String) {
 const val GLANCE_COUNT = 3
 
 /**
- * The home grid has [HOME_COLUMNS] × up to [MAX_HOME_ROWS] cells; only the rows that fit the
- * screen are shown. Cells are numbered **from the bottom** (cell 0 = bottom-left, 4 = one row up),
- * so a layout stays put near the thumb on phones of different heights.
+ * The home grid has  (one of [HOME_COLUMN_CHOICES], user setting) × up to [MAX_HOME_ROWS]
+ * cells; only the rows that fit the screen are shown. Cells are numbered **from the bottom**
+ * (cell 0 = bottom-left,  = one row up), so a layout stays put near the thumb on phones
+ * of different heights. Cell numbers depend on the column count: see [reflowCells].
  */
 const val MAX_HOME_ROWS = 8
-const val HOME_COLUMNS = 4
+const val DEFAULT_HOME_COLUMNS = 4
+/** Apps per home row offered in Settings. */
+val HOME_COLUMN_CHOICES = listOf(4, 5, 6, 7)
 
 /** Today card height choices, in event rows (Settings). More events scroll inside the card. */
 val TODAY_ROWS = listOf(3, 5, 8)
@@ -140,8 +143,10 @@ enum class BackgroundStyle(val id: String, val label: String) {
 }
 
 data class LauncherSettings(
-    /** Home grid: cell index (see [MAX_HOME_ROWS]) → item. Cells not in the map are empty. */
+    /** Home grid: cell index (see [MAX_HOME_ROWS], numbered for [homeColumns]) → item. Cells not in the map are empty. */
     val homeCells: Map<Int, Slot>,
+    /** Apps per home row, one of [HOME_COLUMN_CHOICES]. */
+    val homeColumns: Int,
     /** Dock items in order, at most [MAX_DOCK]; never [Slot.Empty]. */
     val dock: List<Slot>,
     val hiddenWidgets: Set<HomeWidget>,
@@ -216,8 +221,8 @@ fun placeItem(list: List<Slot>, item: Slot, index: Int, max: Int): List<Slot>? {
     return out
 }
 
-/** Cell ↔ position. [rowFromBottom] 0 is the bottom row. */
-fun homeCell(rowFromBottom: Int, col: Int) = rowFromBottom * HOME_COLUMNS + col
+/** Cell ↔ position in a grid [columns] wide. [rowFromBottom] 0 is the bottom row. */
+fun homeCell(rowFromBottom: Int, col: Int, columns: Int) = rowFromBottom * columns + col
 
 /**
  * Pixel-style placement on a positional grid: [item] goes into [cell] of [cells]; if it was
@@ -225,7 +230,13 @@ fun homeCell(rowFromBottom: Int, col: Int) = rowFromBottom * HOME_COLUMNS + col
  * to the dragged item's old cell (swap) or, for a new item, to the nearest free cell among the
  * first [cellCount]. Null when there's no room.
  */
-fun placeInCell(cells: Map<Int, Slot>, item: Slot, cell: Int, cellCount: Int): Map<Int, Slot>? {
+fun placeInCell(
+    cells: Map<Int, Slot>,
+    item: Slot,
+    cell: Int,
+    cellCount: Int,
+    columns: Int = DEFAULT_HOME_COLUMNS,
+): Map<Int, Slot>? {
     if (cell !in 0 until cellCount) return null
     val out = cells.toMutableMap()
     val from = out.entries.firstOrNull { it.value == item }?.key
@@ -233,32 +244,47 @@ fun placeInCell(cells: Map<Int, Slot>, item: Slot, cell: Int, cellCount: Int): M
     val occupant = out[cell]
     out[cell] = item
     if (occupant != null && occupant != item) {
-        val dest = from ?: nearestFreeCell(out, cell, cellCount) ?: return null
+        val dest = from ?: nearestFreeCell(out, cell, cellCount, columns) ?: return null
         out[dest] = occupant
     }
     return out
 }
 
 /** Free cell closest to [near] (grid distance), or null if the first [cellCount] cells are full. */
-fun nearestFreeCell(cells: Map<Int, Slot>, near: Int, cellCount: Int): Int? =
+fun nearestFreeCell(cells: Map<Int, Slot>, near: Int, cellCount: Int, columns: Int): Int? =
     (0 until cellCount).filter { it !in cells }.minWithOrNull(
         compareBy<Int>({
-            val dr = it / HOME_COLUMNS - near / HOME_COLUMNS
-            val dc = it % HOME_COLUMNS - near % HOME_COLUMNS
+            val dr = it / columns - near / columns
+            val dc = it % columns - near % columns
             dr * dr + dc * dc
         }, { it }),
     )
 
 /** First free cell, bottom row first (closest to the thumb). */
-fun firstFreeCell(cells: Map<Int, Slot>, cellCount: Int = HOME_COLUMNS * MAX_HOME_ROWS): Int? =
+fun firstFreeCell(cells: Map<Int, Slot>, cellCount: Int): Int? =
     (0 until cellCount).firstOrNull { it !in cells }
 
 /**
- * Pre-0.6 home layout (an ordered list, rendered 4 per row bottom-aligned) → cells, keeping
- * every item where it was on screen.
+ * An ordered list rendered [columns] per row, bottom-aligned (reading order: top row first) →
+ * cells, keeping every item where it would be on screen. Also how pre-0.6 layouts migrate.
  */
-fun listToCells(items: List<Slot>): Map<Int, Slot> {
-    val list = items.take(HOME_COLUMNS * MAX_HOME_ROWS)
-    val rows = (list.size + HOME_COLUMNS - 1) / HOME_COLUMNS
-    return list.withIndex().associate { (i, slot) -> homeCell(rows - 1 - i / HOME_COLUMNS, i % HOME_COLUMNS) to slot }
+fun listToCells(items: List<Slot>, columns: Int = DEFAULT_HOME_COLUMNS): Map<Int, Slot> {
+    val list = items.take(columns * MAX_HOME_ROWS)
+    val rows = (list.size + columns - 1) / columns
+    return list.withIndex().associate { (i, slot) -> homeCell(rows - 1 - i / columns, i % columns, columns) to slot }
+}
+
+/**
+ * Home cells re-numbered for a grid [to] columns wide (was [from]). Wider: every item keeps its
+ * row and column. Narrower: items re-pack in reading order (top-left first), gaps closed.
+ * Null when they don't all fit in [to] × [MAX_HOME_ROWS].
+ */
+fun reflowCells(cells: Map<Int, Slot>, from: Int, to: Int): Map<Int, Slot>? {
+    if (from == to) return cells
+    if (cells.size > to * MAX_HOME_ROWS) return null
+    if (to > from) return cells.mapKeys { (cell, _) -> homeCell(cell / from, cell % from, to) }
+    val ordered = cells.entries
+        .sortedWith(compareBy({ -(it.key / from) }, { it.key % from }))
+        .map { it.value }
+    return listToCells(ordered, to)
 }

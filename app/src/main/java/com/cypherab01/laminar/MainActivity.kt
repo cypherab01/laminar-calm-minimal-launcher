@@ -240,8 +240,14 @@ private fun LauncherRoot(
         )
     }
 
-    BackHandler(enabled = gated != null || overlay != Overlay.NONE) {
-        if (gated != null) vm.onGateDismissed() else vm.closeOverlay()
+    // Always enabled: a launcher is the root of its own task, so letting Back fall through to the
+    // system would move the task to the back (and play the back-to-home animation), making the
+    // home screen look like it closes and reopens. On the plain home page Back does nothing.
+    BackHandler(enabled = true) {
+        when {
+            gated != null -> vm.onGateDismissed()
+            overlay != Overlay.NONE -> vm.closeOverlay()
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -303,6 +309,7 @@ private fun LauncherRoot(
                     onSetTodayRows = vm::setTodayRows,
                     onSetCalendar = vm::setCalendar,
                     onSetShowLabels = vm::setShowLabels,
+                    onSetHomeColumns = { vm.setHomeColumns(it) },
                     onUngate = { vm.setGated(it, false) },
                     onRunSetup = {
                         vm.closeOverlay()

@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cypherab01.laminar.LauncherViewModel
 import com.cypherab01.laminar.data.AppEntry
-import com.cypherab01.laminar.data.HOME_COLUMNS
+import com.cypherab01.laminar.data.DEFAULT_HOME_COLUMNS
 import com.cypherab01.laminar.data.Slot
 import com.cypherab01.laminar.data.homeCell
 import com.cypherab01.laminar.data.placeInCell
@@ -103,6 +103,8 @@ class AppDragState {
     val indexAt = HashMap<Zone, (Offset, Slot) -> Int?>()
     /** Home cells visible on this screen (rows that fit × columns); set by the home grid. */
     var homeCellCount: Int = 0
+    /** Apps per home row (user setting); set by the home grid. */
+    var homeColumns: Int = DEFAULT_HOME_COLUMNS
     /** Root bounds of the "Remove" zone (only while it's shown). */
     var removeZone: Rect = Rect.Zero
 
@@ -166,7 +168,7 @@ class AppDragState {
         val t = target
         if (t !is DropTarget.Place || t.zone != Zone.HOME) return cells
         val base = if (item?.source == DragSource.Placed(Zone.DOCK)) cells.filterValues { it != dragged } else cells
-        return placeInCell(base, dragged, t.index, homeCellCount) ?: cells
+        return placeInCell(base, dragged, t.index, homeCellCount, homeColumns) ?: cells
     }
 
     /** How [slot] in [zone] should be drawn during a drag. */
@@ -195,18 +197,26 @@ fun LauncherViewModel.applyDrop(drop: Drop) {
 }
 
 /**
- * Home grid hit test: the cell under [root] in a grid of [rows] × [HOME_COLUMNS] cells,
+ * Home grid hit test: the cell under [root] in a grid of [rows] × [columns] cells,
  * bottom-aligned in [area]. Null outside the grid or when [slot] can't go there (no room for
  * the item it would push out).
  */
-fun homeCellAt(root: Offset, area: Rect, rows: Int, cellHeight: Float, cells: Map<Int, Slot>, slot: Slot): Int? {
+fun homeCellAt(
+    root: Offset,
+    area: Rect,
+    rows: Int,
+    columns: Int,
+    cellHeight: Float,
+    cells: Map<Int, Slot>,
+    slot: Slot,
+): Int? {
     if (rows <= 0 || area == Rect.Zero || !area.contains(root)) return null
     val top = area.bottom - rows * cellHeight
     if (root.y < top) return null
     val rowFromTop = ((root.y - top) / cellHeight).toInt().coerceIn(0, rows - 1)
-    val col = ((root.x - area.left) / (area.width / HOME_COLUMNS)).toInt().coerceIn(0, HOME_COLUMNS - 1)
-    val cell = homeCell(rows - 1 - rowFromTop, col)
-    return cell.takeIf { placeInCell(cells, slot, it, rows * HOME_COLUMNS) != null }
+    val col = ((root.x - area.left) / (area.width / columns)).toInt().coerceIn(0, columns - 1)
+    val cell = homeCell(rows - 1 - rowFromTop, col, columns)
+    return cell.takeIf { placeInCell(cells, slot, it, rows * columns, columns) != null }
 }
 
 /**
@@ -271,8 +281,11 @@ fun Modifier.dragSource(
                     while (true) {
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
                         if (change == null || !change.pressed) {
+                            // When the system takes over the touch (edge back swipe, notification
+                            // pull), Compose delivers an already-consumed "up". Only a real lift
+                            // is a tap; otherwise the app would open under the back gesture.
+                            released = change != null && !change.isConsumed
                             change?.consume()
-                            released = true
                             break
                         }
                         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
@@ -289,16 +302,23 @@ fun Modifier.dragSource(
                 val startRoot = coords.localToRoot(down.position)
                 drag.start(item, startRoot)
                 var moved = false
+                var cancelled = false
                 while (true) {
-                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                    if (change == null) { cancelled = true; break }
+                    if (!change.pressed) {
+                        cancelled = change.isConsumed // system gesture took the touch
+                        break
+                    }
                     change.consume()
                     // Convert with the *current* coordinates: the item may move while the grid reorders.
                     val root = holder[0]?.takeIf { it.isAttached }?.localToRoot(change.position) ?: continue
                     if (!moved && (root - startRoot).getDistance() > viewConfiguration.touchSlop * 2) moved = true
                     drag.moveTo(root)
                 }
-                if (moved) {
+                if (cancelled) {
+                    drag.finish()
+                } else if (moved) {
                     onDrop(drag.finish())
                 } else {
                     drag.finish()

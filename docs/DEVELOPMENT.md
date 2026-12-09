@@ -30,8 +30,8 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 |---|---|
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
 | `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps`, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
-| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`/`HOME_COLUMNS`, `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
-| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default false), weather cache (incl. high/low) |
+| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`, `DEFAULT_HOME_COLUMNS`/`HOME_COLUMN_CHOICES` + `reflowCells` (cell numbers depend on the column count), `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
+| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default false), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents` |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
@@ -116,6 +116,14 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- 1.1.0: compiles, 37 unit tests pass (incl. reflow + 7-column hit test). **Not tried on a device**: check Apps per row 4→7→4
+  (positions kept going wider, re-packed in order going narrower), drag-and-drop into every column at 5/6/7, icon/label fit on
+  a narrow phone at 7, and that an existing 4-wide layout is unchanged after updating.
+  Verified on a Pixel 6a: Today ↔ media card gap now stays 12dp with media playing (screenshot), existing 4-wide layout unchanged.
+- 1.0.2 (folded into 1.1.0): compiles, unit tests pass. **Not tried on a device**: check that a back gesture on the plain home page does nothing
+  (no close/reopen animation), that Back still closes search / app list / settings / code screen, and that an edge back swipe
+  starting on an app row in the A–Z list or search results does not open the app. Also check the home grid spacing with
+  App labels on (taller rows) and off (unchanged), and that every placed app still fits with labels on.
 - 1.0.1: compiles, 32 unit tests pass, lint has no errors, release builds. **Not tried on a device** (phone disconnected): check the setup
   guide's first step shows the "Set Laminar as default home app" dialog, that choosing Laminar ticks the step off, that cancelling
   stays on the card, and the fallback to the settings page after declining twice.
