@@ -30,8 +30,14 @@ data class ActionStates(
     }
 }
 
-/** Executes [QuickAction]s and tracks their on/off state for the tiles. */
-class QuickActions(private val context: Context) {
+/**
+ * Executes [QuickAction]s and tracks their on/off state for the tiles.
+ *
+ * [onNeedAccessibility] is called when Lock needs the accessibility service and it is off. The UI
+ * must show the prominent disclosure (Play policy) before any accessibility settings page opens,
+ * so this class never opens that page itself.
+ */
+class QuickActions(private val context: Context, private val onNeedAccessibility: () -> Unit = {}) {
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
     private val camera = context.getSystemService(CameraManager::class.java)
     private val torchCameraId: String? = runCatching {
@@ -82,8 +88,7 @@ class QuickActions(private val context: Context) {
             toast("Locking from the launcher needs Android 9 or newer")
             return
         }
-        toast("Turn on Laminar in Accessibility to lock with a double-tap")
-        start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        onNeedAccessibility()
     }
 
     @SuppressLint("MissingPermission")

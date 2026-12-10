@@ -10,12 +10,12 @@ with the single exception described under *Weather*.
 
 | Permission / access | Used for | Leaves the device? |
 |---|---|---|
-| App list (query all packages) | Showing and searching your installed apps | No |
+| App list (apps with a launcher icon only) | Showing and searching your installed apps | No |
 | Usage access | Screen time, longest break and per-app usage for search ranking | No |
 | Calendar (read) | Today's events on the Today card | No |
 | Approximate location | Local weather on the Weather card | **Yes**, see *Weather* |
 | Notification access | Only to find the media session for the Now-playing card. Notification contents are not read or stored | No |
-| Accessibility service | Only to lock the screen (double-tap / Lock button) and open the notification shade. It subscribes to no accessibility events and cannot read screen content | No |
+| Accessibility service | Only to lock the screen (double-tap / Lock button) and open the notification shade. It subscribes to no accessibility events and cannot read screen content. No data is collected or shared through it. Laminar shows this explanation and asks you to agree before opening Accessibility settings | No |
 | Modify system settings | The auto-brightness toggle | No |
 | Internet | Weather requests only | See *Weather* |
 

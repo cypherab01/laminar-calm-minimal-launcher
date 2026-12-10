@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2 — 2026-12-09
+- **No more `QUERY_ALL_PACKAGES`.** Laminar now asks Android only for apps that have a launcher icon (a `<queries>` entry),
+  which is everything it shows. Same app list, one less sensitive permission, no Play declaration needed.
+
+## 1.0.1 — 2026-12-09
+- **Accessibility prominent disclosure** (Google Play review): before Laminar opens Accessibility settings it always shows
+  what the service does and doesn't do, and that no data is collected or shared, with **Agree** / **Not now**. The setup-guide
+  card is now that disclosure; Settings → Permissions → Accessibility and double-tap / Lock (while the service is off) show it
+  as a dialog instead of jumping straight to settings with a toast.
+- The service description in system Accessibility settings now also mentions opening the notification shade.
+
 ## 1.0.0 — 2026-12-09
 First public release. (Builds numbered 1.0.1 / 1.1.0 during testing were never shared; their changes ship here.)
 - **New app icon**: three white streamlines calming from a wave into a straight line (turbulence settling into laminar flow),

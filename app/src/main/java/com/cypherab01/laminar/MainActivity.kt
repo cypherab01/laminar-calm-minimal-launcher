@@ -45,6 +45,7 @@ import com.cypherab01.laminar.data.Slot
 import com.cypherab01.laminar.data.MAX_DOCK
 import com.cypherab01.laminar.data.QuickAction
 import com.cypherab01.laminar.data.Zone
+import com.cypherab01.laminar.ui.AccessibilityDisclosureDialog
 import com.cypherab01.laminar.ui.ActionOptionsDialog
 import com.cypherab01.laminar.ui.AppOptionsDialog
 import com.cypherab01.laminar.ui.GlanceCardDialog
@@ -161,6 +162,7 @@ private fun LauncherRoot(
     val appsByKey by vm.appsByKey.collectAsStateWithLifecycle()
     val actionStates by vm.actionStates.collectAsStateWithLifecycle()
     val usageByPackage by vm.usageByPackage.collectAsStateWithLifecycle()
+    val accessibilityDisclosure by vm.accessibilityDisclosure.collectAsStateWithLifecycle()
 
     val azRows by vm.azRows.collectAsStateWithLifecycle()
     val drag = remember { AppDragState() }
@@ -235,7 +237,9 @@ private fun LauncherRoot(
             calendar = requestCalendar,
             location = requestLocation,
             notificationAccess = { start(vm.notificationAccessIntent()) },
-            accessibility = { start(vm.accessibilityIntent()) },
+            // Settings → Setup shows the disclosure first; the setup guide's card is the disclosure itself.
+            accessibility = vm::showAccessibilityDisclosure,
+            accessibilitySettings = { start(vm.accessibilityIntent()) },
             writeSettings = { start(vm.writeSettingsIntent()) },
         )
     }
@@ -380,6 +384,16 @@ private fun LauncherRoot(
             onAppInfo = { vm.appInfo(app); appOptions = null },
             onUninstall = { vm.uninstall(app); appOptions = null },
             onDismiss = { appOptions = null },
+        )
+    }
+
+    if (accessibilityDisclosure) {
+        AccessibilityDisclosureDialog(
+            onAgree = {
+                vm.dismissAccessibilityDisclosure()
+                start(vm.accessibilityIntent())
+            },
+            onDismiss = vm::dismissAccessibilityDisclosure,
         )
     }
 

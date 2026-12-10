@@ -44,15 +44,27 @@ Better: a Play **internal testing** track (up to 100 testers by e-mail; updates 
       for 14 days** before they can publish to production. Start that early.
 - [ ] Create the app, upload `app-release.aab`, enable Play App Signing.
 - [ ] Store listing: icon `design/icon/play-store-512.png`, feature graphic `design/icon/feature-graphic-1024x500.png`,
-      at least 2 phone screenshots (take on a device: home, search, settings), short + full description.
+      at least 2 phone screenshots, short + full description. Screenshots: capture on the phone (1080×2400), then
+      `python3 design/store/make_screenshots.py <captures dir> <out dir> app/src/main/res/font/inter_variable.ttf`
+      writes `phone/` 1080×1920 (9:16, required, 2–8), `tablet-7/` 1920×1080 and `tablet-10/` 2560×1440 (16:9 landscape,
+      optional, up to 8 each; 10-inch sides must be 1080–7680 px). Tablets are landscape because `screenOrientation="nosensor"`
+      runs Laminar in a tablet's natural (landscape) orientation. Tablet images frame the phone capture; real tablet captures
+      would be better for tablet listings. Chromebook screenshots are optional and not made.
 - [ ] **Privacy policy URL**: host `docs/PRIVACY.md` (e.g. GitHub Pages) and fill in the contact e-mail first.
 - [ ] **Data safety**: no data shared or sold; approximate location is sent to Open-Meteo for weather (processed
       ephemerally, optional, not linked to identity); everything else stays on the device. Encryption in transit: yes (HTTPS).
 - [ ] **Permission declarations** Play will ask about:
-  - `QUERY_ALL_PACKAGES`: core purpose is a **launcher** (an approved use case).
+  - `QUERY_ALL_PACKAGES`: **removed in 1.0.2** (Play asked for a declaration + video). Laminar declares a `<queries>` intent
+    for `MAIN`/`LAUNCHER` instead, which is all a launcher needs and needs no declaration. If Play still shows the
+    QUERY_ALL_PACKAGES form, an older bundle (1.0.0/1.0.1) is still in a track: upload 1.0.2 so it replaces them.
+  - **Store listing text** lives in `design/store/play-listing.md`. Its long description **must** keep the "Accessibility
+    service" section: Play rejected the first submission (2026-12-10) because the description didn't mention the API.
   - **Accessibility API**: declare the use (lock screen + open notification shade, which launchers commonly do). Play requires
-    the in-app prominent disclosure (the setup-guide card explains it before opening settings) and usually a short **video**
-    of the flow. `isAccessibilityTool` is not set because Laminar isn't an accessibility tool. This is the most likely review
+    the in-app prominent disclosure and a short **video** of the flow (Play asked for it on the 1.0.0 submission; 1.0.1 added
+    the disclosure on every path: setup card, Settings row, double-tap / Lock dialog, all with Agree / Not now). The video is
+    built by `design/store/make_review_video.py`; clips, screenshots and the ElevenLabs narration script (`NARRATION.md`) are in
+    `~/Downloads/Screenshots/playstore-review-video/` (outside the repo); record on a clean install: setup → disclosure → Agree → enable → double-tap
+    locks, plus double-tap with the service off showing the dialog. Upload as an unlisted YouTube link. `isAccessibilityTool` is not set because Laminar isn't an accessibility tool. This is the most likely review
     question. If it's rejected, the fallback is device-admin lock (`lockNow`, but that disables fingerprint unlock once) or
     dropping double-tap-to-lock.
   - `PACKAGE_USAGE_STATS`, notification listener, `WRITE_SETTINGS`, `REQUEST_DELETE_PACKAGES`: explain them in the listing/declarations as in the privacy policy.
