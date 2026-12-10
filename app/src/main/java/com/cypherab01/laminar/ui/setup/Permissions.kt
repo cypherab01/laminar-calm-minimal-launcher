@@ -18,9 +18,23 @@ class PermissionActions(
     val calendar: () -> Unit,
     val location: () -> Unit,
     val notificationAccess: () -> Unit,
+    /** Shows the accessibility prominent disclosure dialog (never the settings page directly). */
     val accessibility: () -> Unit,
+    /** Opens Accessibility settings. Only call after the user agreed to [ACCESSIBILITY_DISCLOSURE]. */
+    val accessibilitySettings: () -> Unit,
     val writeSettings: () -> Unit,
 )
+
+/**
+ * Google Play prominent disclosure for the AccessibilityService API. Shown, with Agree / Not now,
+ * before Laminar ever opens Accessibility settings: as the setup-guide step and as a dialog from
+ * Settings and from double-tap / Lock. Keep it in sync with docs/PRIVACY.md and the Play declaration.
+ */
+const val ACCESSIBILITY_DISCLOSURE =
+    "Laminar uses the Android Accessibility Service API only to lock your screen when you double-tap " +
+        "the home screen or tap Lock, and to open the notification shade.\n\n" +
+        "It does not read screen content, see what you type, or watch other apps. " +
+        "Laminar collects and shares no data through this permission."
 
 /** One permission Laminar asks for; shared by the setup guide and Settings → Setup. */
 data class PermissionStep(
@@ -31,6 +45,10 @@ data class PermissionStep(
     val icon: ImageVector,
     val granted: (PermissionStatus) -> Boolean,
     val request: (PermissionActions) -> () -> Unit,
+    /** Setup-guide button label. */
+    val consent: String = "Allow",
+    /** Setup-guide action when the card itself is the disclosure; defaults to [request]. */
+    val consented: ((PermissionActions) -> () -> Unit)? = null,
 )
 
 val PERMISSION_STEPS = listOf(
@@ -60,9 +78,11 @@ val PERMISSION_STEPS = listOf(
         "Notification access", Icons.Outlined.MusicNote, { it.notificationAccess }, { it.notificationAccess },
     ),
     PermissionStep(
-        "accessibility", "Double-tap to lock",
-        "Turn on Laminar under Accessibility so double-tap and the Lock button can turn off the screen. It is used only to lock the screen and open notifications; it doesn't read what's on screen.",
+        "accessibility", "Accessibility permission",
+        ACCESSIBILITY_DISCLOSURE,
         "Accessibility", Icons.Outlined.AccessibilityNew, { it.accessibility }, { it.accessibility },
+        consent = "Agree",
+        consented = { it.accessibilitySettings },
     ),
     PermissionStep(
         "write_settings", "Auto-brightness toggle",

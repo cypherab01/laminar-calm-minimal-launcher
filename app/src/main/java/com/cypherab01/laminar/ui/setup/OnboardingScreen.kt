@@ -99,7 +99,7 @@ fun OnboardingScreen(status: PermissionStatus, actions: PermissionActions, onFin
                         body = step.why,
                         icon = step.icon,
                         progress = "${PERMISSION_STEPS.indexOf(step) + 1} of ${PERMISSION_STEPS.size}",
-                        primary = "Allow" to step.request(actions),
+                        primary = step.consent to (step.consented ?: step.request)(actions),
                         secondary = "Not now" to { skipped = skipped + step.id },
                     )
                 }

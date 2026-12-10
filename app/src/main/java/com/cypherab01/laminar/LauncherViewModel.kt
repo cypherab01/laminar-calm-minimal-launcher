@@ -68,7 +68,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val calendarRepo = CalendarRepository(ctx)
     private val weatherRepo = WeatherRepository(ctx, prefs)
     val mediaRepo = MediaRepository(ctx)
-    val quickActions = QuickActions(ctx)
+    val quickActions = QuickActions(ctx, onNeedAccessibility = { showAccessibilityDisclosure() })
     val deviceStatusRepo = DeviceStatusRepository(ctx)
 
     val apps: StateFlow<List<AppEntry>> = appRepo.apps
@@ -105,6 +105,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _overlay = MutableStateFlow(Overlay.NONE)
     val overlay = _overlay.asStateFlow()
+
+    /** Accessibility prominent disclosure dialog is showing (Play policy: shown before the settings page). */
+    private val _accessibilityDisclosure = MutableStateFlow(false)
+    val accessibilityDisclosure = _accessibilityDisclosure.asStateFlow()
 
     /** App waiting behind the code screen. */
     private val _gated = MutableStateFlow<AppEntry?>(null)
@@ -162,6 +166,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun openSearch() { _overlay.value = Overlay.SEARCH }
     fun openSettings() { _overlay.value = Overlay.SETTINGS }
     fun closeOverlay() { _overlay.value = Overlay.NONE }
+
+    fun showAccessibilityDisclosure() { _accessibilityDisclosure.value = true }
+    fun dismissAccessibilityDisclosure() { _accessibilityDisclosure.value = false }
 
     /** Home button pressed while Laminar is already in front. */
     fun onHomePressed() {

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.WbCloudy
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -341,6 +342,34 @@ fun ActionOptionsDialog(action: QuickAction, onRemove: () -> Unit, onDismiss: ()
             modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
         )
         DialogRow("Remove", destructive = true, onClick = onRemove)
+    }
+}
+
+/**
+ * Google Play prominent disclosure for the accessibility service, shown before Laminar opens
+ * Accessibility settings from Settings or from double-tap / Lock. [onAgree] opens the settings page;
+ * "Not now", Back or tapping outside opens nothing.
+ */
+@Composable
+fun AccessibilityDisclosureDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
+    LaminarDialog("Accessibility permission", onDismiss) {
+        Text(
+            com.cypherab01.laminar.ui.setup.ACCESSIBILITY_DISCLOSURE,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+            fontSize = 15.sp,
+            lineHeight = 21.sp,
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onDismiss) { Text("Not now") }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onAgree) { Text("Agree") }
+        }
     }
 }
 

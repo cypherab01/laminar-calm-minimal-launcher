@@ -35,3 +35,11 @@ python3 design/icon/generate_icon.py
 This rewrites the SVGs here and the app drawables `app/src/main/res/drawable/ic_launcher_{background,foreground,monochrome}.xml`.
 PNG exports are rendered with macOS Quick Look. On other systems, export the SVGs with any tool (Inkscape, Figma).
 If a designer delivers new artwork instead, replace those three drawables (vector XML or PNG per density) and the store PNGs.
+
+## store/
+`make_screenshots.py`: turns 1080×2400 phone captures into Play Store screenshots with a caption over the Aurora gradient: phone 1080×1920, 7-inch tablet 1920×1080, 10-inch tablet 2560×1440. Usage and details: `docs/RELEASE.md` → Google Play checklist. Needs Pillow.
+
+`make_review_video.py`: builds the Play "Accessibility prominent disclosure" review video (1080×1920) from three adb
+`screenrecord` clips (`segA/B/C.mp4`) with a caption per scene, and mixes in optional per-scene narration MP3s
+(`clips/audio/01.mp3`…). Scene timings are in `SEGMENTS` and match the 2026-12-09 recordings; re-record → re-time. Imports
+`make_screenshots.py` for the gradient and font. Needs Pillow and ffmpeg.

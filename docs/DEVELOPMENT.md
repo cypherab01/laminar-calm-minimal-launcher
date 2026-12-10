@@ -108,6 +108,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   **home role dialog must use `rememberLauncherForActivityResult(StartActivityForResult)`** (it's closed instantly otherwise). A non-OK
   result within `HOME_DIALOG_AUTO_DENY_MS` means Android auto-denied it → open `homeSettingsIntent()`.
 - **New permission**: add a `PermissionStep` to `PERMISSION_STEPS` and its field to `PermissionStatus`; the setup guide and Settings pick it up.
+- **Accessibility settings (Play policy)**: never open `ACTION_ACCESSIBILITY_SETTINGS` without the prominent disclosure first.
+  `PermissionActions.accessibility` shows `AccessibilityDisclosureDialog` (vm `accessibilityDisclosure`); only the dialog's Agree and the
+  setup-guide card (`PermissionStep.consented`) call `accessibilitySettings`. `QuickActions.lock()` calls its `onNeedAccessibility`
+  callback instead of opening settings. The text is `ACCESSIBILITY_DISCLOSURE` in `ui/setup/Permissions.kt`; keep PRIVACY.md and the
+  Play declaration in sync.
 - **Performance**: no work in composition that scales with app count (build it in the ViewModel, off main);
   animate via `graphicsLayer`/`offset {}` lambdas so drags don't recompose; keep icons as pre-rendered `ImageBitmap`s.
 - **Design & motion** (v0.3): follow [DESIGN.md](./DESIGN.md). Springs from the `Motion` tokens, never ad-hoc `tween`s;
@@ -116,6 +121,18 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **1.0.2 package visibility (2026-12-09)**: `QUERY_ALL_PACKAGES` replaced by a `<queries>` `MAIN`/`LAUNCHER` intent. Tests pass,
+  signed release APK + AAB (1.0.2 / code 102); installed over 1.0.1 on the Pixel 6a (permission gone per `dumpsys package`).
+  `dumpsys package queries`: Laminar sees every launchable package (Play Store, Settings and SIM Toolkit are force-queryable).
+  UI check on the phone: the A–Z list has every app (checked by scrolling + searching Daraz, Messenger, realme Link), search →
+  Enter launched WhatsApp, no crashes. SIM Toolkit never appears because `LauncherApps` leaves it out on this phone, which is
+  unrelated to the change (it's visible to Laminar). Not re-tested on a fresh install: the default dock (its dialer, messages,
+  contacts, browser and camera apps are all in the visible set) and the media card's "open app".
+- **1.0.1 accessibility disclosure (2026-12-09)**: unit tests pass; signed release APK + AAB (1.0.1 / code 101). On a **Pixel 6a**,
+  after a clean uninstall + install of the release APK: setup guide → accessibility card shows the full disclosure → Agree opens
+  Accessibility settings → enabling works; with the service off, double-tap, the Lock button and Settings → Permissions → Accessibility
+  each show the disclosure dialog, Not now opens nothing; double-tap locks once enabled. Screen recordings and screenshots were made
+  for the Play review video (not stored in the repo).
 - **1.0.0 release candidate (2026-12-09)**: 37 unit tests pass, lint 0 errors (20 warnings). `assembleRelease` (full R8, ~1.8 MB) +
   `bundleRelease` OK. The upload key was **not on this machine** (no `keystore.properties`, no `~/keystores/laminar-upload.jks`),
   so the APK came out unsigned; a copy signed with the debug key was installed on a **Pixel 6a** (debug build uninstalled first):
