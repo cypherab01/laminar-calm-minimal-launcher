@@ -12,7 +12,7 @@ What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN
 ./gradlew :app:bundleRelease          # Play Store bundle (.aab)
 python3 design/icon/generate_icon.py  # regenerate the icon drawables + design/ SVG/PNG exports
 ```
-Releasing (signing key, Play checklist, giving it to friends): [RELEASE.md](./RELEASE.md). Privacy policy: [PRIVACY.md](./PRIVACY.md).
+Releasing (signing key, Play checklist, giving it to friends): [RELEASE.md](./RELEASE.md). Play "What's new" text: [PLAY_RELEASE_NOTES.md](./PLAY_RELEASE_NOTES.md). Privacy policy: [PRIVACY.md](./PRIVACY.md).
 After installing, press Home and pick **Laminar**. On first launch the setup guide walks through permissions.
 
 Stack: AGP 9.5 (built-in Kotlin 2.2.10), Jetpack Compose 1.10, Material3 1.4, minSdk 26, targetSdk 37.
@@ -129,6 +129,13 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Swipe-up keyboard (2026-12-14)**: measured on the owner's Pixel with timing logs (since removed). Before: control granted
+  80–160 ms after the request, keyboard snapped to 75–99 % in one frame. After: still granted (6/6 quick swipes), keyboard rises
+  over ~7 frames (screen recording, frame by frame). Tried and rejected: keeping the search field focused while closed (Compose
+  re-requests the keyboard whenever the connection restarts, so it popped up over home on launch). Not tried: a cold keyboard
+  app (the 150 ms fallback path), Android 10 and older (plain show/hide, unchanged).
+- **Media card tap (2026-12-14)**: on the owner's Pixel, tapping the card with a paused Morphe YouTube session opened its player;
+  logcat shows the start allowed (`BAL_ALLOW_VISIBLE_WINDOW [realCaller]`). Not tried with Spotify / YT Music / a session with no activity.
 - **Unreleased: app pickers, drag targets, role defaults (2026-12-14)**: compiles, unit tests pass (new `SelectionTest`). On the
   owner's **Pixel** (debug build over existing data): dragging a home app shows Remove + App info with the date faded; dragging
   Brave from search shows App info + Uninstall; Settings → Home apps picker opens with the 10 home apps ticked, `10 / 10`;

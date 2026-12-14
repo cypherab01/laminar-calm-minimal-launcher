@@ -6,7 +6,7 @@
 ./gradlew :app:bundleRelease     # app/build/outputs/bundle/release/app-release.aab → upload to Google Play
 ```
 Before every release: bump `versionCode` (+1 or more, never reuse) and `versionName` in `app/build.gradle.kts`,
-add a `docs/CHANGELOG.md` entry, and run `./gradlew :app:testDebugUnitTest :app:lintDebug`.
+add a `docs/CHANGELOG.md` entry, paste the **Next release** block of [PLAY_RELEASE_NOTES.md](./PLAY_RELEASE_NOTES.md) into the Play release notes (then retitle it with the version), and run `./gradlew :app:testDebugUnitTest :app:lintDebug`.
 Release builds use **full** R8 (`optimization { enable = true }`) and are about 1.8 MB. Don't add `packageScope`
 (R8 partial mode): in 1.0.0 it moved a package-private kotlin-stdlib class (`CollectionsKt__MutableCollectionsJVMKt`) out
 of its package and the app crashed at startup with `IllegalAccessError`. The app's only reflection targets a framework class.

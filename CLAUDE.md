@@ -13,6 +13,7 @@ Every piece of work must leave the docs accurate enough that the next session ca
 - Behaviour or UX change → update the relevant section of `docs/SPEC.md`. New user decision → add a row to its decisions log.
 - New/moved files, new conventions → update `docs/DEVELOPMENT.md`.
 - Every shipped change → add a `docs/CHANGELOG.md` entry, bump `versionName` in `app/build.gradle.kts` for releases.
+- User-facing change → add a line to **Next release** in `docs/PLAY_RELEASE_NOTES.md` (paste-ready Play "What's new", ≤500 chars; update the count).
 - Anything not verified on a device → say so in DEVELOPMENT.md → Verification status.
 - Move finished backlog items out of the SPEC backlog; add newly deferred ideas to it.
 

@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,11 +65,7 @@ fun CodeGateScreen(app: AppEntry, usageTodayMs: Long, onPass: () -> Unit, onDism
     val scope = rememberCoroutineScope()
     // The system keyboard never belongs on this screen (it may still be up from search).
     val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    LaunchedEffect(Unit) {
-        keyboard?.hide()
-        focusManager.clearFocus(force = true)
-    }
+    LaunchedEffect(Unit) { keyboard?.hide() }
 
     fun press(key: String) {
         when (key) {

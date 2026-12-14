@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -136,15 +137,25 @@ fun SearchOverlay(
     // Keyboard. While a finger moves search (and while it springs to rest after), Android 11+
     // moves the keyboard with it, fraction by fraction, like Pixel Launcher. Otherwise (and as a
     // fallback when the system doesn't grant control) it simply shows or hides.
+    //
+    // Android hands over the keyboard only once it's connected to the focused field: ~90–170 ms
+    // into the swipe on a Pixel, longer when the keyboard app was idle. Until then nothing moves;
+    // [ImeControl] then eases the keyboard in instead of jumping to the finger, and if control is
+    // refused or still pending at release, the keyboard is shown the normal way at once.
+    // (Keeping the field focused while closed would remove the wait, but Compose asks for the
+    // keyboard whenever the connection restarts, so it popped up over home on every return.)
     val ime = rememberImeControl()
     val moving = reveal.moving
     val wantKeyboard = reveal.keyboardWanted
+    val fingerDown = reveal.dragging
     LaunchedEffect(moving, wantKeyboard) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && moving && ime != null) {
             // Focus first (the field doesn't pop the keyboard up on focus), give its input
-            // connection a frame to start, then take over the keyboard's position.
+            // connection a frame to start (asking sooner gets refused more often), then take over.
             runCatching { focusRequester.requestFocus() }
             withFrameNanos {}
+            // Refused (keyboard not connected yet): show it the normal way right away.
+            ime.onDenied = { if (reveal.keyboardWanted) keyboard?.show() }
             ime.start(progress.value)
             snapshotFlow { progress.value }.collect { ime.setFraction(it) }
         } else {
@@ -159,6 +170,16 @@ fun SearchOverlay(
                 keyboard?.hide()
                 focusManager.clearFocus(force = true)
             }
+        }
+    }
+    // Finger lifted and control still hasn't arrived a moment later (keyboard app slow to wake):
+    // stop waiting and show the keyboard the normal way, so it never lags far behind search.
+    LaunchedEffect(fingerDown) {
+        if (fingerDown || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || ime == null) return@LaunchedEffect
+        delay(KEYBOARD_GRACE_MS)
+        if (ime.active && !ime.ready && reveal.keyboardWanted) {
+            ime.finish(true)
+            keyboard?.show()
         }
     }
     // Best match stays in view right above the field as the query changes.
@@ -385,3 +406,6 @@ private fun WebRow(query: String, selected: Boolean, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
+
+/** How long after release to keep waiting for keyboard control before showing it the normal way. */
+private const val KEYBOARD_GRACE_MS = 150L

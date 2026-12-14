@@ -1,5 +1,6 @@
 package com.cypherab01.laminar.system
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,8 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.graphics.ImageBitmap
@@ -107,15 +110,36 @@ class MediaRepository(private val context: Context) {
     fun next() = controller?.transportControls?.skipToNext()
     fun previous() = controller?.transportControls?.skipToPrevious()
 
+    /**
+     * Opens the playing app at its now-playing screen: the session's own activity (what the media
+     * notification opens), else the app's launcher activity.
+     *
+     * Since Android 14 a PendingIntent created by another app may only start an activity when the
+     * sender (Laminar, in the foreground) explicitly allows it; without the option the launch is
+     * silently blocked, which is why tapping the card did nothing.
+     */
     fun openPlayer() {
         val c = controller ?: return
-        val intent = c.sessionActivity
-        if (intent != null) {
-            runCatching { intent.send() }
-        } else {
+        val session = c.sessionActivity
+        val sent = session != null && runCatching {
+            session.send(context, 0, null, null, null, null, pendingIntentOptions())
+        }.isSuccess
+        if (!sent) {
             context.packageManager.getLaunchIntentForPackage(c.packageName)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 ?.let { runCatching { context.startActivity(it) } }
         }
+    }
+
+    private fun pendingIntentOptions(): Bundle? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        val options = ActivityOptions.makeBasic()
+        if (Build.VERSION.SDK_INT >= 36) {
+            options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+        } else {
+            @Suppress("DEPRECATION")
+            options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+        }
+        return options.toBundle()
     }
 }

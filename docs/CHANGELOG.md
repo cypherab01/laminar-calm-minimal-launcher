@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Keyboard comes up smoothly on swipe-up.** Android hands the keyboard to Laminar ~80–160 ms into the swipe (longer when
+  the keyboard app was idle); it used to snap in at 75–99 % open at that moment, which felt late. It now eases in from the
+  bottom to catch up with the finger, and if Android refuses or is still busy 150 ms after release, it's shown the normal way
+  instead of waiting for search to finish opening.
+- Fixed: **tapping the music card did nothing**. Android 14+ blocks another app's "open player" link unless Laminar allows it;
+  it now does, so the tap opens the playing app's now-playing screen (falls back to opening the app).
 - **App names under home icons by default** (Settings → Home → App labels turns them off).
 - **Choose apps in one go.** Settings → Home → **Home apps** / **Dock apps** and Settings → Code screen → **Choose apps** open a
   picker with checkboxes and search. The setup guide gets a **Your apps** step showing the home and dock picked for this phone.

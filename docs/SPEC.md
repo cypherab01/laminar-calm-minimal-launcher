@@ -115,7 +115,8 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
    so a squeezed card never touches the media card below it.
    Tap an event → that event. Tap anywhere else on the card → the calendar app (to add events). Empty day: "Free for the rest of the day · Tap to open your calendar".
    Without calendar permission the card asks for it on tap.
-3. **Media**: shown only while something is playing (slides in/out): art, title, artist, ⏮ ⏯ ⏭; tap opens the player.
+3. **Media**: shown only while something is playing (slides in/out): art, title, artist, ⏮ ⏯ ⏭; tap opens the playing app at its
+   now-playing screen (the session's own activity, sent with Android 14+'s explicit background-start allowance), else the app itself.
 4. **Home grid** (positional, Pixel-style): 4–7 columns (Settings → Home → Apps per row, default 4; icons 54/50/46/42dp) × as many rows as fit at 78dp (96dp with labels; max 8), anchored to the bottom.
    Rows then **stretch to fill the entire free space** (up to 104dp each, 116dp with labels), so there's no unused strip above the grid.
    **Names under the icons by default**; Settings → Home → App labels turns them off (icons only). With labels on, rows are taller so
@@ -155,7 +156,7 @@ Anything tappable shrinks slightly with a spring while pressed (no ripple). Retu
 **Gestures**
 | Gesture | Result |
 |---|---|
-| Swipe up | **Search** with all apps A–Z, **following the finger** (full at 280dp of travel) while home fades back. The **keyboard rises with the finger** (Android 11+; fully up at fully open) and goes back down if you move back down. Below Android 11 it shows past halfway / hides below ~35 %. Release past 45 % or flick up → opens; otherwise it falls back |
+| Swipe up | **Search** with all apps A–Z, **following the finger** (full at 280dp of travel) while home fades back. The **keyboard rises with the finger** (Android 11+; fully up at fully open) and goes back down if you move back down. Android hands the keyboard over a few frames into the swipe; it then **eases in** (~140 ms) to catch up rather than snapping, and if it isn't handed over within 150 ms of release (or is refused) it simply slides up the normal way. Below Android 11 it shows past halfway / hides below ~35 %. Release past 45 % or flick up → opens; otherwise it falls back |
 | Swipe down | Notification shade |
 | Double-tap empty space | Lock (sleep) |
 | Long-press a glance card | Choose what it shows |
