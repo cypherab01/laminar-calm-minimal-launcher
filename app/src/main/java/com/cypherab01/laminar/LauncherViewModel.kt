@@ -182,6 +182,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (app.isSettings) {
             openSettings()
         } else if (app.packageName in settings.value.gatedPackages) {
+            // Search closes (and takes its keyboard with it) just as for a normal launch;
+            // the pause screen has its own keypad.
+            _overlay.value = Overlay.NONE
             _gated.value = app
         } else {
             launchNow(app)

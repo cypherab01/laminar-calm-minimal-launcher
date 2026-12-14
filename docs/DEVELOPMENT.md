@@ -126,6 +126,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   minutes' difference at most), check "SCREEN TIME" / "KATHMANDU" labels show in full on a 4-wide home (icon drops first, then
   tighter type), and that the World clock caption is blank when the city is in the phone's zone. With location denied, tapping Weather should show
   the system prompt and the card fill in after Allow (after "don't ask again" the tap does nothing, same as calendar).
+  Code gate from search (type + Enter, and tap): keyboard must be down on the pause screen; Not now lands on home.
   Unlocks card: compare with Digital Wellbeing's unlock count, and check it on a phone with no lock screen (counts screen-ons).
 - **1.0.2 package visibility (2026-12-09)**: `QUERY_ALL_PACKAGES` replaced by a `<queries>` `MAIN`/`LAUNCHER` intent. Tests pass,
   signed release APK + AAB (1.0.2 / code 102); installed over 1.0.1 on the Pixel 6a (permission gone per `dumpsys package`).

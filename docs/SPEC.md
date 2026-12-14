@@ -179,6 +179,7 @@ Add to / Remove from home · Add to / Remove from dock (or "Dock is full (6)") �
 ### Code screen ("A short pause before the rest.")
 Pause screen before gated apps (v0.2 look is mustard/brown; v0.3 restyles it in glass, see DESIGN.md §9): app icon + name, `Xm today`, random 4-digit code, keypad
 (`1–9 / CLR / 0 / ⌫`), `NOT NOW`. Correct → launches; wrong → shake + new code.
+Opened from search, search closes first (keyboard down) just like a normal launch; Not now returns to the home page.
 
 ### Settings ("Laminar Settings", last in the app list), iOS-style grouped glass sections
 Open it from search (last row of the A–Z list, or type `settings`), or drag it onto home / the dock. Its options menu only has home/dock

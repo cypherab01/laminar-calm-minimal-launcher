@@ -5,6 +5,8 @@
   app could drop time), an app already open at midnight counts from midnight, and screen off / lock / shutdown always end
   a stretch so a missed "paused" event can't keep counting. Longest break also counts a phone-off stretch.
 - **Glance card labels no longer cut off** (`SCREEN TI…`, `KATHMAN…`): the icon drops out first, then the label tightens.
+- Fixed: opening a **short-pause (code gate) app from search** left the keyboard up over the pause screen. Search now closes
+  when the pause screen opens, like any other launch; Not now returns to home.
 - New **Unlocks** glance card (hold a card to pick it): how many times the phone was unlocked today.
 - Weather card without location permission now reads **Tap to allow** and asks for location when tapped (was "Location off", not tappable).
 - World clock no longer says "Same time" when the city shares the phone's time zone.
