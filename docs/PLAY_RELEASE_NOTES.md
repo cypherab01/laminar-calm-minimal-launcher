@@ -6,17 +6,18 @@ language, so keep each block under that. Newest first. Live on Play: **1.0.2**.
 Keep this in step with `CHANGELOG.md`: every user-facing change adds a line to **Next release**; when a release ships,
 retitle that block with its version and date and start a new empty **Next release** above it.
 
-## Next release (not on Play yet) · 481 / 500 characters
+## Next release (not on Play yet) · 497 / 500 characters
 
 ```text
-• Choose your home and dock apps in one go, plus a new "Your apps" step in setup
-• Drag an app to the top for Remove, App info or Uninstall (replaces the long-press menu)
-• Smarter defaults that use your own browser, gallery, notes and more
-• App names under home icons by default
-• New Unlocks card
-• Screen time now closer to Digital Wellbeing
-• Tap the music card to open the playing app
-• Fixes: smoother keyboard on swipe up, keyboard over the code screen, cut-off card labels
+• New backgrounds: Midnight, Dusk, Bloom, Sage, plus a liquid-glass look
+• Pick home and dock apps in one go; new "Your apps" setup step
+• Drag apps to the top for Remove (with Undo), App info or Uninstall
+• Smarter app search: "fce" finds Facebook
+• Optional Google suggestions in search (off by default)
+• Smarter defaults from your own apps
+• App names on by default; new Unlocks card
+• Screen time closer to Digital Wellbeing
+• Fixes: smoother swipe-up keyboard, music card tap, cut-off labels
 ```
 
 ## 1.0.2 (live)

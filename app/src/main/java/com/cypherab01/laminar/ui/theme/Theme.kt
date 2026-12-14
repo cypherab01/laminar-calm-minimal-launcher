@@ -109,22 +109,43 @@ object Radii {
 }
 
 /**
- * Glass material: translucent gradient fill + hairline gradient edge. Pure drawing (no blur
- * of content), so it's cheap enough for every home-screen surface.
+ * Glass material, "liquid glass" style: translucent gradient fill, a soft specular glow from the
+ * top-left, a lens highlight along the top edge, and a rim light that is bright at the top-left,
+ * fades along the sides and catches the light again at the bottom-right (light passing through
+ * a thick pane). Pure drawing (no blur of content), all brushes built once per size, so it's cheap
+ * enough for every home-screen surface.
  */
 fun Modifier.glass(colors: LaminarColors, shape: Shape = Radii.card): Modifier = this
     .clip(shape)
     .background(Brush.verticalGradient(listOf(colors.glassTop, colors.glassBottom)), shape)
-    // Soft specular glow from the top-left corner, built once per size (DESIGN.md §3).
+    // Specular glow + top lens highlight (DESIGN.md §3).
     .drawWithCache {
         val glow = Brush.radialGradient(
             listOf(Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.22f), Color.Transparent),
             center = Offset(size.width * 0.15f, 0f),
             radius = maxOf(size.width, size.height) * 0.9f,
         )
-        onDrawBehind { drawRect(glow) }
+        val lensHeight = minOf(size.height * 0.45f, 36.dp.toPx())
+        val lens = Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = if (colors.isDark) 0.07f else 0.16f), Color.Transparent),
+            startY = 0f,
+            endY = lensHeight,
+        )
+        onDrawBehind {
+            drawRect(glow)
+            drawRect(lens, size = size.copy(height = lensHeight))
+        }
     }
-    .border(0.75.dp, Brush.verticalGradient(listOf(colors.glassEdgeTop, colors.glassEdgeBottom)), shape)
+    .border(
+        0.75.dp,
+        Brush.linearGradient(
+            0f to colors.glassEdgeTop,
+            0.45f to colors.glassEdgeBottom,
+            0.75f to colors.glassEdgeBottom,
+            1f to colors.glassEdgeTop.copy(alpha = colors.glassEdgeTop.alpha * 0.55f),
+        ),
+        shape,
+    )
 
 /**
  * Fill for controls that sit *inside* a glass surface. Stacking glass on glass multiplies

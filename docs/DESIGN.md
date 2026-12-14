@@ -42,7 +42,9 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
 | `regular` | usage strip, dock, search field, media card | white 16% → 8% | white 62% → 44% |
 | `thick` | settings sheet, setup cards, code screen, dialogs | `#1C1C1E` 78% → 70% | `#F2F2F7` 82% → 74% |
 
-- **Edge**: 0.5–0.75dp hairline, vertical gradient white 40% → 6% (dark) / 90% → 25% (light).
+- **Edge** ✅ 2026-12-14 (liquid glass): 0.75dp hairline, diagonal gradient: bright at the top-left, dim along the sides, catching
+  the light again (55%) at the bottom-right, like light through a thick pane.
+- **Lens highlight** ✅ 2026-12-14: white 7% (dark) / 16% (light) → 0 over the top 45% (max 36dp) of every glass surface.
 - **Specular highlight**: soft white radial glow from the top-left, built once in `drawWithCache` ✅ (on every `glass()` today: 10% dark / 22% light).
 - **Shadow**: only on floating things (search field, dock, sheets): one soft ambient shadow, ~24dp blur,
   black 18% (dark) / 8% (light), y +8dp. No shadows on in-flow cards.
@@ -61,7 +63,10 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
 - **One accent** per background, from its palette (Aurora → soft violet, Ocean → blue, Ember → coral,
   Graphite/Wallpaper → system blue). Used sparingly: selection, toggles on, caret.
 - On states: filled `selected` (white in dark, near-black in light), as today.
-- Backgrounds: keep the four mesh gradients, desaturated ~10–15% for calmer contrast.
+- ✅ 2026-12-14: accent per background lives in `MeshPalette.accent` (Midnight → periwinkle, Dusk → apricot, Bloom → rose, Sage → mint;
+  darker variants in light mode).
+- Backgrounds ✅ 2026-12-14: eight mesh gradients (Aurora, Ocean, Ember, Graphite + Midnight, Dusk, Bloom, Sage). The new four use a
+  4-blob iOS 26-style layout (bloom near the top, colour down the sides); all get a faint diagonal sheen and a slightly darker bottom.
 
 ## 6. Typography
 - **Inter** (v0.10, bundled variable font; weights via the `wght` axis). **Tabular numerals** (`fontFeatureSettings = "tnum"`) for every time,

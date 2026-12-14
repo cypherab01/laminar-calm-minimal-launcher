@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- **Four new backgrounds**: Midnight, Dusk, Bloom and Sage (Settings → Background, now five per row). Each background has its
+  own accent colour for switches, the cursor and highlights.
+- **Liquid-glass look**: cards, dock and search get a soft highlight along the top and an edge that catches the light at both corners.
+- **Undo after Remove**: dragging an app or button onto Remove shows `Removed … from home · Undo` for a few seconds.
+- **Uninstall asks first**: dropping an app on Uninstall shows a small dialog with its icon before Android's own confirmation.
+- **Forgiving app search**: `fce` finds Facebook, `yuotube` finds YouTube. Close guesses come after exact matches (three at most)
+  and the matched letters are bold.
+- **Web suggestions** (optional, off by default): Settings → Search → Web suggestions shows Google's suggestions above "Search the
+  web". When on, what you type in search is sent to Google.
 - **Keyboard comes up smoothly on swipe-up.** Android hands the keyboard to Laminar ~80–160 ms into the swipe (longer when
   the keyboard app was idle); it used to snap in at 75–99 % open at that moment, which felt late. It now eases in from the
   bottom to catch up with the finger, and if Android refuses or is still busy 150 ms after release, it's shown the normal way

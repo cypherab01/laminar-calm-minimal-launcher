@@ -79,7 +79,11 @@ import com.cypherab01.laminar.ui.home.dragSource
 import com.cypherab01.laminar.data.Slot
 import com.cypherab01.laminar.ui.fadingEdges
 import com.cypherab01.laminar.ui.scrollIndicator
-import com.cypherab01.laminar.ui.searchApps
+import com.cypherab01.laminar.ui.searchHits
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.material.icons.outlined.Search
 import com.cypherab01.laminar.ui.theme.LocalLaminarColors
 import com.cypherab01.laminar.ui.theme.Motion
 import com.cypherab01.laminar.ui.theme.Radii
@@ -112,11 +116,24 @@ fun SearchOverlay(
     onDrop: (Drop?) -> Unit,
     onWebSearch: (String) -> Unit,
     onClose: () -> Unit,
+    suggestionsOn: Boolean = false,
+    suggest: suspend (String) -> List<String> = { emptyList() },
 ) {
     val colors = LocalLaminarColors.current
     var query by remember { mutableStateOf("") }
-    val results = remember(apps, query, usageMs) {
-        if (query.isBlank()) emptyList() else searchApps(apps, query, usageMs).take(MAX_RESULTS)
+    val hits = remember(apps, query, usageMs) {
+        if (query.isBlank()) emptyList() else searchHits(apps, query, usageMs).take(MAX_RESULTS)
+    }
+    val results = remember(hits) { hits.map { it.app } }
+    // Web suggestions (opt-in): asked a moment after typing pauses; a newer query cancels the old ask.
+    var suggestions by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(query, suggestionsOn) {
+        val q = query.trim()
+        if (!suggestionsOn || q.isEmpty()) { suggestions = emptyList(); return@LaunchedEffect }
+        // Old suggestions only stay while the new query still starts with them in mind.
+        if (suggestions.none { it.startsWith(q, ignoreCase = true) }) suggestions = emptyList()
+        delay(SUGGEST_DELAY_MS)
+        suggestions = suggest(q)
     }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -299,7 +316,6 @@ fun SearchOverlay(
                     }
                 }
             } else {
-                // Bottom-up: the web row sits on the field, the best match right above it.
                 LazyColumn(
                     state = resultsState,
                     reverseLayout = true,
@@ -311,11 +327,15 @@ fun SearchOverlay(
                         .fadingEdges(resultsState),
                     contentPadding = PaddingValues(6.dp),
                 ) {
+                    // Bottom-up: best app match right above the field, then the web.
+                    items(hits, key = { it.app.key.encode() }) { hit ->
+                        AppRow(hit.app, selected = hit.app == results.first(), drag, onLaunch, onDrop, hit.match.highlight)
+                    }
                     item(key = "web") {
                         WebRow(query, selected = results.isEmpty(), onClick = { onWebSearch(query.trim()) })
                     }
-                    items(results, key = { it.key.encode() }) { app ->
-                        AppRow(app, selected = app == results.first(), drag, onLaunch, onDrop)
+                    items(suggestions, key = { "s:$it" }) { text ->
+                        SuggestionRow(text, onClick = { onWebSearch(text) })
                     }
                 }
             }
@@ -354,6 +374,7 @@ private fun AppRow(
     drag: AppDragState,
     onLaunch: (AppEntry) -> Unit,
     onDrop: (Drop?) -> Unit,
+    highlight: List<Int> = emptyList(),
 ) {
     val colors = LocalLaminarColors.current
     Row(
@@ -370,11 +391,19 @@ private fun AppRow(
     ) {
         AppIcon(app, 36.dp)
         Spacer(Modifier.width(14.dp))
+        // Matched letters in bold, so it's clear why an app is listed (especially "fce" → Facebook).
+        val label = remember(app.label, highlight) {
+            buildAnnotatedString {
+                app.label.forEachIndexed { i, c ->
+                    if (i in highlight) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(c) } else append(c)
+                }
+            }
+        }
         Text(
-            app.label,
+            label,
             color = colors.content,
             fontSize = 17.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected && highlight.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -406,6 +435,30 @@ private fun WebRow(query: String, selected: Boolean, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
+
+/** A web suggestion: tap searches the web for it. */
+@Composable
+private fun SuggestionRow(text: String, onClick: () -> Unit) {
+    val colors = LocalLaminarColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(Radii.row)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Search, null, tint = colors.faint, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(text, color = colors.content, fontSize = 16.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Pause in typing before asking for web suggestions. */
+private const val SUGGEST_DELAY_MS = 180L
 
 /** How long after release to keep waiting for keyboard control before showing it the normal way. */
 private const val KEYBOARD_GRACE_MS = 150L

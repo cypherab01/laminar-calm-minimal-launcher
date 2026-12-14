@@ -109,6 +109,7 @@ class SettingsCallbacks(
     val onSetTodayRows: (Int) -> Unit,
     val onSetCalendar: (CalendarSystem) -> Unit,
     val onSetShowLabels: (Boolean) -> Unit,
+    val onSetWebSuggestions: (Boolean) -> Unit,
     val onSetHomeColumns: (Int) -> Unit,
     val onUngate: (String) -> Unit,
     val onSetGated: (Set<String>) -> Unit,
@@ -185,6 +186,16 @@ fun SettingsScreen(
                     callbacks.onSetShowLabels(!settings.showLabels)
                 }) {
                     GlassSwitch(settings.showLabels) { callbacks.onSetShowLabels(it) }
+                }
+            }
+        }
+
+        item {
+            Group("Search", "When on, what you type in search is sent to Google to get suggestions. Apps are always found on the phone.") {
+                SettingRow("Web suggestions", "Google suggestions under your apps", onClick = {
+                    callbacks.onSetWebSuggestions(!settings.webSuggestions)
+                }) {
+                    GlassSwitch(settings.webSuggestions) { callbacks.onSetWebSuggestions(it) }
                 }
             }
         }
@@ -385,14 +396,14 @@ private fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun BackgroundPicker(current: BackgroundStyle, onPick: (BackgroundStyle) -> Unit) {
     val colors = LocalLaminarColors.current
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        BackgroundStyle.entries.forEach { style ->
+    // Five per row, so every swatch keeps a comfortable size on a narrow phone.
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
+    BackgroundStyle.entries.chunked(BACKGROUNDS_PER_ROW).forEach { rowStyles ->
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        rowStyles.forEach { style ->
             val selected = style == current
             Column(
-                Modifier.clip(Radii.row).clickable { onPick(style) }.padding(6.dp),
+                Modifier.weight(1f).clip(Radii.row).clickable { onPick(style) }.padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
@@ -412,11 +423,17 @@ private fun BackgroundPicker(current: BackgroundStyle, onPick: (BackgroundStyle)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(style.label, color = if (selected) colors.content else colors.muted, fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
+        // Keep the last row's swatches the same width as the others.
+        repeat(BACKGROUNDS_PER_ROW - rowStyles.size) { Spacer(Modifier.weight(1f)) }
+    }
+    }
     }
 }
+
+private const val BACKGROUNDS_PER_ROW = 5
 
 
 /** iOS-style segmented control. */

@@ -6,7 +6,7 @@ What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN
 ```sh
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:installDebug           # with a device/emulator attached
-./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank)
+./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank + fuzzy, suggestions parse)
 ./gradlew :app:lintDebug              # expected: no errors; one intentional StaticFieldLeak warning
 ./gradlew :app:assembleRelease        # signed release APK (needs keystore.properties, see RELEASE.md)
 ./gradlew :app:bundleRelease          # Play Store bundle (.aab)
@@ -31,10 +31,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
 | `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps`, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
 | `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`, `DEFAULT_HOME_COLUMNS`/`HOME_COLUMN_CHOICES` + `reflowCells` (cell numbers depend on the column count), `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
-| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default false), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
+| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `web_suggestions` (default false), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents`. The maths is the pure `UsageCalculator.summarize` (unit-tested in `UsageCalculatorTest`): per-activity RESUMED→PAUSED/STOPPED intervals, 6h look-back clipped to midnight, screen off / keyguard / shutdown close open intervals; unlocks = KEYGUARD_HIDDEN since midnight (screen-ons without a lock screen) |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
+| `data/SuggestionRepository.kt` | Opt-in Google search suggestions (`suggestqueries.google.com`, `client=firefox`), session LRU cache, `parseSuggestions` (pure, tested) |
 | `data/WeatherRepository.kt` | Open-Meteo current weather + today's high/low at coarse location (30 min cache) |
 | `system/LockAccessibilityService.kt` | Lock screen + open notifications via global actions |
 | `system/MediaListenerService.kt`, `MediaRepository.kt` | Media-session access for the media card |
@@ -50,9 +51,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `ui/setup/Permissions.kt` | `PERMISSION_STEPS` (shared by setup guide + settings), `PermissionActions` |
 | `ui/setup/OnboardingScreen.kt` | First-run guide, `PillButton` |
 | `ui/gate/CodeGateScreen.kt` | Code screen (pause before gated apps); still the v0.2 mustard look until restyled per DESIGN.md §9 |
-| `ui/Components.kt` | `ItemIcon` (app / widget button / ghost), `Slot.label`, `dockIconSize`, `GlassSearchField`, dialogs (`GlanceCardDialog`, `AccessibilityDisclosureDialog`, …), `weatherIcon`/`weatherLabel`, `searchApps`/`matchRank` |
+| `ui/Components.kt` | `ItemIcon` (app / widget button / ghost), `Slot.label`, `dockIconSize`, `GlassSearchField`, dialogs (`GlanceCardDialog`, `AccessibilityDisclosureDialog`, …), `weatherIcon`/`weatherLabel` |
+| `ui/AppSearch.kt` | Pure app search: `searchHits` (ranked `SearchHit`s, max `MAX_FUZZY` forgiving), `searchApps`, `matchApp` → `AppMatch(rank, highlight)`, `RANK_*`, `typoDistance` (OSA). Tested in `AppSearchTest` / `UtilTest` |
+| `ui/Feedback.kt` | `UndoToast` (glass "Removed X · Undo" at the top, springs in, 4 s) and `UninstallDialog` (icon + Cancel / Uninstall) |
 | `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` (fill + specular glow + hairline) / `glassInset()`, `LocalInsideGlass`, `Radii`, `TABULAR`, `Inter` (font family from `res/font/inter_variable.ttf`), `TabularStyle`, typography (Inter on every style), `Retro` palette (goes away with the v0.3 code-screen restyle) |
-| `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette()`, `MeshBackground` (cached radial-gradient mesh) |
+| `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette(dark)` → `MeshPalette(base, blobs: List<Blob>, accent, sheen, floor)`; layouts `classic` (3 blobs) / `bloom` (4); `MeshBackground` draws blobs + diagonal sheen + bottom floor, all brushes cached |
 | `ui/theme/Motion.kt` | Spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressable()` (spring press scale, no ripple, long-press haptic) |
 | `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion (`fromGregorian`, `monthLatin`); `Format.dateParts(date, bs)` → weekday/day/month/year for the home header (BS falls back to AD out of range); durations/times, `clockShort`, `alarmCaption`, `zoneDifference` |
 
@@ -68,6 +71,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 ## Conventions
 - **No stacked translucency**: only one translucent layer may be over the home page; `HomeScreen` fades its widgets out
   when `overlay != NONE`. Inside a glass container, provide `LocalInsideGlass = true` and use `glassInset` for nested controls.
+- **New background**: `BackgroundStyle` entry (id never changes) → branch in `basePalette` with dark + light `MeshPalette` and an accent. The accent replaces `LaminarColors.accent` in `MainActivity`; the picker lists it automatically (5 per row).
 - **Backgrounds**: built-in styles clear `FLAG_SHOW_WALLPAPER` (`MainActivity.setShowWallpaper`) and draw `MeshBackground`;
   wallpaper blur is only applied for `BackgroundStyle.SYSTEM`.
 - **Glass**: use `Modifier.glass(colors, shape)` for any surface over the background; text colours from `LocalLaminarColors`
@@ -108,7 +112,12 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   handler for an intent (or a package fallback list). The VM writes the default home only on a fresh install
   (`!homeInitialized && !onboarded`).
 - **Drag targets**: `DropTarget.Remove / AppInfo / Uninstall`, chosen per drag by `AppDragState.actions`; `DragActions` draws the
-  pills and registers `actionZones`; `applyDrop` runs them. `dragSource` has no menu callback any more.
+  pills and registers `actionZones`; `applyDrop` runs them. Remove → `vm.removeWithUndo` (remembers zone + cell/index in `RemovedItem`;
+  `undoRemove` → `Prefs.restore`); Uninstall → `vm.askUninstall` → `UninstallDialog` → `confirmUninstall`. Never call `appRepo.uninstall` directly. `dragSource` has no menu callback any more.
+- **Search matching**: change ranking only in `ui/AppSearch.kt` and add a case to `AppSearchTest`. Forgiving kinds must stay after every
+  exact match and capped, and must return highlight indices when they can (the bold letters are what keeps them from looking random).
+- **Web suggestions**: only through `vm.webSuggestions` (returns empty unless the setting is on). Any new network call must be opt-in
+  and added to `PRIVACY.md` + the Play Data safety form.
 - **Search stays composed**: never wrap it in `AnimatedVisibility`; it parks off-screen via `layout {}` so opening is just focus + keyboard.
 - **Tappable things**: use `Modifier.pressable(onLongClick) { … }` (spring press, no ripple), placed before `glass()` so the whole surface scales.
 - **New home widget**: `HomeWidget` entry (gets a Settings switch for free) → render it in `HomeScreen` behind `settings.shows(...)`.
@@ -129,6 +138,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Unreleased: backgrounds, liquid glass, undo/uninstall dialog, fuzzy search, web suggestions (2026-12-14)**: compiles, 57 unit
+  tests pass (new `AppSearchTest`), lint 0 errors. Installed (debug, over existing data) on the owner's **Pixel**: home renders in
+  light Aurora with the new glass edges; search `whtsap` → WhatsApp (pre-selected, matched letters bold), `yuotube` → YouTube.
+  **Not tried**: the new backgrounds and the picker's 5-per-row layout, dark mode, dropping on Remove (toast + Undo, also after the
+  cell was taken), the Uninstall dialog, web suggestions on (Settings → Search) incl. offline / slow network, a fresh install.
 - **Swipe-up keyboard (2026-12-14)**: measured on the owner's Pixel with timing logs (since removed). Before: control granted
   80–160 ms after the request, keyboard snapped to 75–99 % in one frame. After: still granted (6/6 quick swipes), keyboard rises
   over ~7 frames (screen recording, frame by frame). Tried and rejected: keeping the search field focused while closed (Compose

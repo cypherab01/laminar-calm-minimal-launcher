@@ -135,6 +135,10 @@ enum class BackgroundStyle(val id: String, val label: String) {
     OCEAN("ocean", "Ocean"),
     EMBER("ember", "Ember"),
     GRAPHITE("graphite", "Graphite"),
+    MIDNIGHT("midnight", "Midnight"),
+    DUSK("dusk", "Dusk"),
+    BLOOM("bloom", "Bloom"),
+    SAGE("sage", "Sage"),
     SYSTEM("system", "Wallpaper");
 
     companion object {
@@ -170,6 +174,8 @@ data class LauncherSettings(
     val calendar: CalendarSystem,
     /** Names under the icons on the home grid. On by default since 2026-12-14. */
     val showLabels: Boolean,
+    /** Google search suggestions under the search results. Off by default (sends typed text to Google). */
+    val webSuggestions: Boolean = false,
 ) {
     val homeItems: Collection<Slot> get() = homeCells.values
     fun contains(zone: Zone, item: Slot): Boolean = if (zone == Zone.HOME) item in homeCells.values else item in dock

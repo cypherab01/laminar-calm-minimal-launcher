@@ -1,5 +1,6 @@
 package com.cypherab01.laminar.ui.home
 
+import com.cypherab01.laminar.ui.label
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -215,9 +216,11 @@ fun LauncherViewModel.applyDrop(drop: Drop) {
     when (val t = drop.target) {
         is DropTarget.Place ->
             place(slot, (drop.item.source as? DragSource.Placed)?.zone, t.zone, t.index, drop.homeCellCount)
-        DropTarget.Remove -> (drop.item.source as? DragSource.Placed)?.let { remove(it.zone, slot) }
+        DropTarget.Remove -> (drop.item.source as? DragSource.Placed)?.let {
+            removeWithUndo(it.zone, slot, slot.label(appsByKey.value))
+        }
         DropTarget.AppInfo -> drop.item.app?.let(::appInfo)
-        DropTarget.Uninstall -> drop.item.app?.let(::uninstall)
+        DropTarget.Uninstall -> drop.item.app?.let(::askUninstall)
     }
 }
 

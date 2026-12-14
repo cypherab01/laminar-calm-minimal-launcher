@@ -70,6 +70,10 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-14 | Choosing apps | One **multi-select picker** for home apps, dock apps (≤6) and code-gated apps, from Settings and from a **Your apps** setup step, so nobody has to drag every app |
 | 2026-12-14 | Default home | Fresh installs mirror the owner's own layout (screenshot of their phone): Wi-Fi/Lock + 10 apps incl. **Laminar Settings on home**, each resolved **by role** to what's on the phone (default browser, Morphe if no YouTube…), not hard-coded packages |
 | 2026-12-14 | App labels | **On by default** (names under home icons). Anyone who never touched the switch sees labels after updating |
+| 2026-12-14 | Backgrounds | **Four more built-in backgrounds** (Midnight, Dusk, Bloom, Sage; 8 + Wallpaper), each with its **own accent colour**. Glass gets an iOS 26 "liquid glass" finish (lens highlight on top, rim light catching both corners), still pure drawing |
+| 2026-12-14 | Remove / Uninstall | **Uninstall** (drag target) asks first in a small Laminar dialog (icon, `Uninstall X?`, Cancel / Uninstall), then Android's own confirm. **Remove** has no dialog: a glass toast `Removed X from home · Undo` for 4 s puts it back in its old cell |
+| 2026-12-14 | Web suggestions | Google search suggestions in search, **off by default** (Settings → Search → Web suggestions): when on, typed text is sent to Google. Privacy policy updated |
+| 2026-12-14 | App search | **Forgiving matches** after every exact one: letters in order (`fce` → Facebook) and one typo (`yuotube`), max 3, matched letters shown in bold so a result never looks unexplained. App pickers stay exact-only |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -81,8 +85,10 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 > specular glass, tabular numerals). The rest of [DESIGN.md](./DESIGN.md) is still to come (see its plan).
 
 ### Background
-Settings → Background: **Aurora** (default), **Ocean**, **Ember**, **Graphite** are soft mesh gradients drawn by Laminar
-(each has a light and a dark variant that follows the system theme). With these, the system wallpaper isn't composited at all.
+Settings → Background (five per row): **Aurora** (default), **Ocean**, **Ember**, **Graphite**, **Midnight**, **Dusk**, **Bloom**,
+**Sage** are soft mesh gradients drawn by Laminar (each has a light and a dark variant that follows the system theme, a faint
+diagonal light sheen and a slightly darker bottom for dock contrast). Each brings its **own accent colour** (switches, caret,
+Undo, hovered drag targets). With these, the system wallpaper isn't composited at all.
 **Wallpaper** uses the phone's wallpaper with a light scrim, blurred behind overlays on Android 12+.
 
 ### Layering rule
@@ -147,6 +153,10 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
   - from home / dock: **Remove** (+ **App info** for apps; widget buttons and Laminar Settings only get Remove);
   - from the app list / search: **App info** + **Uninstall** (Uninstall only for user-installed apps; Laminar Settings gets none).
   Each pill's drop zone is generous (its band from the top of the screen to just below it); the pill grows and tints when hovered.
+  - Dropped on **Remove** → gone at once, and a glass toast at the top reads `Removed YouTube from home` (or `from the dock`) ·
+    **Undo** for 4 seconds; Undo puts it back in the same cell / dock position (first free cell if that one was taken since).
+  - Dropped on **Uninstall** → a small dialog (app icon, `Uninstall YouTube?`, "The app and its data will be removed from this
+    phone.", **Cancel** / red **Uninstall**); Uninstall then opens Android's own confirmation.
 - **No long-press menu**: long-press and release without moving does nothing. Placing = drag; code gate = Settings → Code screen;
   several apps at once = Settings → Home apps / Dock apps.
 
@@ -165,9 +175,18 @@ Anything tappable shrinks slightly with a spring while pressed (no ripple). Retu
 
 ### Search (swipe up)
 - Glass search field at the bottom, above the keyboard. Results sit right above it, **best match closest to the field**.
-- Ranking: label prefix → word prefix → substring → initials (`gm` → Google Maps); ties go to the app **used most today**.
+- Ranking: label prefix → word prefix → substring → initials (`gm` → Google Maps); words also split at capitals (`WhatsApp` = Whats + App).
+  Ties go to the app **used most today**.
+- **Forgiving matches** (3+ letters), always listed after every exact match and at most 3 of them: letters **in order** starting a word
+  and not spread far (`fce` → Facebook, `tgm` → Telegram), then **one typo** (two from 8 letters) with the first letter right
+  (`yuotube` → YouTube, `calcualtor` → Calculator). If nothing matches exactly, the best forgiving match is pre-selected like any top result.
+- Matched letters are **bold** in each result, so it's visible why an app is listed.
 - The top result is **pre-selected** (highlighted, ↵ icon); **Enter opens it** without tapping. Typing `you` then Enter opens YouTube.
-- No match → "Search the web for …" (Enter does that too).
+- Bottom-up above the field: app results (best nearest the field), then **Search the web for "…"**; no app match → that row is
+  pre-selected and Enter does it.
+- **Web suggestions** (Settings → Search, **off by default**): up to 4 Google suggestions above the web row, asked ~180 ms after typing
+  pauses (2+ letters); tap one to search the web for it. When on, the typed text (and the phone's language) goes to
+  `suggestqueries.google.com`, nothing else; answers are cached for the session.
 - Empty query → **every app A–Z** in a scrolling glass list with letter headers (`#` group last).
 - Long-press + drag any row onto the home grid or dock.
 - Long-press a result → drag it (home, dock, App info, Uninstall). Tap outside / Back / **Close** closes; with text typed the button reads **Clear** and empties the field.
@@ -201,8 +220,9 @@ Opened from search, search closes first (keyboard down) just like a normal launc
 ### Settings ("Laminar Settings", last in the app list), iOS-style grouped glass sections
 Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
 Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
-- **Background**: swatches for the built-in backgrounds + Wallpaper.
+- **Background**: swatches for the built-in backgrounds + Wallpaper, five per row.
 - **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default).
+- **Search**: Web suggestions switch (off by default; footer says typed text goes to Google when on).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
 - **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).

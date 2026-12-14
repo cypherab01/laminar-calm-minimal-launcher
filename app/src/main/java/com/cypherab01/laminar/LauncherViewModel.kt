@@ -24,6 +24,7 @@ import com.cypherab01.laminar.data.HomeWidget
 import com.cypherab01.laminar.data.Prefs
 import com.cypherab01.laminar.data.QuickAction
 import com.cypherab01.laminar.data.Slot
+import com.cypherab01.laminar.data.SuggestionRepository
 import com.cypherab01.laminar.data.Zone
 import com.cypherab01.laminar.data.UsageRepository
 import com.cypherab01.laminar.data.UsageSummary
@@ -56,6 +57,9 @@ data class PermissionStatus(
     val writeSettings: Boolean = false,
 )
 
+/** An item just removed from [zone] (home cell or dock position [index]), kept for undo. */
+data class RemovedItem(val zone: Zone, val item: Slot, val index: Int, val label: String, val id: Long)
+
 /** What's layered over the home page. Only one at a time. */
 enum class Overlay { NONE, SEARCH, SETTINGS }
 
@@ -67,6 +71,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val usageRepo = UsageRepository(ctx)
     private val calendarRepo = CalendarRepository(ctx)
     private val weatherRepo = WeatherRepository(ctx, prefs)
+    private val suggestionRepo = SuggestionRepository()
     val mediaRepo = MediaRepository(ctx)
     val quickActions = QuickActions(ctx, onNeedAccessibility = { showAccessibilityDisclosure() })
     val deviceStatusRepo = DeviceStatusRepository(ctx)
@@ -109,6 +114,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Accessibility prominent disclosure dialog is showing (Play policy: shown before the settings page). */
     private val _accessibilityDisclosure = MutableStateFlow(false)
     val accessibilityDisclosure = _accessibilityDisclosure.asStateFlow()
+
+    /** Last item dragged onto Remove, offered for undo for a few seconds (null = no toast). */
+    private val _removed = MutableStateFlow<RemovedItem?>(null)
+    val removed = _removed.asStateFlow()
+
+    /** App dropped on Uninstall, waiting for the confirm dialog. */
+    private val _uninstallAsk = MutableStateFlow<AppEntry?>(null)
+    val uninstallAsk = _uninstallAsk.asStateFlow()
 
     /** App waiting behind the code screen. */
     private val _gated = MutableStateFlow<AppEntry?>(null)
@@ -221,7 +234,38 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun expandNotifications() = expandNotificationShade(ctx)
 
     fun appInfo(app: AppEntry) = appRepo.openAppInfo(app)
-    fun uninstall(app: AppEntry) = appRepo.uninstall(app)
+
+    /** Uninstall goes through Laminar's confirm dialog first, then Android's own. */
+    fun askUninstall(app: AppEntry) { _uninstallAsk.value = app }
+    fun cancelUninstall() { _uninstallAsk.value = null }
+    fun confirmUninstall() {
+        val app = _uninstallAsk.value ?: return
+        _uninstallAsk.value = null
+        appRepo.uninstall(app)
+    }
+
+    /** Removes [item] from [zone] and offers undo (a toast with the item's [label]). */
+    fun removeWithUndo(zone: Zone, item: Slot, label: String) {
+        val s = settings.value
+        val index = if (zone == Zone.HOME) {
+            s.homeCells.entries.firstOrNull { it.value == item }?.key
+        } else {
+            s.dock.indexOf(item).takeIf { it >= 0 }
+        } ?: return
+        prefs.remove(zone, item)
+        _removed.value = RemovedItem(zone, item, index, label, System.nanoTime())
+    }
+
+    fun undoRemove() {
+        val r = _removed.value ?: return
+        _removed.value = null
+        prefs.restore(r.zone, r.item, r.index)
+    }
+
+    /** Hides the undo toast, unless a newer remove replaced [id] meanwhile. */
+    fun dismissRemoved(id: Long) {
+        if (_removed.value?.id == id) _removed.value = null
+    }
 
     fun usageToday(packageName: String): Long = _usage.value?.perPackageMs?.get(packageName) ?: 0L
 
@@ -239,6 +283,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
     fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
     fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
+    fun setWebSuggestions(on: Boolean) = prefs.setWebSuggestions(on)
+
+    /** Web suggestions for [query]; empty unless the user turned them on. */
+    suspend fun webSuggestions(query: String): List<String> =
+        if (settings.value.webSuggestions) suggestionRepo.suggest(query) else emptyList()
     fun setHomeColumns(columns: Int) = prefs.setHomeColumns(columns)
 
     // Home grid + dock layout (apps and widget buttons placed freely).

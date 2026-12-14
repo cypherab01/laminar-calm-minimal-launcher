@@ -36,11 +36,13 @@ class Prefs(context: Context) {
         todayRows = sp.getInt(KEY_TODAY_ROWS, DEFAULT_TODAY_ROWS).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
         calendar = CalendarSystem.fromId(sp.getString(KEY_CALENDAR, null)),
         showLabels = sp.getBoolean(KEY_SHOW_LABELS, true),
+        webSuggestions = sp.getBoolean(KEY_WEB_SUGGESTIONS, false),
     )
 
     fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }
     fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
     fun setShowLabels(show: Boolean) = update { putBoolean(KEY_SHOW_LABELS, show) }
+    fun setWebSuggestions(on: Boolean) = update { putBoolean(KEY_WEB_SUGGESTIONS, on) }
 
     /**
      * Apps per home row. Wider keeps every app in place; narrower re-packs them in reading order
@@ -155,6 +157,25 @@ class Prefs(context: Context) {
         else putDock(_settings.value.dock - item)
     }
 
+    /**
+     * Undo of a remove: puts [item] back at [index] in [zone] (its old cell, or position in the dock).
+     * If that cell has been taken since, it goes to the first free cell. False when there's no room.
+     */
+    fun restore(zone: Zone, item: Slot, index: Int): Boolean {
+        val s = _settings.value
+        if (s.contains(zone, item)) return true
+        return if (zone == Zone.HOME) {
+            val cell = index.takeIf { it >= 0 && it !in s.homeCells }
+                ?: firstFreeCell(s.homeCells, s.homeColumns * MAX_HOME_ROWS) ?: return false
+            update { putHome(s.homeCells + (cell to item)) }
+            true
+        } else {
+            val next = placeItem(s.dock, item, index.coerceIn(0, s.dock.size), MAX_DOCK) ?: return false
+            update { putDock(next) }
+            true
+        }
+    }
+
     /** Adds [item] to [zone] if it isn't there yet (home: first free cell from the bottom). False when full. */
     fun add(zone: Zone, item: Slot): Boolean {
         val s = _settings.value
@@ -241,6 +262,7 @@ class Prefs(context: Context) {
         private const val KEY_TODAY_ROWS = "today_rows"
         private const val KEY_CALENDAR = "calendar"
         private const val KEY_SHOW_LABELS = "show_labels"
+        private const val KEY_WEB_SUGGESTIONS = "web_suggestions"
         private const val KEY_HOME_COLUMNS = "home_columns"
         private const val KEY_W_HIGH = "weather_high"
         private const val KEY_W_LOW = "weather_low"

@@ -68,7 +68,7 @@ fun AppPickerDialog(
         val first = initial.toSet()
         apps.filter { it.key in first }.sortedBy { initial.indexOf(it.key) } + apps.filter { it.key !in first }
     }
-    val shown = remember(ordered, query) { if (query.isBlank()) ordered else searchApps(ordered, query) }
+    val shown = remember(ordered, query) { if (query.isBlank()) ordered else searchApps(ordered, query, fuzzy = false) }
     val full = max != null && chosen.size >= max
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

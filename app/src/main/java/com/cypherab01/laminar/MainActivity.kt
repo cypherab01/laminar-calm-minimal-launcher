@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cypherab01.laminar.data.AppEntry
-import com.cypherab01.laminar.data.BackgroundStyle
 import com.cypherab01.laminar.data.Slot
 import com.cypherab01.laminar.data.MAX_DOCK
 import com.cypherab01.laminar.data.QuickAction
@@ -58,6 +57,8 @@ import com.cypherab01.laminar.ui.search.SearchOverlay
 import com.cypherab01.laminar.ui.search.SearchReveal
 import com.cypherab01.laminar.ui.settings.SettingsCallbacks
 import com.cypherab01.laminar.ui.settings.SettingsScreen
+import com.cypherab01.laminar.ui.UndoToast
+import com.cypherab01.laminar.ui.UninstallDialog
 import com.cypherab01.laminar.ui.setup.OnboardingScreen
 import com.cypherab01.laminar.ui.setup.PermissionActions
 import com.cypherab01.laminar.ui.theme.LaminarTheme
@@ -80,10 +81,12 @@ class MainActivity : ComponentActivity() {
                 // Over a raw system wallpaper, overlays need a heavier scrim (blur may be unavailable).
                 val settings by vm.settings.collectAsStateWithLifecycle()
                 val base = LocalLaminarColors.current
-                val colors = if (settings.background == BackgroundStyle.SYSTEM) {
+                // Built-in backgrounds bring their own accent (one per background, DESIGN.md §5).
+                val mesh = settings.background.palette(base.isDark)
+                val colors = if (mesh == null) {
                     base.copy(overlayScrim = base.overlayScrim.copy(alpha = 0.6f))
                 } else {
-                    base
+                    base.copy(accent = mesh.accent)
                 }
                 CompositionLocalProvider(LocalLaminarColors provides colors) {
                     LauncherRoot(vm, resumeTick, ::setWallpaperBlur, ::setShowWallpaper)
@@ -161,6 +164,8 @@ private fun LauncherRoot(
     val actionStates by vm.actionStates.collectAsStateWithLifecycle()
     val usageByPackage by vm.usageByPackage.collectAsStateWithLifecycle()
     val accessibilityDisclosure by vm.accessibilityDisclosure.collectAsStateWithLifecycle()
+    val removed by vm.removed.collectAsStateWithLifecycle()
+    val uninstallAsk by vm.uninstallAsk.collectAsStateWithLifecycle()
 
     val azRows by vm.azRows.collectAsStateWithLifecycle()
     val drag = remember { AppDragState() }
@@ -282,6 +287,8 @@ private fun LauncherRoot(
             onDrop = onDrop,
             onWebSearch = vm::webSearch,
             onClose = vm::closeOverlay,
+            suggestionsOn = settings.webSuggestions,
+            suggest = vm::webSuggestions,
         )
 
         AnimatedVisibility(visible = overlay == Overlay.SETTINGS, enter = fadeIn(), exit = fadeOut()) {
@@ -302,6 +309,7 @@ private fun LauncherRoot(
                     onSetTodayRows = vm::setTodayRows,
                     onSetCalendar = vm::setCalendar,
                     onSetShowLabels = vm::setShowLabels,
+                    onSetWebSuggestions = vm::setWebSuggestions,
                     onSetHomeColumns = { vm.setHomeColumns(it) },
                     onUngate = { vm.setGated(it, false) },
                     onSetGated = vm::setGatedPackages,
@@ -346,6 +354,11 @@ private fun LauncherRoot(
 
         DragActions(drag)
         DraggedIcon(drag)
+        UndoToast(removed, onUndo = vm::undoRemove, onTimeout = vm::dismissRemoved)
+    }
+
+    uninstallAsk?.let { app ->
+        UninstallDialog(app, onConfirm = vm::confirmUninstall, onDismiss = vm::cancelUninstall)
     }
 
     editingGlance?.let { index ->

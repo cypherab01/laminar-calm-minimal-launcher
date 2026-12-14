@@ -324,32 +324,6 @@ fun AccessibilityDisclosureDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/**
- * Pixel-style app search: prefix matches first, then word-prefix matches, then substring
- * matches, then initials ("gm" → "Google Maps"). Ties go to the app used most today, so the
- * app you probably want is first (and auto-selected).
- */
-fun searchApps(apps: List<AppEntry>, query: String, usageMs: Map<String, Long> = emptyMap()): List<AppEntry> {
-    val q = query.trim().lowercase()
-    if (q.isEmpty()) return apps
-    return apps.mapNotNull { app -> matchRank(app.label, q)?.let { it to app } }
-        .sortedWith(compareBy<Pair<Int, AppEntry>> { it.first }.thenByDescending { usageMs[it.second.packageName] ?: 0L })
-        .map { it.second }
-}
-
-/** 0 = label prefix, 1 = word prefix, 2 = substring, 3 = initials, null = no match. [q] must be lowercase. */
-fun matchRank(label: String, q: String): Int? {
-    val l = label.lowercase()
-    if (l.startsWith(q)) return 0
-    val words = l.split(' ', '-', '_', '.', ':').filter { it.isNotEmpty() }
-    return when {
-        words.any { it.startsWith(q) } -> 1
-        l.contains(q) -> 2
-        words.joinToString("") { it.take(1) }.startsWith(q) -> 3
-        else -> null
-    }
-}
-
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
