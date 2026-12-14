@@ -168,7 +168,7 @@ data class LauncherSettings(
     val todayRows: Int,
     /** Calendar the home date header uses. */
     val calendar: CalendarSystem,
-    /** Names under the icons on the home grid. Off by default (icons only). */
+    /** Names under the icons on the home grid. On by default since 2026-12-14. */
     val showLabels: Boolean,
 ) {
     val homeItems: Collection<Slot> get() = homeCells.values

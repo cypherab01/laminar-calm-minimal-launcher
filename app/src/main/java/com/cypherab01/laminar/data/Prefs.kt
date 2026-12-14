@@ -35,7 +35,7 @@ class Prefs(context: Context) {
         // v0.7 allowed any 1–8; snap to the nearest choice.
         todayRows = sp.getInt(KEY_TODAY_ROWS, DEFAULT_TODAY_ROWS).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
         calendar = CalendarSystem.fromId(sp.getString(KEY_CALENDAR, null)),
-        showLabels = sp.getBoolean(KEY_SHOW_LABELS, false),
+        showLabels = sp.getBoolean(KEY_SHOW_LABELS, true),
     )
 
     fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }

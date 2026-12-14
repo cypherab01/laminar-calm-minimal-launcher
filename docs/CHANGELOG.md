@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **App names under home icons by default** (Settings → Home → App labels turns them off).
 - **Choose apps in one go.** Settings → Home → **Home apps** / **Dock apps** and Settings → Code screen → **Choose apps** open a
   picker with checkboxes and search. The setup guide gets a **Your apps** step showing the home and dock picked for this phone.
 - **Long-press menu removed.** Dragging an app from home or the dock shows **Remove** and **App info** at the top; dragging from the

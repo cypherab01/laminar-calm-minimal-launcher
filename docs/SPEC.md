@@ -53,7 +53,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-08 | Today card (v0.9.2) | **Resize/width editing dropped**: always full width, no long-press edit mode. Height stays a Settings choice (3/5/8), **default 3** |
 | 2026-12-08 | Date (v0.10) | Home date can be **AD or BS** (Settings → Widgets → Date), **AD default** since users may be outside Nepal. Header redesigned: small weekday label, date as the main line, year on the right (fills the width) |
 | 2026-12-08 | Font (v0.10) | **Inter** everywhere (variable font, bundled in `res/font`, OFL), replacing the system sans. Not a downloadable font: home must render in its final font on the first frame |
-| 2026-12-08 | App labels (v0.10) | Home grid shows **icons only by default**; Settings → Home → App labels turns names on |
+| 2026-12-08 | App labels (v0.10) | Home grid shows **icons only by default**; Settings → Home → App labels turns names on *(superseded 2026-12-14: labels on by default)* |
 | 2026-12-09 | Apps per row (1.1.0) | Home grid width is a setting: **4–7 apps per row, default 4**. Rows keep fitting the screen (max 8). Wider keeps positions; narrower **re-packs in reading order** (user choice) |
 | 2026-12-09 | Package visibility (1.0.2) | Play asked for a `QUERY_ALL_PACKAGES` declaration + video. Dropped the permission; a `<queries>` intent for `MAIN`/`LAUNCHER` gives Laminar every app with a launcher icon, which is all it shows. **1.0.2 (code 102)** |
 | 2026-12-09 | Accessibility disclosure (1.0.1) | Play review asked for a prominent disclosure video. Laminar now **never opens Accessibility settings without the disclosure first** (purpose, "does not read screen content", "collects and shares no data", **Agree / Not now**): as the setup-guide card, and as a dialog from Settings → Permissions and from double-tap / Lock while the service is off. Text lives in `ACCESSIBILITY_DISCLOSURE`. Ships as **1.0.1 (code 101)** because 1.0.0 was already uploaded |
@@ -69,6 +69,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-14 | Long-press menu | **Removed.** Remove / App info (from home, dock) and App info / Uninstall (from the app list) are drag targets with a nicer pill UI, like Pixel. Code gate moves to a Settings picker |
 | 2026-12-14 | Choosing apps | One **multi-select picker** for home apps, dock apps (≤6) and code-gated apps, from Settings and from a **Your apps** setup step, so nobody has to drag every app |
 | 2026-12-14 | Default home | Fresh installs mirror the owner's own layout (screenshot of their phone): Wi-Fi/Lock + 10 apps incl. **Laminar Settings on home**, each resolved **by role** to what's on the phone (default browser, Morphe if no YouTube…), not hard-coded packages |
+| 2026-12-14 | App labels | **On by default** (names under home icons). Anyone who never touched the switch sees labels after updating |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -117,7 +118,7 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
 3. **Media**: shown only while something is playing (slides in/out): art, title, artist, ⏮ ⏯ ⏭; tap opens the player.
 4. **Home grid** (positional, Pixel-style): 4–7 columns (Settings → Home → Apps per row, default 4; icons 54/50/46/42dp) × as many rows as fit at 78dp (96dp with labels; max 8), anchored to the bottom.
    Rows then **stretch to fill the entire free space** (up to 104dp each, 116dp with labels), so there's no unused strip above the grid.
-   **Icons only by default**; names under them with Settings → Home → App labels. With labels on, rows are taller so
+   **Names under the icons by default**; Settings → Home → App labels turns them off (icons only). With labels on, rows are taller so
    each icon + name keeps a clear gap from the row below (may fit one row fewer on short screens).
    The grid never gets fewer rows than the highest placed app needs (`HomeMiddle` shrinks the Today card first).
    Apps **and widget buttons** (Lock, Wi-Fi, Mobile data, Auto-brightness, Flashlight) can sit in **any cell**; empty cells
@@ -200,7 +201,7 @@ Opened from search, search closes first (keyboard down) just like a normal launc
 Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
 Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
 - **Background**: swatches for the built-in backgrounds + Wallpaper.
-- **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (off by default).
+- **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
 - **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).
