@@ -54,7 +54,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-08 | Date (v0.10) | Home date can be **AD or BS** (Settings → Widgets → Date), **AD default** since users may be outside Nepal. Header redesigned: small weekday label, date as the main line, year on the right (fills the width) |
 | 2026-12-08 | Font (v0.10) | **Inter** everywhere (variable font, bundled in `res/font`, OFL), replacing the system sans. Not a downloadable font: home must render in its final font on the first frame |
 | 2026-12-08 | App labels (v0.10) | Home grid shows **icons only by default**; Settings → Home → App labels turns names on *(superseded 2026-12-14: labels on by default)* |
-| 2026-12-09 | Apps per row (1.1.0) | Home grid width is a setting: **4–7 apps per row, default 4**. Rows keep fitting the screen (max 8). Wider keeps positions; narrower **re-packs in reading order** (user choice) |
+| 2026-12-09 | Apps per row (test build "1.1.0", shipped in 1.0.0) | Home grid width is a setting: **4–7 apps per row, default 4**. Rows keep fitting the screen (max 8). Wider keeps positions; narrower **re-packs in reading order** (user choice) |
 | 2026-12-09 | Package visibility (1.0.2) | Play asked for a `QUERY_ALL_PACKAGES` declaration + video. Dropped the permission; a `<queries>` intent for `MAIN`/`LAUNCHER` gives Laminar every app with a launcher icon, which is all it shows. **1.0.2 (code 102)** |
 | 2026-12-09 | Accessibility disclosure (1.0.1) | Play review asked for a prominent disclosure video. Laminar now **never opens Accessibility settings without the disclosure first** (purpose, "does not read screen content", "collects and shares no data", **Agree / Not now**): as the setup-guide card, and as a dialog from Settings → Permissions and from double-tap / Lock while the service is off. Text lives in `ACCESSIBILITY_DISCLOSURE`. Ships as **1.0.1 (code 101)** because 1.0.0 was already uploaded |
 | 2026-12-09 | Label spacing (1.0.2) | With labels on, home rows are taller (min 96dp, max 116dp) so labelled rows don't feel cramped; icons-only rows unchanged |
@@ -78,9 +78,9 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 
 ---
 
-## Current behaviour (1.0.0)
+## Current behaviour (1.1.0)
 
-> 1.0.0 is the first public release (see CHANGELOG for everything since v0.4). Privacy: [`PRIVACY.md`](./PRIVACY.md) · Shipping: [`RELEASE.md`](./RELEASE.md).
+> 1.1.0 (2026-12-14) is the second public release; 1.0.0 was the first (see CHANGELOG for everything since v0.4). Privacy: [`PRIVACY.md`](./PRIVACY.md) · Shipping: [`RELEASE.md`](./RELEASE.md).
 > Historical note: v0.4.0 added the date header, drag and drop, the A–Z search list and the scrolling Today card on top of v0.3.0, which shipped the new home layout and the first part of the design language (press springs, home recede/settle,
 > specular glass, tabular numerals). The rest of [DESIGN.md](./DESIGN.md) is still to come (see its plan).
 

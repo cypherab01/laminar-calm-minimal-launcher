@@ -1,12 +1,17 @@
 # Google Play release notes
 
 Paste-ready "What's new" text for the Play Console (Release → Release notes). Play allows **500 characters** per
-language, so keep each block under that. Newest first. Live on Play: **1.0.2**.
+language, so keep each block under that. Newest first. Live on Play: **1.0.2** (1.1.0 built 2026-12-14, being rolled out).
 
 Keep this in step with `CHANGELOG.md`: every user-facing change adds a line to **Next release**; when a release ships,
 retitle that block with its version and date and start a new empty **Next release** above it.
 
-## Next release (not on Play yet) · 497 / 500 characters
+## Next release (not on Play yet) · 0 / 500 characters
+
+```text
+```
+
+## 1.1.0 (code 110) · 497 / 500 characters
 
 ```text
 • New backgrounds: Midnight, Dusk, Bloom, Sage, plus a liquid-glass look
@@ -20,7 +25,7 @@ retitle that block with its version and date and start a new empty **Next releas
 • Fixes: smoother swipe-up keyboard, music card tap, cut-off labels
 ```
 
-## 1.0.2 (live)
+## 1.0.2 (live until 1.1.0 rolls out)
 
 ```text
 • Laminar no longer needs the "all apps" permission: it only looks at apps with a home-screen icon

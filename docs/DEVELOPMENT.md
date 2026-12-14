@@ -62,6 +62,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 ## Outside `app/src/main/java`
 | Path | What |
 |---|---|
+| `design/store/play-listing.md` | Play listing text **and** every other Play Console answer (Data safety, declarations, release fields). Update with any change to what leaves the phone |
 | `design/` | Icon + Play Store graphics sources (SVG/PNG) and `design/icon/generate_icon.py`, the single source of truth for the icon. See `design/README.md` |
 | `app/src/main/res/drawable/ic_launcher_{background,foreground,monochrome}.xml` | Adaptive icon layers, **generated**: edit the script, not these. No density bitmaps (minSdk 26 always uses `mipmap-anydpi`) |
 | `app/src/main/res/font/inter_variable.ttf` | Inter (OFL, licence in `docs/licenses/`) |
@@ -138,7 +139,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
-- **Unreleased: backgrounds, liquid glass, undo/uninstall dialog, fuzzy search, web suggestions (2026-12-14)**: compiles, 57 unit
+- **1.1.0 release build (2026-12-14)**: tests + lint (0 errors) pass; signed `app-release.apk` (~1.9 MB) + `app-release.aab`,
+  versionCode 110, upload-key cert SHA-256 F0:B3:…:98:47 (matches RELEASE.md). Side-by-side `.rtest` R8 copy installed on the
+  owner's Pixel and launched with `am start`: process stayed up, `logcat -b crash` empty. The phone screen was off (dozing), so
+  **the release UI was not looked at**: open it once on the phone (home, search, Settings → Background) before rolling out wide.
+- **1.1.0: backgrounds, liquid glass, undo/uninstall dialog, fuzzy search, web suggestions (2026-12-14)**: compiles, 57 unit
   tests pass (new `AppSearchTest`), lint 0 errors. Installed (debug, over existing data) on the owner's **Pixel**: home renders in
   light Aurora with the new glass edges; search `whtsap` → WhatsApp (pre-selected, matched letters bold), `yuotube` → YouTube.
   **Not tried**: the new backgrounds and the picker's 5-per-row layout, dark mode, dropping on Remove (toast + Undo, also after the
@@ -150,12 +155,12 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   app (the 150 ms fallback path), Android 10 and older (plain show/hide, unchanged).
 - **Media card tap (2026-12-14)**: on the owner's Pixel, tapping the card with a paused Morphe YouTube session opened its player;
   logcat shows the start allowed (`BAL_ALLOW_VISIBLE_WINDOW [realCaller]`). Not tried with Spotify / YT Music / a session with no activity.
-- **Unreleased: app pickers, drag targets, role defaults (2026-12-14)**: compiles, unit tests pass (new `SelectionTest`). On the
+- **1.1.0: app pickers, drag targets, role defaults (2026-12-14)**: compiles, unit tests pass (new `SelectionTest`). On the
   owner's **Pixel** (debug build over existing data): dragging a home app shows Remove + App info with the date faded; dragging
   Brave from search shows App info + Uninstall; Settings → Home apps picker opens with the 10 home apps ticked, `10 / 10`;
   setup guide → Your apps step shows the home and dock strips. **Not tried**: actually dropping on App info / Uninstall / Remove,
   the dock and code-gate pickers' Done, a **fresh install** default layout (needs clearing app data), and phones without some roles.
-- **Unreleased: screen time accuracy + glance label fit (2026-12-14)**: compiles, unit tests pass (new `UsageCalculatorTest`).
+- **1.1.0: screen time accuracy + glance label fit (2026-12-14)**: compiles, unit tests pass (new `UsageCalculatorTest`).
   **Not tried on a device** (no phone attached): compare the Screen time card with Digital Wellbeing over a day (expect a few
   minutes' difference at most), check "SCREEN TIME" / "KATHMANDU" labels show in full on a 4-wide home (icon drops first, then
   tighter type), and that the World clock caption is blank when the city is in the phone's zone. With location denied, tapping Weather should show
@@ -181,11 +186,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   Apps per row 4 → 6 (positions kept), all rendered. Then a **new upload key** was created (see RELEASE.md) and the properly
   signed `app-release.apk` (1.0.0 / code 100, cert SHA-256 F0:B3:…:98:47) + `app-release.aab` were built; the signed APK
   installed on the Pixel 6a and launched with no crashes.
-- 1.1.0: compiles, 37 unit tests pass (incl. reflow + 7-column hit test). **Not tried on a device**: check Apps per row 4→7→4
+- Test build "1.1.0" (shipped in 1.0.0, not the 2026-12-14 release): compiles, 37 unit tests pass (incl. reflow + 7-column hit test). **Not tried on a device**: check Apps per row 4→7→4
   (positions kept going wider, re-packed in order going narrower), drag-and-drop into every column at 5/6/7, icon/label fit on
   a narrow phone at 7, and that an existing 4-wide layout is unchanged after updating.
   Verified on a Pixel 6a: Today ↔ media card gap now stays 12dp with media playing (screenshot), existing 4-wide layout unchanged.
-- 1.0.2 (folded into 1.1.0): compiles, unit tests pass. **Not tried on a device**: check that a back gesture on the plain home page does nothing
+- 1.0.2 (test build, folded into 1.0.0): compiles, unit tests pass. **Not tried on a device**: check that a back gesture on the plain home page does nothing
   (no close/reopen animation), that Back still closes search / app list / settings / code screen, and that an edge back swipe
   starting on an app row in the A–Z list or search results does not open the app. Also check the home grid spacing with
   App labels on (taller rows) and off (unchanged), and that every placed app still fits with labels on.

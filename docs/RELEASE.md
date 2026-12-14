@@ -40,6 +40,8 @@ Updates install over the top as long as they're signed with the same key and hav
 Better: a Play **internal testing** track (up to 100 testers by e-mail; updates arrive through Play).
 
 ## Google Play checklist
+Every field Play asks for (release, listing, Data safety, declarations) is answered in `design/store/play-listing.md` →
+*Play Console fields*; this list is the order to do it in.
 - [ ] Developer account. **Personal accounts created after Nov 2023 must run a closed test with at least 12 testers
       for 14 days** before they can publish to production. Start that early.
 - [ ] Create the app, upload `app-release.aab`, enable Play App Signing.
@@ -51,8 +53,9 @@ Better: a Play **internal testing** track (up to 100 testers by e-mail; updates 
       runs Laminar in a tablet's natural (landscape) orientation. Tablet images frame the phone capture; real tablet captures
       would be better for tablet listings. Chromebook screenshots are optional and not made.
 - [ ] **Privacy policy URL**: host `docs/PRIVACY.md` (e.g. GitHub Pages) and fill in the contact e-mail first.
-- [ ] **Data safety**: no data shared or sold; approximate location is sent to Open-Meteo for weather (processed
-      ephemerally, optional, not linked to identity); everything else stays on the device. Encryption in transit: yes (HTTPS).
+- [ ] **Data safety**: paste-ready answers in `design/store/play-listing.md` → *Play Console fields*. Since 1.1.0: approximate
+      location → Open-Meteo (optional) **and in-app search history → Google when web suggestions are on (optional, off by
+      default)**; both ephemeral, not linked to identity, HTTPS. Nothing sold. Update that section with every release.
 - [ ] **Permission declarations** Play will ask about:
   - `QUERY_ALL_PACKAGES`: **removed in 1.0.2** (Play asked for a declaration + video). Laminar declares a `<queries>` intent
     for `MAIN`/`LAUNCHER` instead, which is all a launcher needs and needs no declaration. If Play still shows the

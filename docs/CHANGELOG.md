@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-14
 - **Four new backgrounds**: Midnight, Dusk, Bloom and Sage (Settings → Background, now five per row). Each background has its
   own accent colour for switches, the cursor and highlights.
 - **Liquid-glass look**: cards, dock and search get a soft highlight along the top and an edge that catches the light at both corners.
