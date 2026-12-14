@@ -115,11 +115,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val gated = _gated.asStateFlow()
 
     init {
-        // Fill the dock with sensible defaults on first run.
+        // Fill the dock and home with the phone's own apps for each role on first run.
         viewModelScope.launch {
-            if (!settings.value.dockInitialized) {
+            val s = settings.value
+            // Only a fresh install gets the new home defaults; an updated install that never
+            // changed its home keeps the layout it shows today.
+            val freshHome = !s.homeInitialized && !s.onboarded
+            if (!s.dockInitialized || freshHome) {
                 val loaded = apps.first { it.isNotEmpty() }
-                prefs.writeDock(appRepo.defaultDock(loaded))
+                if (!s.dockInitialized) prefs.writeDock(appRepo.defaultDock(loaded))
+                if (freshHome) prefs.writeHome(appRepo.defaultHome(loaded, s.homeColumns))
             }
         }
     }
@@ -223,6 +228,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     // --- Editing ----------------------------------------------------------------------------
 
     fun setGated(packageName: String, gated: Boolean) = prefs.setGated(packageName, gated)
+    fun setGatedPackages(packages: Set<String>) = prefs.setGatedPackages(packages)
+    fun chooseHomeApps(selected: List<Slot.App>, cellCount: Int) = prefs.chooseHomeApps(selected, cellCount)
+    fun chooseDockApps(selected: List<Slot.App>) = prefs.chooseDockApps(selected)
     fun setClock(zoneId: String, label: String) = prefs.setClock(zoneId, label)
     fun setWidgetVisible(widget: HomeWidget, visible: Boolean) = prefs.setWidgetVisible(widget, visible)
     fun setOnboarded(done: Boolean) = prefs.setOnboarded(done)

@@ -157,6 +157,8 @@ data class LauncherSettings(
     val clockLabel: String,
     /** False until the dock has been filled with default apps once. */
     val dockInitialized: Boolean,
+    /** False on a fresh install until the default home layout has been written. */
+    val homeInitialized: Boolean,
     /** False until the first-run setup guide has been finished or skipped. */
     val onboarded: Boolean,
     val background: BackgroundStyle,
@@ -289,3 +291,39 @@ fun reflowCells(cells: Map<Int, Slot>, from: Int, to: Int): Map<Int, Slot>? {
         .map { it.value }
     return listToCells(ordered, to)
 }
+
+/**
+ * Home cells after choosing a new set of apps all at once (setup guide / Settings → Home apps):
+ * apps still chosen keep their cells, apps no longer chosen leave, newly chosen apps fill free
+ * cells from the bottom-left in [selected] order. Widget buttons are never touched.
+ * New apps go into the first [cellCount] cells (those visible), then any cell up to [maxCells].
+ */
+fun applyHomeSelection(
+    cells: Map<Int, Slot>,
+    selected: List<Slot.App>,
+    cellCount: Int,
+    maxCells: Int,
+): Map<Int, Slot> = reselectCells(cells, selected, { it is Slot.App }, cellCount, maxCells)
+
+/** [applyHomeSelection] for any item type; only items where [managed] is true are added/removed. */
+fun <T> reselectCells(
+    cells: Map<Int, T>,
+    selected: List<T>,
+    managed: (T) -> Boolean,
+    cellCount: Int,
+    maxCells: Int,
+): Map<Int, T> {
+    val keep = selected.toSet()
+    val out = cells.filterValues { !managed(it) || it in keep }.toMutableMap()
+    for (item in selected) {
+        if (item in out.values) continue
+        val cell = (0 until cellCount).firstOrNull { it !in out }
+            ?: (0 until maxCells).firstOrNull { it !in out } ?: break
+        out[cell] = item
+    }
+    return out
+}
+
+/** Dock after choosing its apps at once: [selected] order, widget buttons already there kept after them. */
+fun applyDockSelection(dock: List<Slot>, selected: List<Slot.App>): List<Slot> =
+    (selected + dock.filterIsInstance<Slot.Action>()).distinct().take(MAX_DOCK)

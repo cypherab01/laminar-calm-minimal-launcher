@@ -108,7 +108,6 @@ fun SearchOverlay(
     usageMs: Map<String, Long>,
     drag: AppDragState,
     onLaunch: (AppEntry) -> Unit,
-    onMenu: (AppEntry) -> Unit,
     onDrop: (Drop?) -> Unit,
     onWebSearch: (String) -> Unit,
     onClose: () -> Unit,
@@ -269,7 +268,7 @@ fun SearchOverlay(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 2.dp),
                             )
-                            is AzRow.App -> AppRow(row.app, selected = false, drag, onLaunch, onMenu, onDrop)
+                            is AzRow.App -> AppRow(row.app, selected = false, drag, onLaunch, onDrop)
                             AzRow.Divider -> HorizontalDivider(
                                 Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                                 thickness = 0.5.dp,
@@ -295,7 +294,7 @@ fun SearchOverlay(
                         WebRow(query, selected = results.isEmpty(), onClick = { onWebSearch(query.trim()) })
                     }
                     items(results, key = { it.key.encode() }) { app ->
-                        AppRow(app, selected = app == results.first(), drag, onLaunch, onMenu, onDrop)
+                        AppRow(app, selected = app == results.first(), drag, onLaunch, onDrop)
                     }
                 }
             }
@@ -333,7 +332,6 @@ private fun AppRow(
     selected: Boolean,
     drag: AppDragState,
     onLaunch: (AppEntry) -> Unit,
-    onMenu: (AppEntry) -> Unit,
     onDrop: (Drop?) -> Unit,
 ) {
     val colors = LocalLaminarColors.current
@@ -342,7 +340,7 @@ private fun AppRow(
             .fillMaxWidth()
             .dragSource(
                 DragItem(Slot.App(app.key), app, DragSource.Search), drag,
-                onTap = { onLaunch(app) }, onMenu = { onMenu(app) }, onDrop = onDrop,
+                onTap = { onLaunch(app) }, onDrop = onDrop,
             )
             .clip(Radii.row)
             .then(if (selected) Modifier.background(colors.content.copy(alpha = 0.14f)) else Modifier)

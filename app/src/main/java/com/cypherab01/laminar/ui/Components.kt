@@ -296,55 +296,6 @@ fun GlanceCardDialog(index: Int, current: GlanceCard, onPick: (GlanceCard) -> Un
     }
 }
 
-/** Long-press-and-release menu for an app (home, dock or search). Placing is done by dragging; these are shortcuts. */
-@Composable
-fun AppOptionsDialog(
-    app: AppEntry,
-    onHome: Boolean,
-    inDock: Boolean,
-    dockFull: Boolean,
-    onToggleHome: () -> Unit,
-    onToggleDock: () -> Unit,
-    gated: Boolean,
-    onToggleGate: (Boolean) -> Unit,
-    onAppInfo: () -> Unit,
-    onUninstall: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    LaminarDialog(app.label, onDismiss) {
-        DialogRow(if (onHome) "Remove from home" else "Add to home", onClick = onToggleHome)
-        when {
-            inDock -> DialogRow("Remove from dock", onClick = onToggleDock)
-            dockFull -> DialogRow("Dock is full (6)", onClick = {})
-            else -> DialogRow("Add to dock", onClick = onToggleDock)
-        }
-        // Laminar Settings is part of the launcher: no code gate, info or uninstall for it.
-        if (app.isSettings) return@LaminarDialog
-        DialogRow(
-            "Require code before opening",
-            trailing = { Checkbox(checked = gated, onCheckedChange = onToggleGate) },
-            onClick = { onToggleGate(!gated) },
-        )
-        HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        DialogRow("App info", onClick = onAppInfo)
-        if (!app.isWorkProfile) DialogRow("Uninstall", destructive = true, onClick = onUninstall)
-    }
-}
-
-/** Long-press-and-release menu for a widget button. */
-@Composable
-fun ActionOptionsDialog(action: QuickAction, onRemove: () -> Unit, onDismiss: () -> Unit) {
-    LaminarDialog(action.label, onDismiss) {
-        Text(
-            "Drag it to move it. More widgets are coming to the home screen.",
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
-        )
-        DialogRow("Remove", destructive = true, onClick = onRemove)
-    }
-}
-
 /**
  * Google Play prominent disclosure for the accessibility service, shown before Laminar opens
  * Accessibility settings from Settings or from double-tap / Lock. [onAgree] opens the settings page;

@@ -161,8 +161,6 @@ fun HomeScreen(
     vm: LauncherViewModel,
     resumeTick: Int,
     onEditGlance: (Int) -> Unit,
-    /** Long-press released without dragging: options for that app / widget button. */
-    onItemMenu: (Slot, Zone) -> Unit,
     drag: AppDragState,
     reveal: SearchReveal,
     onDrop: (Drop?) -> Unit,
@@ -272,7 +270,9 @@ fun HomeScreen(
     ) {
         Spacer(Modifier.height(4.dp))
         if (settings.shows(HomeWidget.DATE)) {
-            DateHeader(now, settings.calendar)
+            // The drag targets (Remove / App info / Uninstall) sit over the date: fade it out under them.
+            val dateAlpha by animateFloatAsState(if (drag.actions.isEmpty()) 1f else 0f, Motion.smooth, label = "dateFade")
+            Box(Modifier.graphicsLayer { alpha = dateAlpha }) { DateHeader(now, settings.calendar) }
             Spacer(Modifier.height(14.dp))
         } else {
             Spacer(Modifier.height(4.dp))
@@ -341,7 +341,6 @@ fun HomeScreen(
                     columns = settings.homeColumns,
                     drag = drag,
                     onTap = vm::launchSlot,
-                    onMenu = onItemMenu,
                     onDrop = onDrop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -349,7 +348,7 @@ fun HomeScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
-        Dock(visibleDock, appsByKey, states, drag, onTap = vm::launchSlot, onMenu = onItemMenu, onDrop = onDrop)
+        Dock(visibleDock, appsByKey, states, drag, onTap = vm::launchSlot, onDrop = onDrop)
     }
 }
 
@@ -441,7 +440,6 @@ private fun HomeGrid(
     columns: Int,
     drag: AppDragState,
     onTap: (Slot) -> Unit,
-    onMenu: (Slot, Zone) -> Unit,
     onDrop: (Drop?) -> Unit,
     modifier: Modifier,
 ) {
@@ -501,7 +499,7 @@ private fun HomeGrid(
                         .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(0.8f, 500f))
                         .height(cellHeight)
                         .dragSource(slot.dragItem(appsByKey, Zone.HOME), drag,
-                            onTap = { onTap(slot) }, onMenu = { onMenu(slot, Zone.HOME) }, onDrop = onDrop),
+                            onTap = { onTap(slot) }, onDrop = onDrop),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -542,7 +540,6 @@ private fun Dock(
     states: ActionStates,
     drag: AppDragState,
     onTap: (Slot) -> Unit,
-    onMenu: (Slot, Zone) -> Unit,
     onDrop: (Drop?) -> Unit,
 ) {
     val colors = LocalLaminarColors.current
@@ -582,7 +579,7 @@ private fun Dock(
                     Modifier
                         .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(0.8f, 500f))
                         .dragSource(slot.dragItem(appsByKey, Zone.DOCK), drag,
-                            onTap = { onTap(slot) }, onMenu = { onMenu(slot, Zone.DOCK) }, onDrop = onDrop),
+                            onTap = { onTap(slot) }, onDrop = onDrop),
                 ) {
                     when (look) {
                         ItemLook.Gap -> Spacer(Modifier.size(size))

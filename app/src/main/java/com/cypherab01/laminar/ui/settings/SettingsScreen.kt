@@ -61,8 +61,12 @@ import com.cypherab01.laminar.data.QuickAction
 import com.cypherab01.laminar.data.TODAY_ROWS
 import com.cypherab01.laminar.data.HOME_COLUMN_CHOICES
 import com.cypherab01.laminar.data.Slot
+import com.cypherab01.laminar.data.MAX_DOCK
 import com.cypherab01.laminar.system.ActionStates
 import com.cypherab01.laminar.ui.AppIcon
+import com.cypherab01.laminar.ui.CodeGatePicker
+import com.cypherab01.laminar.ui.DockAppsPicker
+import com.cypherab01.laminar.ui.HomeAppsPicker
 import com.cypherab01.laminar.ui.DialogRow
 import com.cypherab01.laminar.ui.LaminarDialog
 import com.cypherab01.laminar.ui.icon
@@ -107,6 +111,10 @@ class SettingsCallbacks(
     val onSetShowLabels: (Boolean) -> Unit,
     val onSetHomeColumns: (Int) -> Unit,
     val onUngate: (String) -> Unit,
+    val onSetGated: (Set<String>) -> Unit,
+    /** Home apps chosen at once (Settings → Home apps). */
+    val onChooseHome: (List<Slot.App>) -> Unit,
+    val onChooseDock: (List<Slot.App>) -> Unit,
     val onRunSetup: () -> Unit,
     val onClose: () -> Unit,
 )
@@ -119,9 +127,12 @@ fun SettingsScreen(
     apps: List<AppEntry>,
     actions: PermissionActions,
     callbacks: SettingsCallbacks,
+    /** Home cells visible on this screen (limits how many home apps can be chosen). */
+    homeCellCount: Int,
 ) {
     val colors = LocalLaminarColors.current
     var pickingClock by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<String?>(null) }
     val gatedApps = remember(settings.gatedPackages, apps) {
         settings.gatedPackages.map { pkg -> pkg to apps.firstOrNull { it.packageName == pkg } }
     }
@@ -159,6 +170,15 @@ fun SettingsScreen(
 
         item {
             Group("Home", "Fewer apps per row moves your home apps up and left, in order, to fit.") {
+                val homeCount = settings.homeItems.count { it is Slot.App }
+                SettingRow("Home apps", "$homeCount on home", onClick = { picking = "home" }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                }
+                Divider(colors)
+                SettingRow("Dock apps", "${settings.dock.size} of $MAX_DOCK", onClick = { picking = "dock" }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                }
+                Divider(colors)
                 Segmented("Apps per row", HOME_COLUMN_CHOICES, settings.homeColumns, onSet = callbacks.onSetHomeColumns)
                 Divider(colors)
                 SettingRow("App labels", "Names under the icons on home", onClick = {
@@ -237,13 +257,13 @@ fun SettingsScreen(
         }
 
         item {
-            Group("Code screen", "Apps that ask for a code before opening. Hold an app on home or in search, then let go, to add one.") {
-                if (gatedApps.isEmpty()) {
-                    Text("No apps yet", color = colors.muted, fontSize = 15.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+            Group("Code screen", "Apps that ask for a code before opening from Laminar: a short pause before the rest.") {
+                SettingRow("Choose apps", if (gatedApps.isEmpty()) "None yet" else "${gatedApps.size} chosen",
+                    onClick = { picking = "gate" }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
                 }
-                gatedApps.forEachIndexed { i, (pkg, app) ->
-                    if (i > 0) Divider(colors)
+                gatedApps.forEach { (pkg, app) ->
+                    Divider(colors)
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -268,6 +288,15 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
             )
         }
+    }
+
+    when (picking) {
+        "home" -> HomeAppsPicker(settings, apps, homeCellCount,
+            onDone = { callbacks.onChooseHome(it); picking = null }, onDismiss = { picking = null })
+        "dock" -> DockAppsPicker(settings, apps,
+            onDone = { callbacks.onChooseDock(it); picking = null }, onDismiss = { picking = null })
+        "gate" -> CodeGatePicker(settings, apps,
+            onDone = { callbacks.onSetGated(it); picking = null }, onDismiss = { picking = null })
     }
 
     if (pickingClock) {

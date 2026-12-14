@@ -46,8 +46,6 @@ import com.cypherab01.laminar.data.MAX_DOCK
 import com.cypherab01.laminar.data.QuickAction
 import com.cypherab01.laminar.data.Zone
 import com.cypherab01.laminar.ui.AccessibilityDisclosureDialog
-import com.cypherab01.laminar.ui.ActionOptionsDialog
-import com.cypherab01.laminar.ui.AppOptionsDialog
 import com.cypherab01.laminar.ui.GlanceCardDialog
 import com.cypherab01.laminar.ui.gate.CodeGateScreen
 import com.cypherab01.laminar.ui.home.AppDragState
@@ -55,7 +53,7 @@ import com.cypherab01.laminar.ui.home.DraggedIcon
 import com.cypherab01.laminar.ui.home.Drop
 import com.cypherab01.laminar.ui.home.applyDrop
 import com.cypherab01.laminar.ui.home.HomeScreen
-import com.cypherab01.laminar.ui.home.RemoveZone
+import com.cypherab01.laminar.ui.home.DragActions
 import com.cypherab01.laminar.ui.search.SearchOverlay
 import com.cypherab01.laminar.ui.search.SearchReveal
 import com.cypherab01.laminar.ui.settings.SettingsCallbacks
@@ -175,9 +173,7 @@ private fun LauncherRoot(
         }
     }
 
-    var actionOptions by remember { mutableStateOf<Pair<Slot.Action, Zone>?>(null) }
     var editingGlance by remember { mutableStateOf<Int?>(null) }
-    var appOptions by remember { mutableStateOf<AppEntry?>(null) }
     // Keep the last gated app so the code screen can animate out after it clears.
     var lastGated by remember { mutableStateOf<AppEntry?>(null) }
     if (gated != null) lastGated = gated
@@ -266,13 +262,6 @@ private fun LauncherRoot(
             vm = vm,
             resumeTick = resumeTick,
             onEditGlance = { editingGlance = it },
-            onItemMenu = { item, zone ->
-                when (item) {
-                    is Slot.App -> appsByKey[item.key]?.let { appOptions = it }
-                    is Slot.Action -> actionOptions = item to zone
-                    Slot.Empty -> Unit
-                }
-            },
             drag = drag,
             reveal = reveal,
             onDrop = onDrop,
@@ -290,7 +279,6 @@ private fun LauncherRoot(
             usageMs = usageByPackage,
             drag = drag,
             onLaunch = vm::launch,
-            onMenu = { appOptions = it },
             onDrop = onDrop,
             onWebSearch = vm::webSearch,
             onClose = vm::closeOverlay,
@@ -316,12 +304,16 @@ private fun LauncherRoot(
                     onSetShowLabels = vm::setShowLabels,
                     onSetHomeColumns = { vm.setHomeColumns(it) },
                     onUngate = { vm.setGated(it, false) },
+                    onSetGated = vm::setGatedPackages,
+                    onChooseHome = { vm.chooseHomeApps(it, drag.homeCellCount) },
+                    onChooseDock = vm::chooseDockApps,
                     onRunSetup = {
                         vm.closeOverlay()
                         vm.setOnboarded(false)
                     },
                     onClose = vm::closeOverlay,
                 ),
+                homeCellCount = drag.homeCellCount,
             )
         }
 
@@ -343,11 +335,16 @@ private fun LauncherRoot(
             OnboardingScreen(
                 status = permissions,
                 actions = permissionActions,
+                settings = settings,
+                apps = apps,
+                homeCellCount = drag.homeCellCount,
+                onChooseHome = { vm.chooseHomeApps(it, drag.homeCellCount) },
+                onChooseDock = vm::chooseDockApps,
                 onFinish = { vm.setOnboarded(true) },
             )
         }
 
-        RemoveZone(drag)
+        DragActions(drag)
         DraggedIcon(drag)
     }
 
@@ -363,31 +360,6 @@ private fun LauncherRoot(
         )
     }
 
-    appOptions?.let { app ->
-        val item = Slot.App(app.key)
-        val onHome = item in settings.homeItems
-        val inDock = item in settings.dock
-        AppOptionsDialog(
-            app = app,
-            onHome = onHome,
-            inDock = inDock,
-            dockFull = settings.dock.size >= MAX_DOCK,
-            onToggleHome = {
-                if (onHome) vm.remove(Zone.HOME, item) else vm.add(Zone.HOME, item)
-                appOptions = null
-            },
-            onToggleDock = {
-                if (inDock) vm.remove(Zone.DOCK, item) else vm.add(Zone.DOCK, item)
-                appOptions = null
-            },
-            gated = app.packageName in settings.gatedPackages,
-            onToggleGate = { vm.setGated(app.packageName, it) },
-            onAppInfo = { vm.appInfo(app); appOptions = null },
-            onUninstall = { vm.uninstall(app); appOptions = null },
-            onDismiss = { appOptions = null },
-        )
-    }
-
     if (accessibilityDisclosure) {
         AccessibilityDisclosureDialog(
             onAgree = {
@@ -395,17 +367,6 @@ private fun LauncherRoot(
                 start(vm.accessibilityIntent())
             },
             onDismiss = vm::dismissAccessibilityDisclosure,
-        )
-    }
-
-    actionOptions?.let { (action, zone) ->
-        ActionOptionsDialog(
-            action = action.action,
-            onRemove = {
-                vm.remove(zone, action)
-                actionOptions = null
-            },
-            onDismiss = { actionOptions = null },
         )
     }
 }

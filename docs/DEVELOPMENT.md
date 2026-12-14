@@ -50,7 +50,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `ui/setup/Permissions.kt` | `PERMISSION_STEPS` (shared by setup guide + settings), `PermissionActions` |
 | `ui/setup/OnboardingScreen.kt` | First-run guide, `PillButton` |
 | `ui/gate/CodeGateScreen.kt` | Code screen (pause before gated apps); still the v0.2 mustard look until restyled per DESIGN.md §9 |
-| `ui/Components.kt` | `ItemIcon` (app / widget button / ghost), `Slot.label`, `dockIconSize`, `GlassSearchField`, dialogs (`AppOptionsDialog`, `ActionOptionsDialog`, `GlanceCardDialog`, …), `weatherIcon`/`weatherLabel`, `searchApps`/`matchRank` |
+| `ui/Components.kt` | `ItemIcon` (app / widget button / ghost), `Slot.label`, `dockIconSize`, `GlassSearchField`, dialogs (`GlanceCardDialog`, `AccessibilityDisclosureDialog`, …), `weatherIcon`/`weatherLabel`, `searchApps`/`matchRank` |
 | `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` (fill + specular glow + hairline) / `glassInset()`, `LocalInsideGlass`, `Radii`, `TABULAR`, `Inter` (font family from `res/font/inter_variable.ttf`), `TabularStyle`, typography (Inter on every style), `Retro` palette (goes away with the v0.3 code-screen restyle) |
 | `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette()`, `MeshBackground` (cached radial-gradient mesh) |
 | `ui/theme/Motion.kt` | Spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressable()` (spring press scale, no ripple, long-press haptic) |
@@ -100,7 +100,15 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   it falls back to plain show/hide from `keyboardWanted`. Guard every `ImeControl` call with an inline `SDK_INT >= R` check (lint NewApi).
 - **Laminar Settings entry**: `AppRepository` keeps Laminar's own launcher activity (main profile) as an `AppEntry` with `isSettings = true`
   and label `SETTINGS_LABEL`, appended after the sorted list; `buildAzRows` puts it last after `AzRow.Divider`; `vm.launch` opens Settings
-  for it; `AppOptionsDialog` hides gate/info/uninstall.
+  for it; drag targets offer it only Remove; the code-gate picker leaves it out.
+- **Choosing apps at once**: `ui/AppPicker.kt` (`AppPickerDialog` + `HomeAppsPicker` / `DockAppsPicker` / `CodeGatePicker`,
+  `homeAppCapacity`). Applying is pure: `applyHomeSelection` → `reselectCells` (tested in `SelectionTest`), `applyDockSelection`.
+  Used by Settings → Home and the setup guide's **Your apps** step (`AppsStep` in `OnboardingScreen.kt`).
+- **Defaults by role**: `AppRepository.defaultDock` / `defaultHomeApps` / `defaultHome` resolve each slot to the phone's default
+  handler for an intent (or a package fallback list). The VM writes the default home only on a fresh install
+  (`!homeInitialized && !onboarded`).
+- **Drag targets**: `DropTarget.Remove / AppInfo / Uninstall`, chosen per drag by `AppDragState.actions`; `DragActions` draws the
+  pills and registers `actionZones`; `applyDrop` runs them. `dragSource` has no menu callback any more.
 - **Search stays composed**: never wrap it in `AnimatedVisibility`; it parks off-screen via `layout {}` so opening is just focus + keyboard.
 - **Tappable things**: use `Modifier.pressable(onLongClick) { … }` (spring press, no ripple), placed before `glass()` so the whole surface scales.
 - **New home widget**: `HomeWidget` entry (gets a Settings switch for free) → render it in `HomeScreen` behind `settings.shows(...)`.
@@ -121,6 +129,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Unreleased: app pickers, drag targets, role defaults (2026-12-14)**: compiles, unit tests pass (new `SelectionTest`). On the
+  owner's **Pixel** (debug build over existing data): dragging a home app shows Remove + App info with the date faded; dragging
+  Brave from search shows App info + Uninstall; Settings → Home apps picker opens with the 10 home apps ticked, `10 / 10`;
+  setup guide → Your apps step shows the home and dock strips. **Not tried**: actually dropping on App info / Uninstall / Remove,
+  the dock and code-gate pickers' Done, a **fresh install** default layout (needs clearing app data), and phones without some roles.
 - **Unreleased: screen time accuracy + glance label fit (2026-12-14)**: compiles, unit tests pass (new `UsageCalculatorTest`).
   **Not tried on a device** (no phone attached): compare the Screen time card with Digital Wellbeing over a day (expect a few
   minutes' difference at most), check "SCREEN TIME" / "KATHMANDU" labels show in full on a 4-wide home (icon drops first, then

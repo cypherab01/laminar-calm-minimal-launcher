@@ -66,6 +66,9 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-14 | Glance cards | Labels and the world-clock city must **never be clipped**; World clock shows **no caption** when the city has the phone's time (no "Same time") |
 | 2026-12-14 | Weather | Without location permission the Weather card is **tappable and asks for it** (`Tap to allow`), like Screen time / Today; informational once granted (amends the v0.3 "not tappable" decision) |
 | 2026-12-14 | Glance cards | New **Unlocks** card: lock-screen dismissals since midnight (Digital Wellbeing's definition); screen-ons when the phone has no lock screen |
+| 2026-12-14 | Long-press menu | **Removed.** Remove / App info (from home, dock) and App info / Uninstall (from the app list) are drag targets with a nicer pill UI, like Pixel. Code gate moves to a Settings picker |
+| 2026-12-14 | Choosing apps | One **multi-select picker** for home apps, dock apps (≤6) and code-gated apps, from Settings and from a **Your apps** setup step, so nobody has to drag every app |
+| 2026-12-14 | Default home | Fresh installs mirror the owner's own layout (screenshot of their phone): Wi-Fi/Lock + 10 apps incl. **Laminar Settings on home**, each resolved **by role** to what's on the phone (default browser, Morphe if no YouTube…), not hard-coded packages |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -120,9 +123,14 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
    Apps **and widget buttons** (Lock, Wi-Fi, Mobile data, Auto-brightness, Flashlight) can sit in **any cell**; empty cells
    stay empty (nothing drawn, home's own double-tap works there). Nothing reflows: an app in row 4 stays in row 4
    even if row 1 is empty. Rows that don't fit (e.g. while the media card shows) are hidden, not lost.
-   New install default: the five widget buttons. Widgets proper will come later from a "add widgets" page.
+   **New install default** (4 wide, bottom row first): Wi-Fi · video · chat · Lock / Laminar Settings · gallery · calendar · email /
+   notes · maps · files · calculator. Each app is **the phone's own app for that role**, not a fixed package: the default handler where
+   Android has one (gallery, calendar, email, maps, calculator), else the first installed from a short list (YouTube → Morphe/ReVanced
+   YouTube; WhatsApp → WhatsApp Business → Telegram → Signal; Keep/Samsung/Xiaomi/ColorOS notes; Files by Google/OEM files).
+   Missing roles are skipped (the rest move up). Only fresh installs get this; an updated install keeps its home. Widgets proper will
+   come later from a "add widgets" page.
 5. **Dock**: a glass bar holding **0–6 items** (apps or widget buttons) spread evenly; no slot count, no "+" placeholders.
-   Empty dock reads "Drag apps here". Default: Phone, Messages, Contacts, Browser, Camera.
+   Empty dock reads "Drag apps here". Default: the phone's default dialer, messages, contacts, **browser** (e.g. Brave when that's the default) and camera.
 
 **Drag and drop** (Pixel-style), between search, the home grid and the dock:
 - Long-press an item → it lifts under the finger (1.12×, shadow). From search, search fades away and home shows.
@@ -133,9 +141,12 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
 - Dock: the other items slide aside (it's a row of up to 6, spread evenly).
 - Release over the grid or dock → it goes there (moved if it came from home/dock, added if it came from search).
   Release anywhere else → nothing changes. A full dock (6) doesn't accept new items; a full grid only accepts swaps.
-- Dragging a placed item shows a **Remove** pill at the top; drop on it to take the item off home/dock.
-- Long-press and release without moving → options (apps: add/remove home, add/remove dock, code gate, info, uninstall;
-  widget buttons: Remove).
+- While dragging, **glass pill targets** appear at the top (the date fades out under them), Pixel-style:
+  - from home / dock: **Remove** (+ **App info** for apps; widget buttons and Laminar Settings only get Remove);
+  - from the app list / search: **App info** + **Uninstall** (Uninstall only for user-installed apps; Laminar Settings gets none).
+  Each pill's drop zone is generous (its band from the top of the screen to just below it); the pill grows and tints when hovered.
+- **No long-press menu**: long-press and release without moving does nothing. Placing = drag; code gate = Settings → Code screen;
+  several apps at once = Settings → Home apps / Dock apps.
 
 Every widget (Day & Nepali date, Glance cards, Today, Media) can be switched off in Settings → Widgets.
 Anything tappable shrinks slightly with a spring while pressed (no ripple). Returning home from an app, the page settles in (0.97 → 1).
@@ -147,7 +158,7 @@ Anything tappable shrinks slightly with a spring while pressed (no ripple). Retu
 | Swipe down | Notification shade |
 | Double-tap empty space | Lock (sleep) |
 | Long-press a glance card | Choose what it shows |
-| Long-press an item on home / dock | Drag it (grid, dock, Remove); release without moving → options |
+| Long-press an item on home / dock | Drag it (grid, dock, Remove, App info) |
 | Home button / Back | Closes whatever overlay is open; on the plain home page Back does nothing (never leaves or reloads the launcher) |
 
 ### Search (swipe up)
@@ -157,15 +168,19 @@ Anything tappable shrinks slightly with a spring while pressed (no ripple). Retu
 - No match → "Search the web for …" (Enter does that too).
 - Empty query → **every app A–Z** in a scrolling glass list with letter headers (`#` group last).
 - Long-press + drag any row onto the home grid or dock.
-- Long-press a result → app options. Tap outside / Back / **Close** closes; with text typed the button reads **Clear** and empties the field.
+- Long-press a result → drag it (home, dock, App info, Uninstall). Tap outside / Back / **Close** closes; with text typed the button reads **Clear** and empties the field.
 - Results (up to 12) and the A–Z list **scroll** in the space above the field; the field never shrinks. A thin scroll bar shows when a list is longer than its space,
   and rows **fade out softly** at an edge where there's more to scroll to (Pixel-style).
 - The A–Z list ends with a thin line and **Laminar Settings**.
 - **Swipe down** on search (on the A–Z list once it's at the top, on the results, or anywhere else) pushes it down with the finger, keyboard included. Release / flick decides like opening.
 
-### App options (long-press and release an app on home, dock or in search)
-Add to / Remove from home · Add to / Remove from dock (or "Dock is full (6)") · Require code before opening ☐ · App info · Uninstall.
-"Add to home" uses the first free cell from the bottom-left; dragging places precisely.
+### Choosing several apps at once (picker)
+One dialog for home apps, dock apps and code-gated apps: search field, chosen apps listed first, then A–Z, a checkbox each and a
+`n / max` count; unchosen rows grey out at the limit. **Done** applies everything at once, **Cancel** changes nothing.
+- **Home apps**: limit = visible home cells minus widget buttons (never below what's placed). Apps still chosen keep their cells,
+  unticked ones leave, new ones fill free cells from the bottom-left. Widget buttons are untouched.
+- **Dock apps**: up to 6 (minus widget buttons in the dock), in the order ticked; reorder by dragging.
+- **Code screen**: any number; Laminar Settings isn't offered.
 
 ### Widget buttons available
 | Action | Implementation |
@@ -182,18 +197,20 @@ Pause screen before gated apps (v0.2 look is mustard/brown; v0.3 restyles it in 
 Opened from search, search closes first (keyboard down) just like a normal launch; Not now returns to the home page.
 
 ### Settings ("Laminar Settings", last in the app list), iOS-style grouped glass sections
-Open it from search (last row of the A–Z list, or type `settings`), or drag it onto home / the dock. Its options menu only has home/dock
-(no code gate, app info or uninstall). Long-pressing empty home does nothing.
+Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
+Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
 - **Background**: swatches for the built-in backgrounds + Wallpaper.
-- **Home**: Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (off by default).
+- **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (off by default).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
 - **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).
 - **Permissions**: "Run setup guide" + every permission with status and Allow.
-- **Code screen**: gated apps with Remove.
+- **Code screen**: **Choose apps** (picker) + the gated apps listed with Remove.
 
 ### First-run setup guide
-Welcome → one card per missing permission (why it's needed, **Allow** / **Not now**) → "You're all set".
+Welcome → one card per missing permission (why it's needed, **Allow** / **Not now**) → **Your apps** → "You're all set".
+**Your apps** shows the home and dock apps already chosen for this phone (icons in two glass strips); tapping a strip (**Change**)
+opens the picker; **Looks good** moves on. Skip setup keeps the defaults.
 The accessibility card is the Play **prominent disclosure** (title "Accessibility permission", buttons **Agree** / **Not now**).
 Outside the guide, Accessibility settings only open after the same text in a dialog with Agree / Not now: from Settings →
 Permissions → Accessibility, and from double-tap or the Lock button while the service is off (previously a toast + jump to settings).

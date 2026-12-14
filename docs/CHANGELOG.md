@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Choose apps in one go.** Settings → Home → **Home apps** / **Dock apps** and Settings → Code screen → **Choose apps** open a
+  picker with checkboxes and search. The setup guide gets a **Your apps** step showing the home and dock picked for this phone.
+- **Long-press menu removed.** Dragging an app from home or the dock shows **Remove** and **App info** at the top; dragging from the
+  app list shows **App info** and **Uninstall**, in new glass pills (the date fades out under them).
+- **Better defaults on a fresh install**: Wi-Fi, Lock, **Laminar Settings** and ten everyday apps on home, the dock with phone,
+  messages, contacts, browser and camera. Each is the phone's own app for that job (its default browser, gallery, notes app…).
 - **Screen time closer to Digital Wellbeing.** Time is now counted per activity instead of per app (switching screens inside an
   app could drop time), an app already open at midnight counts from midnight, and screen off / lock / shutdown always end
   a stretch so a missed "paused" event can't keep counting. Longest break also counts a phone-off stretch.

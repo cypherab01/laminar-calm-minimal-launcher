@@ -27,6 +27,8 @@ class Prefs(context: Context) {
         clockZoneId = sp.getString(KEY_CLOCK_ZONE, DEFAULT_ZONE)!!,
         clockLabel = sp.getString(KEY_CLOCK_LABEL, DEFAULT_LABEL)!!,
         dockInitialized = sp.contains(KEY_DOCK_ITEMS) || sp.contains(KEY_OLD_DOCK),
+        homeInitialized = sp.contains(KEY_HOME_CELLS) || sp.contains(KEY_HOME_ITEMS) ||
+            sp.contains(KEY_OLD_HOME_APPS) || sp.contains(KEY_OLD_ACTIONS),
         onboarded = sp.getBoolean(KEY_ONBOARDED, false),
         background = BackgroundStyle.fromId(sp.getString(KEY_BACKGROUND, null)),
         glanceCards = readGlance(),
@@ -114,6 +116,15 @@ class Prefs(context: Context) {
     }
 
     fun writeDock(items: List<Slot>) = update { putDock(items) }
+    fun writeHome(cells: Map<Int, Slot>) = update { putHome(cells) }
+
+    /** Replaces the home apps with [selected] at once (see [applyHomeSelection]). [cellCount] = cells visible now. */
+    fun chooseHomeApps(selected: List<Slot.App>, cellCount: Int) {
+        val s = _settings.value
+        update { putHome(applyHomeSelection(s.homeCells, selected, cellCount, s.homeColumns * MAX_HOME_ROWS)) }
+    }
+
+    fun chooseDockApps(selected: List<Slot.App>) = update { putDock(applyDockSelection(_settings.value.dock, selected)) }
 
     /**
      * Puts [item] at [index] in [zone]: a cell on home, a position in the dock. If it's already
@@ -170,6 +181,9 @@ class Prefs(context: Context) {
         if (gated) set += packageName else set -= packageName
         putStringSet(KEY_GATED, set)
     }
+
+    /** Sets every code-gated app at once (Settings → Code screen → Choose apps). */
+    fun setGatedPackages(packages: Set<String>) = update { putStringSet(KEY_GATED, packages) }
 
     fun setClock(zoneId: String, label: String) = update {
         putString(KEY_CLOCK_ZONE, zoneId)

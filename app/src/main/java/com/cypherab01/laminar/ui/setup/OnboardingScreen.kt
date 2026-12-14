@@ -39,6 +39,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cypherab01.laminar.PermissionStatus
+import com.cypherab01.laminar.data.AppEntry
+import com.cypherab01.laminar.data.LauncherSettings
+import com.cypherab01.laminar.data.Slot
+import com.cypherab01.laminar.ui.AppIcon
+import com.cypherab01.laminar.ui.DockAppsPicker
+import com.cypherab01.laminar.ui.HomeAppsPicker
+import com.cypherab01.laminar.ui.homeAppsInOrder
+import com.cypherab01.laminar.ui.theme.glassInset
 import com.cypherab01.laminar.ui.theme.LocalLaminarColors
 import com.cypherab01.laminar.ui.theme.Radii
 import com.cypherab01.laminar.ui.theme.glass
@@ -49,10 +57,21 @@ import com.cypherab01.laminar.ui.theme.glass
  * a system settings page with the permission granted.
  */
 @Composable
-fun OnboardingScreen(status: PermissionStatus, actions: PermissionActions, onFinish: () -> Unit) {
+fun OnboardingScreen(
+    status: PermissionStatus,
+    actions: PermissionActions,
+    settings: LauncherSettings,
+    apps: List<AppEntry>,
+    homeCellCount: Int,
+    onChooseHome: (List<Slot.App>) -> Unit,
+    onChooseDock: (List<Slot.App>) -> Unit,
+    onFinish: () -> Unit,
+) {
     val colors = LocalLaminarColors.current
     var started by remember { mutableStateOf(false) }
     var skipped by remember { mutableStateOf(emptySet<String>()) }
+    var appsReviewed by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<String?>(null) }
     val current = PERMISSION_STEPS.firstOrNull { !it.granted(status) && it.id !in skipped }
     val grantedCount = PERMISSION_STEPS.count { it.granted(status) }
 
@@ -66,7 +85,12 @@ fun OnboardingScreen(status: PermissionStatus, actions: PermissionActions, onFin
             .padding(20.dp),
     ) {
         AnimatedContent(
-            targetState = if (!started) "welcome" else current?.id ?: "done",
+            targetState = when {
+                !started -> "welcome"
+                current != null -> current.id
+                !appsReviewed -> "apps"
+                else -> "done"
+            },
             transitionSpec = { fadeIn() togetherWith fadeOut() },
             label = "onboarding",
             modifier = Modifier.align(Alignment.Center),
@@ -80,10 +104,17 @@ fun OnboardingScreen(status: PermissionStatus, actions: PermissionActions, onFin
                     primary = "Get started" to { started = true },
                     secondary = "Skip setup" to onFinish,
                 )
+                "apps" -> AppsStep(
+                    settings = settings,
+                    apps = apps,
+                    onChooseHome = { picking = "home" },
+                    onChooseDock = { picking = "dock" },
+                    onContinue = { appsReviewed = true },
+                )
                 "done" -> StepCard(
                     title = "You're all set",
                     body = if (grantedCount == PERMISSION_STEPS.size) {
-                        "Everything is enabled. Swipe up to search, drag the letters on the right to browse apps, double-tap to lock."
+                        "Everything is enabled. Swipe up to search every app, hold and drag an app to move it, double-tap to lock."
                     } else {
                         "You can enable the rest any time from Laminar Settings (last in the app list). Swipe up to search and browse every app."
                     },
@@ -102,6 +133,79 @@ fun OnboardingScreen(status: PermissionStatus, actions: PermissionActions, onFin
                         primary = step.consent to (step.consented ?: step.request)(actions),
                         secondary = "Not now" to { skipped = skipped + step.id },
                     )
+                }
+            }
+        }
+    }
+
+    when (picking) {
+        "home" -> HomeAppsPicker(settings, apps, homeCellCount,
+            onDone = { onChooseHome(it); picking = null }, onDismiss = { picking = null })
+        "dock" -> DockAppsPicker(settings, apps,
+            onDone = { onChooseDock(it); picking = null }, onDismiss = { picking = null })
+    }
+}
+
+/**
+ * Setup step: home and dock already hold the phone's own apps for each role (its default
+ * browser, dialer, gallery…). Shows them, so they can be kept or changed in one go.
+ */
+@Composable
+private fun AppsStep(
+    settings: LauncherSettings,
+    apps: List<AppEntry>,
+    onChooseHome: () -> Unit,
+    onChooseDock: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    val colors = LocalLaminarColors.current
+    val byKey = remember(apps) { apps.associateBy { it.key } }
+    val home = homeAppsInOrder(settings.homeCells).mapNotNull(byKey::get)
+    val dock = settings.dock.mapNotNull { (it as? Slot.App)?.key }.mapNotNull(byKey::get)
+    Column(
+        Modifier.fillMaxWidth().glass(colors, Radii.sheet).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Your apps", color = colors.content, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center, lineHeight = 30.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "We picked these from the apps you use for each thing. Keep them, or choose your own: no dragging needed.",
+            color = colors.muted, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
+        )
+        Spacer(Modifier.height(20.dp))
+        AppStrip("Home", home, onChooseHome)
+        Spacer(Modifier.height(10.dp))
+        AppStrip("Dock", dock, onChooseDock)
+        Spacer(Modifier.height(24.dp))
+        PillButton("Looks good", filled = true, onClick = onContinue)
+    }
+}
+
+@Composable
+private fun AppStrip(title: String, apps: List<AppEntry>, onChange: () -> Unit) {
+    val colors = LocalLaminarColors.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(Radii.tile)
+            .glassInset(colors, Radii.tile)
+            .clickable(onClick = onChange)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title.uppercase(), color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.6.sp, modifier = Modifier.weight(1f))
+            Text("Change", color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(10.dp))
+        if (apps.isEmpty()) {
+            Text("None yet: tap to choose", color = colors.muted, fontSize = 14.sp)
+        } else {
+            // Icons wrap in rows of 6; small enough that a full home fits on one card.
+            apps.chunked(6).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { AppIcon(it, 36.dp) }
                 }
             }
         }

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,8 +72,16 @@ sealed interface DragSource {
 /** Where it would land if released now. */
 sealed interface DropTarget {
     data class Place(val zone: Zone, val index: Int) : DropTarget
+    /** Pill targets along the top while dragging. */
     data object Remove : DropTarget
+    data object AppInfo : DropTarget
+    data object Uninstall : DropTarget
 }
+
+/** User-installed app (system apps can't be uninstalled; Laminar itself isn't offered). */
+val AppEntry.canUninstall: Boolean
+    get() = !isSettings && !isWorkProfile &&
+        (info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0
 
 /** What's being dragged: an app or a widget button. [app] is null for widget buttons. */
 data class DragItem(val slot: Slot, val app: AppEntry?, val source: DragSource)
@@ -105,15 +116,28 @@ class AppDragState {
     var homeCellCount: Int = 0
     /** Apps per home row (user setting); set by the home grid. */
     var homeColumns: Int = DEFAULT_HOME_COLUMNS
-    /** Root bounds of the "Remove" zone (only while it's shown). */
-    var removeZone: Rect = Rect.Zero
+    /** Root bounds of each pill target along the top (only while shown). */
+    val actionZones = HashMap<DropTarget, Rect>()
 
     val active: Boolean get() = item != null
     val app: AppEntry? get() = item?.app
     val source: DragSource? get() = item?.source
-    /** Placed things can be removed; search results can't. */
-    val canRemove: Boolean get() = item?.source is DragSource.Placed
-    val overRemove: Boolean get() = target == DropTarget.Remove
+    /**
+     * Pill targets for the current drag, Pixel-style: from home/dock → Remove (+ App info for
+     * apps); from the app list → App info (+ Uninstall for user-installed apps).
+     */
+    val actions: List<DropTarget>
+        get() {
+            val i = item ?: return emptyList()
+            val app = i.app?.takeIf { !it.isSettings }
+            return if (i.source is DragSource.Placed) {
+                listOfNotNull(DropTarget.Remove, app?.let { DropTarget.AppInfo })
+            } else {
+                listOfNotNull(app?.let { DropTarget.AppInfo }, app?.takeIf { it.canUninstall }?.let { DropTarget.Uninstall })
+            }
+        }
+    /** Over one of the pill targets. */
+    val overAction: Boolean get() = target != null && target !is DropTarget.Place
 
     fun start(item: DragItem, root: Offset) {
         this.item = item
@@ -124,9 +148,8 @@ class AppDragState {
         pointerX.floatValue = root.x
         pointerY.floatValue = root.y
         val item = item ?: return
-        val t = if (canRemove && removeZone.contains(root)) {
-            DropTarget.Remove
-        } else {
+        val pill = actions.firstOrNull { actionZones[it]?.contains(root) == true }
+        val t = pill ?: run {
             // Dock first: it's small and sits right under the grid.
             listOf(Zone.DOCK, Zone.HOME).firstNotNullOfOrNull { zone ->
                 indexAt[zone]?.invoke(root, item.slot)?.let { DropTarget.Place(zone, it) }
@@ -141,7 +164,7 @@ class AppDragState {
         val t = target
         item = null
         target = null
-        removeZone = Rect.Zero
+        actionZones.clear()
         return if (i != null && t != null) Drop(i, t, homeCellCount) else null
     }
 
@@ -193,6 +216,8 @@ fun LauncherViewModel.applyDrop(drop: Drop) {
         is DropTarget.Place ->
             place(slot, (drop.item.source as? DragSource.Placed)?.zone, t.zone, t.index, drop.homeCellCount)
         DropTarget.Remove -> (drop.item.source as? DragSource.Placed)?.let { remove(it.zone, slot) }
+        DropTarget.AppInfo -> drop.item.app?.let(::appInfo)
+        DropTarget.Uninstall -> drop.item.app?.let(::uninstall)
     }
 }
 
@@ -248,15 +273,14 @@ fun gridIndexAt(
 }
 
 /**
- * Tap → [onTap]; long-press → starts dragging [item]; long-press released without moving →
- * [onMenu] (app / widget-button options), like Pixel's long-press popup. Swipes that start before
+ * Tap → [onTap]; long-press → starts dragging [item] (released without moving: nothing happens;
+ * Remove / App info / Uninstall are drop targets). Swipes that start before
  * the long-press timeout are left alone, so lists still scroll and home still swipes up/down.
  */
 fun Modifier.dragSource(
     item: DragItem,
     drag: AppDragState,
     onTap: () -> Unit,
-    onMenu: () -> Unit,
     onDrop: (Drop?) -> Unit,
 ): Modifier = composed {
     val haptics = LocalHapticFeedback.current
@@ -316,14 +340,7 @@ fun Modifier.dragSource(
                     if (!moved && (root - startRoot).getDistance() > viewConfiguration.touchSlop * 2) moved = true
                     drag.moveTo(root)
                 }
-                if (cancelled) {
-                    drag.finish()
-                } else if (moved) {
-                    onDrop(drag.finish())
-                } else {
-                    drag.finish()
-                    onMenu()
-                }
+                if (cancelled || !moved) drag.finish() else onDrop(drag.finish())
             }
         }
 }
@@ -334,7 +351,7 @@ fun DraggedIcon(drag: AppDragState) {
     val item = drag.item ?: return
     val colors = LocalLaminarColors.current
     val half = with(LocalDensity.current) { 32.dp.toPx() }
-    val lift by animateFloatAsState(if (drag.overRemove) 0.85f else 1.12f, Motion.snappy, label = "lift")
+    val lift by animateFloatAsState(if (drag.overAction) 0.85f else 1.12f, Motion.snappy, label = "lift")
     Box(
         Modifier.graphicsLayer {
             val p = drag.pointer
@@ -343,7 +360,7 @@ fun DraggedIcon(drag: AppDragState) {
             translationY = p.y - half * 1.6f
             scaleX = lift
             scaleY = lift
-            alpha = if (drag.overRemove) 0.6f else 1f
+            alpha = if (drag.overAction) 0.6f else 1f
             shadowElevation = 12.dp.toPx()
             shape = CircleShape
             clip = false
@@ -363,35 +380,60 @@ fun DraggedIcon(drag: AppDragState) {
     }
 }
 
-/** "Remove" target at the top of the screen while a placed app / widget button is being dragged. */
+/**
+ * Pill targets along the top while dragging (see [AppDragState.actions]): Remove, App info,
+ * Uninstall. Each pill owns a generous band, its share of the width from the top of the screen
+ * to just below the pill, so it's easy to hit with a thumb.
+ */
 @Composable
-fun RemoveZone(drag: AppDragState) {
-    if (!drag.canRemove) return
-    val colors = LocalLaminarColors.current
-    val over = drag.overRemove
-    val tint = if (over) Color(0xFFFF453A) else colors.content
-    Box(
+fun DragActions(drag: AppDragState) {
+    val actions = drag.actions
+    if (actions.isEmpty()) return
+    Row(
         Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(top = 12.dp)
-            .onGloballyPositioned { c ->
-                // Generous zone: the whole band from the top of the screen to just below the pill.
-                val bottom = c.localToRoot(Offset(0f, c.size.height.toFloat())).y
-                drag.removeZone = Rect(0f, 0f, c.size.width.toFloat(), bottom + 40f)
-            },
-        contentAlignment = Alignment.Center,
+            .padding(top = 12.dp, start = 16.dp, end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
     ) {
-        Row(
-            Modifier
-                .graphicsLayer { scaleX = if (over) 1.08f else 1f; scaleY = if (over) 1.08f else 1f }
-                .glass(colors, Radii.pill)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Close, null, tint = tint, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Remove", color = tint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        actions.forEach { action ->
+            ActionPill(
+                action = action,
+                over = drag.target == action,
+                modifier = Modifier.onGloballyPositioned { c ->
+                    val pos = c.localToRoot(Offset.Zero)
+                    val bottom = pos.y + c.size.height
+                    drag.actionZones[action] = Rect(pos.x - 20f, 0f, pos.x + c.size.width + 20f, bottom + 40f)
+                },
+            )
         }
+    }
+}
+
+@Composable
+private fun ActionPill(action: DropTarget, over: Boolean, modifier: Modifier) {
+    val colors = LocalLaminarColors.current
+    val destructive = action != DropTarget.AppInfo
+    val tint = when {
+        over && destructive -> Color(0xFFFF453A)
+        over -> colors.accent
+        else -> colors.content
+    }
+    val (icon, label) = when (action) {
+        DropTarget.Remove -> Icons.Outlined.Close to "Remove"
+        DropTarget.Uninstall -> Icons.Outlined.DeleteOutline to "Uninstall"
+        else -> Icons.Outlined.Info to "App info"
+    }
+    val scale by animateFloatAsState(if (over) 1.08f else 1f, Motion.snappy, label = "pill")
+    Row(
+        modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .glass(colors, Radii.pill)
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = tint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
