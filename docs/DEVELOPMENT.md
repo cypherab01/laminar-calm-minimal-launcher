@@ -33,7 +33,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`, `DEFAULT_HOME_COLUMNS`/`HOME_COLUMN_CHOICES` + `reflowCells` (cell numbers depend on the column count), `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
 | `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default false), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
-| `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents` |
+| `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents`. The maths is the pure `UsageCalculator.summarize` (unit-tested in `UsageCalculatorTest`): per-activity RESUMED→PAUSED/STOPPED intervals, 6h look-back clipped to midnight, screen off / keyguard / shutdown close open intervals; unlocks = KEYGUARD_HIDDEN since midnight (screen-ons without a lock screen) |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
 | `data/WeatherRepository.kt` | Open-Meteo current weather + today's high/low at coarse location (30 min cache) |
 | `system/LockAccessibilityService.kt` | Lock screen + open notifications via global actions |
@@ -121,6 +121,12 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Unreleased: screen time accuracy + glance label fit (2026-12-14)**: compiles, unit tests pass (new `UsageCalculatorTest`).
+  **Not tried on a device** (no phone attached): compare the Screen time card with Digital Wellbeing over a day (expect a few
+  minutes' difference at most), check "SCREEN TIME" / "KATHMANDU" labels show in full on a 4-wide home (icon drops first, then
+  tighter type), and that the World clock caption is blank when the city is in the phone's zone. With location denied, tapping Weather should show
+  the system prompt and the card fill in after Allow (after "don't ask again" the tap does nothing, same as calendar).
+  Unlocks card: compare with Digital Wellbeing's unlock count, and check it on a phone with no lock screen (counts screen-ons).
 - **1.0.2 package visibility (2026-12-09)**: `QUERY_ALL_PACKAGES` replaced by a `<queries>` `MAIN`/`LAUNCHER` intent. Tests pass,
   signed release APK + AAB (1.0.2 / code 102); installed over 1.0.1 on the Pixel 6a (permission gone per `dumpsys package`).
   `dumpsys package queries`: Laminar sees every launchable package (Play Store, Settings and SIM Toolkit are force-queryable).

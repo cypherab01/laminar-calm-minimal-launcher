@@ -277,6 +277,7 @@ private fun LauncherRoot(
             reveal = reveal,
             onDrop = onDrop,
             onRequestCalendar = requestCalendar,
+            onRequestLocation = requestLocation,
             onOpenUsageAccess = { start(vm.usageAccessIntent()) },
         )
 

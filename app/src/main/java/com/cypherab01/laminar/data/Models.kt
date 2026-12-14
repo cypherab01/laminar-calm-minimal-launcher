@@ -101,6 +101,7 @@ enum class GlanceCard(val id: String, val label: String) {
     NEXT_ALARM("alarm", "Next alarm"),
     BATTERY("battery", "Battery"),
     LONGEST_BREAK("break", "Longest break"),
+    UNLOCKS("unlocks", "Unlocks"),
     WORLD_CLOCK("world_clock", "World clock");
 
     companion object {

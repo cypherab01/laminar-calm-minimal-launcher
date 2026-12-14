@@ -12,8 +12,10 @@ import java.time.ZoneId
 data class UsageSummary(
     /** Total foreground time today across apps (excluding Laminar). */
     val screenTimeMs: Long,
-    /** Longest screen-off stretch today; null when the OS doesn't report screen events (< Android 9). */
+    /** Longest screen-off stretch since local midnight; null when the OS doesn't report screen events (< Android 9). */
     val longestBreakMs: Long?,
+    /** Times the phone was unlocked since local midnight; null when the OS doesn't report screen events (< Android 9). */
+    val unlocks: Int?,
     val perPackageMs: Map<String, Long>,
 )
 
@@ -31,77 +33,147 @@ class UsageRepository(private val context: Context) {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    /** Walks today's usage events. Must be called off the main thread. */
+    /** Walks today's usage events (plus a look-back before midnight). Must be called off the main thread. */
     fun today(): UsageSummary? {
         if (!hasAccess()) return null
         val dayStart = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val now = System.currentTimeMillis()
-        val events = usm.queryEvents(dayStart, now) ?: return null
+        val windowStart = dayStart - UsageCalculator.LOOK_BACK_MS
+        val events = usm.queryEvents(windowStart, now) ?: return null
 
-        val self = context.packageName
-        val openSince = HashMap<String, Long>()   // package -> resumed timestamp
+        val list = ArrayList<UsageCalculator.Ev>(4096)
+        val e = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            if (e.eventType in UsageCalculator.RELEVANT) {
+                list += UsageCalculator.Ev(e.eventType, e.packageName, e.className, e.timeStamp)
+            }
+        }
+        return UsageCalculator.summarize(
+            events = list,
+            windowStart = windowStart,
+            dayStart = dayStart,
+            now = now,
+            exclude = setOf(context.packageName),
+            screenEventsSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
+        )
+    }
+}
+
+/**
+ * Pure screen-time maths, matched to how Digital Wellbeing counts:
+ * - Time is tracked **per activity** (package + class) from RESUMED to PAUSED/STOPPED, then summed per
+ *   package. Tracking per package lost time when a second activity of the same app resumed before
+ *   the first one paused.
+ * - Events are read from [LOOK_BACK_MS] before midnight so an app already open at midnight counts
+ *   its after-midnight part; every interval is clipped to [dayStart].
+ * - Unlocks = keyguard dismissals (KEYGUARD_HIDDEN) since midnight, as Digital Wellbeing counts them.
+ *   On a phone with no lock screen there are no keyguard events, so each screen-on counts instead.
+ * - Screen off, keyguard shown and shutdown end every open interval (the OS doesn't always send PAUSED,
+ *   e.g. when a process dies), so a missed event can't keep counting while the phone sits idle.
+ */
+object UsageCalculator {
+    data class Ev(val type: Int, val pkg: String, val cls: String?, val ts: Long)
+
+    const val RESUMED = 1          // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
+    const val PAUSED = 2           // ACTIVITY_PAUSED / MOVE_TO_BACKGROUND
+    const val SCREEN_INTERACTIVE = 15
+    const val SCREEN_NON_INTERACTIVE = 16
+    const val KEYGUARD_SHOWN = 17
+    const val KEYGUARD_HIDDEN = 18
+    const val STOPPED = 23         // ACTIVITY_STOPPED (Android 10+)
+    const val DEVICE_SHUTDOWN = 26
+    const val DEVICE_STARTUP = 27
+
+    val RELEVANT = setOf(RESUMED, PAUSED, STOPPED, SCREEN_INTERACTIVE, SCREEN_NON_INTERACTIVE,
+        KEYGUARD_SHOWN, KEYGUARD_HIDDEN, DEVICE_SHUTDOWN, DEVICE_STARTUP)
+
+    const val LOOK_BACK_MS = 6 * 60 * 60_000L
+
+    fun summarize(
+        events: List<Ev>,
+        windowStart: Long,
+        dayStart: Long,
+        now: Long,
+        exclude: Set<String>,
+        screenEventsSupported: Boolean,
+    ): UsageSummary {
+        val open = HashMap<String, Pair<String, Long>>()   // "pkg/class" -> (pkg, resumed at)
         val seen = HashSet<String>()
         val totals = HashMap<String, Long>()
 
         var screenOffSince: Long? = null
         var sawScreenEvent = false
         var longestBreak = 0L
+        var keyguardHidden = 0
+        var screenOns = 0
+        var sawKeyguard = false
 
-        fun add(pkg: String, ms: Long) {
+        fun add(pkg: String, start: Long, end: Long) {
+            val ms = end - maxOf(start, dayStart)
             if (ms > 0) totals[pkg] = (totals[pkg] ?: 0L) + ms
         }
 
         fun closeAll(ts: Long) {
-            for ((pkg, start) in openSince) add(pkg, ts - start)
-            openSince.clear()
+            for ((pkg, start) in open.values) add(pkg, start, ts)
+            open.clear()
         }
 
-        val e = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(e)
-            val ts = e.timeStamp
-            when (e.eventType) {
-                EVENT_RESUMED -> {
-                    openSince.putIfAbsent(e.packageName, ts)
-                    seen += e.packageName
+        fun screenOff(ts: Long) {
+            closeAll(ts)
+            if (screenOffSince == null) screenOffSince = ts
+            sawScreenEvent = true
+        }
+
+        for (e in events) {
+            val ts = e.ts
+            val key = e.pkg + "/" + e.cls
+            when (e.type) {
+                RESUMED -> {
+                    if (key !in open) open[key] = e.pkg to ts
+                    seen += key
                 }
-                EVENT_PAUSED, EVENT_STOPPED -> {
-                    val start = openSince.remove(e.packageName)
+                PAUSED, STOPPED -> {
+                    val start = open.remove(key)
                     when {
-                        start != null -> add(e.packageName, ts - start)
-                        // Session that started before midnight: count today's part only.
-                        e.packageName !in seen && e.eventType == EVENT_PAUSED -> add(e.packageName, ts - dayStart)
+                        start != null -> add(e.pkg, start.second, ts)
+                        // Opened before the look-back window and still open: count from the window start.
+                        key !in seen && e.type == PAUSED -> add(e.pkg, windowStart, ts)
                     }
-                    seen += e.packageName
+                    seen += key
                 }
-                EVENT_SCREEN_INTERACTIVE -> {
-                    val offStart = screenOffSince ?: if (!sawScreenEvent) dayStart else null
-                    if (offStart != null) longestBreak = maxOf(longestBreak, ts - offStart)
+                SCREEN_INTERACTIVE -> {
+                    // No screen event yet: the screen was off since before the window.
+                    val offStart = screenOffSince ?: if (!sawScreenEvent) windowStart else null
+                    if (offStart != null && ts > dayStart) {
+                        longestBreak = maxOf(longestBreak, ts - maxOf(offStart, dayStart))
+                    }
+                    if (ts >= dayStart) screenOns++
                     screenOffSince = null
                     sawScreenEvent = true
                 }
-                EVENT_SCREEN_NON_INTERACTIVE -> {
-                    closeAll(ts)
-                    screenOffSince = ts
-                    sawScreenEvent = true
+                KEYGUARD_HIDDEN -> {
+                    sawKeyguard = true
+                    if (ts >= dayStart) keyguardHidden++
                 }
+                SCREEN_NON_INTERACTIVE, DEVICE_SHUTDOWN -> screenOff(ts)
+                KEYGUARD_SHOWN -> {
+                    sawKeyguard = true
+                    closeAll(ts)
+                }
+                DEVICE_STARTUP -> open.clear()   // anything still "open" died with the shutdown
             }
         }
         closeAll(now)
-        totals.remove(self)
+        exclude.forEach(totals::remove)
 
         return UsageSummary(
             screenTimeMs = totals.values.sum(),
-            longestBreakMs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && sawScreenEvent) longestBreak else null,
+            longestBreakMs = if (screenEventsSupported && sawScreenEvent) longestBreak else null,
+            unlocks = if (screenEventsSupported && sawScreenEvent) {
+                if (sawKeyguard) keyguardHidden else screenOns
+            } else null,
             perPackageMs = totals,
         )
-    }
-
-    private companion object {
-        const val EVENT_RESUMED = 1        // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
-        const val EVENT_PAUSED = 2         // ACTIVITY_PAUSED / MOVE_TO_BACKGROUND
-        const val EVENT_SCREEN_INTERACTIVE = 15
-        const val EVENT_SCREEN_NON_INTERACTIVE = 16
-        const val EVENT_STOPPED = 23       // ACTIVITY_STOPPED (Android 10+)
     }
 }

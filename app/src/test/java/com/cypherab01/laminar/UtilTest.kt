@@ -70,7 +70,7 @@ class GlanceFormatTest {
 
     @Test fun zoneDifference() {
         val ktm = java.time.ZoneId.of("Asia/Kathmandu")
-        assertEquals("Same time", com.cypherab01.laminar.util.Format.zoneDifference(ktm, now, ktm))
+        assertEquals("", com.cypherab01.laminar.util.Format.zoneDifference(ktm, now, ktm))
         assertEquals("−5h 45m", com.cypherab01.laminar.util.Format.zoneDifference(utc, now, ktm))
         assertEquals("+1h", com.cypherab01.laminar.util.Format.zoneDifference(java.time.ZoneId.of("Europe/Berlin"), now, utc))
     }

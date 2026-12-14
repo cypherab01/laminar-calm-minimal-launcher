@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+- **Screen time closer to Digital Wellbeing.** Time is now counted per activity instead of per app (switching screens inside an
+  app could drop time), an app already open at midnight counts from midnight, and screen off / lock / shutdown always end
+  a stretch so a missed "paused" event can't keep counting. Longest break also counts a phone-off stretch.
+- **Glance card labels no longer cut off** (`SCREEN TI…`, `KATHMAN…`): the icon drops out first, then the label tightens.
+- New **Unlocks** glance card (hold a card to pick it): how many times the phone was unlocked today.
+- Weather card without location permission now reads **Tap to allow** and asks for location when tapped (was "Location off", not tappable).
+- World clock no longer says "Same time" when the city shares the phone's time zone.
+
 ## 1.0.2 — 2026-12-09
 - **No more `QUERY_ALL_PACKAGES`.** Laminar now asks Android only for apps that have a launcher icon (a `<queries>` entry),
   which is everything it shows. Same app list, one less sensitive permission, no Play declaration needed.

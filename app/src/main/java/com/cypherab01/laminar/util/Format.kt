@@ -43,11 +43,11 @@ object Format {
         }
     }
 
-    /** Offset of [zone] relative to the phone's zone: "Same time", "+5h 45m", "−2h". */
+    /** Offset of [zone] relative to the phone's zone: "+5h 45m", "−2h", or "" when it's the same. */
     fun zoneDifference(zone: ZoneId, nowMs: Long, local: ZoneId = ZoneId.systemDefault()): String {
         val instant = Instant.ofEpochMilli(nowMs)
         val diffMin = (zone.rules.getOffset(instant).totalSeconds - local.rules.getOffset(instant).totalSeconds) / 60
-        if (diffMin == 0) return "Same time"
+        if (diffMin == 0) return ""
         val sign = if (diffMin > 0) "+" else "−"
         return sign + duration(kotlin.math.abs(diffMin) * 60_000L).removeSuffix(" 0m")
     }

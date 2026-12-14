@@ -68,6 +68,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.MusicNote
@@ -82,6 +83,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -165,6 +167,7 @@ fun HomeScreen(
     reveal: SearchReveal,
     onDrop: (Drop?) -> Unit,
     onRequestCalendar: () -> Unit,
+    onRequestLocation: () -> Unit,
     onOpenUsageAccess: () -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -283,9 +286,11 @@ fun HomeScreen(
                 device = device,
                 onClick = { card ->
                     when (card) {
-                        GlanceCard.WEATHER, GlanceCard.WORLD_CLOCK -> Unit // informational only
+                        // Only tappable while location is missing (then it asks for it).
+                        GlanceCard.WEATHER -> onRequestLocation()
+                        GlanceCard.WORLD_CLOCK -> Unit // informational only
                         // Only tappable while usage access is missing (then it asks for it).
-                        GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK -> onOpenUsageAccess()
+                        GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK, GlanceCard.UNLOCKS -> onOpenUsageAccess()
                         GlanceCard.NEXT_ALARM -> vm.openAlarms()
                         GlanceCard.BATTERY -> vm.openBattery()
                     }
@@ -674,7 +679,7 @@ private fun GlanceRow(
             val glance = glanceFor(card, settings, now, weather, usage, device, is24h)
             GlanceTile(
                 glance = glance,
-                clickable = card.isTappable(usage != null),
+                clickable = card.isTappable(usage != null, weather !is WeatherState.NoPermission),
                 onClick = { onClick(card) },
                 onLongPress = { onLongPress(i) },
                 modifier = Modifier.weight(1f),
@@ -683,10 +688,11 @@ private fun GlanceRow(
     }
 }
 
-/** Weather and world clock are informational; usage cards only react while access is missing. */
-private fun GlanceCard.isTappable(hasUsage: Boolean) = when (this) {
-    GlanceCard.WEATHER, GlanceCard.WORLD_CLOCK -> false
-    GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK -> !hasUsage
+/** World clock is informational; weather and usage cards only react while their permission is missing. */
+private fun GlanceCard.isTappable(hasUsage: Boolean, hasLocation: Boolean) = when (this) {
+    GlanceCard.WEATHER -> !hasLocation
+    GlanceCard.WORLD_CLOCK -> false
+    GlanceCard.SCREEN_TIME, GlanceCard.LONGEST_BREAK, GlanceCard.UNLOCKS -> !hasUsage
     GlanceCard.NEXT_ALARM, GlanceCard.BATTERY -> true
 }
 
@@ -705,7 +711,7 @@ private fun glanceFor(
             val hiLo = if (w.highC != null && w.lowC != null) "H ${w.highC.roundToInt()}°  L ${w.lowC.roundToInt()}°" else "Now"
             Glance(weatherLabel(w.code), weatherIcon(w.code), "${w.temperatureC.roundToInt()}°", hiLo)
         }
-        WeatherState.NoPermission -> Glance("Weather", Icons.Outlined.LocationOff, "—", "Location off")
+        WeatherState.NoPermission -> Glance("Weather", Icons.Outlined.LocationOff, "—", "Tap to allow")
         WeatherState.Unavailable -> Glance("Weather", weatherIcon(-1), "—", "Updating")
     }
     GlanceCard.SCREEN_TIME -> Glance(
@@ -717,6 +723,11 @@ private fun glanceFor(
         "Break", Icons.Outlined.Bedtime,
         usage?.longestBreakMs?.let(Format::duration) ?: "—",
         if (usage == null) "Tap to allow" else "longest today",
+    )
+    GlanceCard.UNLOCKS -> Glance(
+        "Unlocks", Icons.Outlined.LockOpen,
+        usage?.unlocks?.toString() ?: "—",
+        if (usage == null) "Tap to allow" else "today",
     )
     GlanceCard.NEXT_ALARM -> {
         val alarm = device.nextAlarmMs
@@ -766,12 +777,7 @@ private fun GlanceTile(
             .glass(colors, Radii.tile)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(glance.icon, null, tint = colors.muted, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(glance.label.uppercase(), color = colors.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        GlanceLabel(glance.label, glance.icon)
         Spacer(Modifier.weight(1f))
         FitText(bigDigits(glance.value), color = colors.content, maxSize = 30.sp)
         if (glance.meter != null) {
@@ -783,6 +789,43 @@ private fun GlanceTile(
         }
         Text(glance.caption, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TabularStyle)
+    }
+}
+
+/**
+ * Icon + uppercase label that never gets cut ("SCREEN TIME", "KATHMANDU" on a narrow tile):
+ * if it doesn't fit, it tightens step by step: drop the icon, tighten tracking, then shrink the type.
+ * Only an extreme case (huge font scale) still ellipsizes.
+ */
+@Composable
+private fun GlanceLabel(label: String, icon: ImageVector) {
+    val colors = LocalLaminarColors.current
+    val text = label.uppercase()
+    var step by remember(text) { mutableIntStateOf(0) }
+    var ready by remember(text) { mutableStateOf(false) }
+    val showIcon = step == 0
+    val spacing = if (step <= 1) 0.6.sp else 0.1.sp
+    val size = when {
+        step <= 2 -> 10.sp
+        step == 3 -> 9.sp
+        else -> 8.sp
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(16.dp).drawWithContent { if (ready) drawContent() },
+    ) {
+        if (showIcon) {
+            Icon(icon, null, tint = colors.muted, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(
+            text, color = colors.muted, fontSize = size, fontWeight = FontWeight.SemiBold,
+            letterSpacing = spacing, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { result ->
+                val cut = result.didOverflowWidth || result.isLineEllipsized(0)
+                if (cut && step < 4) step++ else ready = true
+            },
+        )
     }
 }
 
