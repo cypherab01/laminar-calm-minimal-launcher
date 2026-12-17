@@ -83,6 +83,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-17 | Backgrounds (endless) | **Generated backgrounds** after the presets: `Background.Generated(n)`, n < 100,000, drawn from the number at run time (HSL scheme + jittered blobs + optional faint waves/rings/dunes); nothing stored, no images, so APK size is unchanged. Picker is a **5-wide grid with its own vertical scroll** (fixed height) inside Settings, plus **Surprise me** |
 | 2026-12-17 | Daily background | **Change every day** (off by default) picks `Background.daily(epochDay)`, a generated one, at midnight / next resume; turning it on switches right away; a hand pick holds for the rest of the day |
 | 2026-12-17 | Phone wallpaper | **Also set as phone wallpaper** (off by default) writes the current background (light or dark variant, as shown) to **both home and lock screen** (`WallpaperManager.setBitmap`, `SET_WALLPAPER`), so Material You colours follow it. Written 0.8 s after the last change and only when it differs from the last one written. Hidden while Wallpaper is the background (unless daily is on). Owner not asked about home-only vs home+lock: chose both for one consistent look |
+| 2026-12-17 | Background picker (v2) | Endless grid dropped after owner feedback (too many near-identical choices, numbers mean nothing). Now: **Recent** row (last **20** used, newest first, incl. daily and Surprise picks) + **All backgrounds** full page: chips **All/Warm/Cool/Green/Mono/Patterned**, 3-wide **phone-shaped tiles**, presets + only **40 clearly different** generated ones (greedy pick by hue/scheme/pattern/muted distance; indices baked in code). Surprise me and daily still use all 100,000 |
 | 2026-12-17 | Switches | Off state: track `content` 16 % (dark) / 10 % (light), thumb `content` 70 / 55 %, outline 45 / 35 %. Was white on translucent white and nearly invisible |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
@@ -95,14 +96,17 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 > specular glass, tabular numerals). The rest of [DESIGN.md](./DESIGN.md) is still to come (see its plan).
 
 ### Background
-Settings → Background is a grid (five per row) with its own vertical scroll: **Aurora** (default), **Ocean**, **Ember**, **Graphite**, **Midnight**, **Dusk**, **Bloom**,
+Settings → Background shows **Recent** (the last 20 backgrounds used, newest first, as small phone-shaped tiles in a sideways row;
+tap to go back to one) and **All backgrounds**, a full page with colour chips (All, Warm, Cool, Green, Mono, Patterned) over a
+3-wide grid of phone-shaped tiles. Presets: **Aurora** (default), **Ocean**, **Ember**, **Graphite**, **Midnight**, **Dusk**, **Bloom**,
 **Sage** are soft mesh gradients drawn by Laminar (each has a light and a dark variant that follows the system theme, a faint
 diagonal light sheen and a slightly darker bottom for dock contrast). Each brings its **own accent colour** (switches, caret,
 Undo, hovered drag targets). With these, the system wallpaper isn't composited at all.
 **Wallpaper** uses the phone's wallpaper with a light scrim, blurred behind overlays on Android 12+.
-After those come **generated** backgrounds `No. 1` … `No. 100000`: each is drawn from its number (a colour scheme from one base hue,
+There are 100,000 **generated** backgrounds (`No. 1` …), each drawn from its number (a colour scheme from one base hue,
 3–4 blobs around the top/sides/bottom, sometimes a faint wave, ring or dune pattern), with its own accent and light/dark variants.
-**Surprise me** jumps to a random one. **Change every day** picks a new generated one each day (at midnight, or the next time home
+The gallery only lists the **40 that look clearly different** from each other (after the presets); **Surprise me** jumps to a
+random one of all 100,000 (it then shows in Recent). **Change every day** picks a new generated one each day (at midnight, or the next time home
 shows); a hand pick holds for the rest of that day. **Also set as phone wallpaper** writes the background to the phone's home and
 lock screen (so Android 12+ system colours follow it), again whenever it or light/dark changes; hidden while Wallpaper is chosen.
 
@@ -244,7 +248,7 @@ Opened from search, search closes first (keyboard down) just like a normal launc
 ### Settings ("Laminar Settings", last in the app list), iOS-style grouped glass sections
 Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
 Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
-- **Background**: scrolling grid of swatches (presets, Wallpaper, then endless generated ones), five per row; Surprise me; Change every day (default off); Also set as phone wallpaper (default off).
+- **Background**: Recent row (last 20); All backgrounds (full page: chips + 3-wide phone tiles, presets + 40 distinct generated); Surprise me; Change every day (default off); Also set as phone wallpaper (default off).
 - **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default).
 - **Search**: Web suggestions switch (off by default; footer says typed text goes to Google when on).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
@@ -296,5 +300,5 @@ notification listener (service), accessibility (service).
 - More actions: Bluetooth, DND, hotspot, screenshot, alarm.
 - Weather details/forecast, units; multiple world clocks.
 - Backup/restore of settings.
-- Background favourites (star generated ones; daily rotation only through favourites); a separate lock-screen choice for the wallpaper sync.
+- Background favourites (star any background; daily rotation only through favourites); a separate lock-screen choice for the wallpaper sync.
 - Live blur of the background behind home glass (RenderEffect, Android 12+), only if it holds 60/120 fps.

@@ -22,6 +22,7 @@ SHOTS = [
     ("03-pause.png", "A short pause", "Type a code before apps that steal your time."),
     ("04-home-ember.png", "Make it yours", "Glass backgrounds, AD and BS dates."),
     ("05-settings.png", "Open source, no ads", "No account, no tracking. Code on GitHub."),
+    ("06-backgrounds.png", "A fresh look every day", "Endless backgrounds. Your wallpaper too."),
 ]
 
 TARGETS = [

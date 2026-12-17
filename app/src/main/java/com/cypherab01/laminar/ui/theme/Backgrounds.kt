@@ -45,7 +45,15 @@ data class MeshPalette(
     val floor: Float = 0.10f,
     /** Optional faint line/shape layer over the blobs (generated backgrounds only). */
     val pattern: Pattern? = null,
+    /** What a generated background is made of (for filtering and de-duplicating); null for presets. */
+    val traits: GenTraits? = null,
 )
+
+/** The choices behind a generated background: base [hue], colour [scheme], [muted], [pattern] kind. */
+@Immutable
+data class GenTraits(val hue: Float, val scheme: Scheme, val muted: Boolean, val pattern: PatternKind?)
+
+enum class Scheme { ANALOGOUS, SPLIT, TRIAD, MONO }
 
 /** What a [Pattern] draws. Kept faint so home stays calm and text stays legible. */
 enum class PatternKind { WAVES, RINGS, DUNES }
@@ -189,11 +197,17 @@ fun generatedPalette(index: Int, dark: Boolean): MeshPalette {
     val rnd = Random(Background.mix64(index.toLong() + GEN_SALT))
     val hue = rnd.nextFloat() * 360f
     val scheme = rnd.nextInt(10)
-    val offsets = when {
-        scheme < 3 -> listOf(0f, 25f, -30f, 50f)        // analogous
-        scheme < 6 -> listOf(0f, 150f, 210f, 30f)       // split-complementary
-        scheme < 8 -> listOf(0f, 120f, 240f, 60f)       // triad
-        else -> listOf(0f, 8f, -8f, 15f)                // near-mono
+    val kind = when {
+        scheme < 3 -> Scheme.ANALOGOUS
+        scheme < 6 -> Scheme.SPLIT
+        scheme < 8 -> Scheme.TRIAD
+        else -> Scheme.MONO
+    }
+    val offsets = when (kind) {
+        Scheme.ANALOGOUS -> listOf(0f, 25f, -30f, 50f)
+        Scheme.SPLIT -> listOf(0f, 150f, 210f, 30f)
+        Scheme.TRIAD -> listOf(0f, 120f, 240f, 60f)
+        Scheme.MONO -> listOf(0f, 8f, -8f, 15f)
     }
     val hues = offsets.map { (hue + it + rnd.nextFloat() * 14f - 7f).mod(360f) }
     // About one in eight is muted (graphite-like), the rest are colourful.
@@ -211,17 +225,20 @@ fun generatedPalette(index: Int, dark: Boolean): MeshPalette {
     fun jitter(v: Float, amount: Float) = v + (rnd.nextFloat() - 0.5f) * amount
     val geometry = anchors.map { (x, y, r) -> Triple(jitter(x, 0.30f), jitter(y, 0.20f), jitter(r, 0.20f)) }
 
+    // Drawn the same way in both modes, so light and dark get the same layout and pattern.
+    val baseShade = rnd.nextFloat()
+    val blobShades = List(blobCount) { rnd.nextFloat() }
     val base: Color
     val blobs: List<Blob>
     if (dark) {
-        base = hsl(hues[0], sat * 0.6f, 0.035f + rnd.nextFloat() * 0.03f)
+        base = hsl(hues[0], sat * 0.6f, 0.035f + baseShade * 0.03f)
         blobs = geometry.mapIndexed { i, (x, y, r) ->
-            Blob(toned(hues[i], sat, 0.24f + rnd.nextFloat() * 0.14f, maxLuma = 0.40f), x, y, r)
+            Blob(toned(hues[i], sat, 0.24f + blobShades[i] * 0.14f, maxLuma = 0.40f), x, y, r)
         }
     } else {
         base = hsl(hues[0], sat * 0.5f, 0.95f)
         blobs = geometry.mapIndexed { i, (x, y, r) ->
-            Blob(toned(hues[i], (sat + 0.15f).coerceAtMost(0.85f), 0.80f + rnd.nextFloat() * 0.07f, minLuma = 0.68f), x, y, r)
+            Blob(toned(hues[i], (sat + 0.15f).coerceAtMost(0.85f), 0.80f + blobShades[i] * 0.07f, minLuma = 0.68f), x, y, r)
         }
     }
 
@@ -249,11 +266,99 @@ fun generatedPalette(index: Int, dark: Boolean): MeshPalette {
             layers = (1..3).map { i -> blobs[i % blobs.size].color },
         )
     }
-    val palette = MeshPalette(base, blobs, accent, pattern = pattern)
+    val traits = GenTraits(hues[0], kind, muted, pattern?.kind)
+    val palette = MeshPalette(base, blobs, accent, pattern = pattern, traits = traits)
     return if (dark) palette else palette.copy(sheen = palette.sheen + 0.10f, floor = 0.03f)
 }
 
 private const val GEN_SALT = 0x4C414D49L // "LAMI"
+
+// --- Browsing ------------------------------------------------------------------------------------
+
+/** Filter chips above the background gallery. */
+enum class BackgroundFilter(val label: String) {
+    ALL("All"), WARM("Warm"), COOL("Cool"), GREEN("Green"), MONO("Mono"), PATTERNED("Patterned"),
+}
+
+/** How many clearly different generated backgrounds the gallery shows. */
+const val CURATED_COUNT = 40
+
+/**
+ * A short list of generated backgrounds that look clearly different from each other: walk the
+ * numbers in order and keep one only if it's at least [MIN_DISTANCE] from every one kept so far
+ * (see [traitDistance]). Only about 40 pass, so that's the gallery. Surprise me and the daily pick
+ * still use the whole range; this is only what's worth browsing.
+ *
+ * The walk takes ~13,000 palettes (too slow for the main thread), so its result is baked into
+ * [CURATED_INDICES]; `BackgroundTest` re-runs it and fails if the recipe changed without updating them.
+ */
+val CURATED_GENERATED: List<Pair<Background.Generated, GenTraits>> by lazy {
+    CURATED_INDICES.map { Background.Generated(it) to generatedPalette(it, dark = true).traits!! }
+}
+
+/** Re-runs the walk behind [CURATED_INDICES] (tests only). */
+internal fun computeCuratedIndices(): List<Int> {
+    val kept = ArrayList<GenTraits>(CURATED_COUNT)
+    val indices = ArrayList<Int>(CURATED_COUNT)
+    var i = 0
+    while (kept.size < CURATED_COUNT && i < CURATED_SCAN_LIMIT) {
+        val t = generatedPalette(i, dark = true).traits!!
+        if (kept.all { traitDistance(it, t) >= MIN_DISTANCE }) {
+            kept += t
+            indices += i
+        }
+        i++
+    }
+    return indices
+}
+
+private const val CURATED_SCAN_LIMIT = 20_000
+private const val MIN_DISTANCE = 1f
+
+/**
+ * How different two generated backgrounds look: 1 ≈ "clearly different". A 60° hue step counts 1,
+ * a different pattern 0.7, a different colour scheme 0.5, muted vs colourful 2.
+ */
+fun traitDistance(a: GenTraits, b: GenTraits): Float {
+    val dh = kotlin.math.abs(a.hue - b.hue).let { if (it > 180f) 360f - it else it }
+    val hue = if (a.muted && b.muted) 0f else dh / 60f
+    return hue +
+        (if (a.pattern != b.pattern) 0.7f else 0f) +
+        (if (a.scheme != b.scheme) 0.5f else 0f) +
+        (if (a.muted != b.muted) 2f else 0f)
+}
+
+/** Colour family of a generated background, from its base hue (muted ones are Mono). */
+fun GenTraits.family(): BackgroundFilter = when {
+    muted -> BackgroundFilter.MONO
+    hue < 70f || hue >= 330f -> BackgroundFilter.WARM
+    hue < 170f -> BackgroundFilter.GREEN
+    else -> BackgroundFilter.COOL
+}
+
+private fun BackgroundStyle.family(): BackgroundFilter? = when (this) {
+    BackgroundStyle.AURORA, BackgroundStyle.OCEAN, BackgroundStyle.MIDNIGHT -> BackgroundFilter.COOL
+    BackgroundStyle.EMBER, BackgroundStyle.DUSK, BackgroundStyle.BLOOM -> BackgroundFilter.WARM
+    BackgroundStyle.SAGE -> BackgroundFilter.GREEN
+    BackgroundStyle.GRAPHITE -> BackgroundFilter.MONO
+    BackgroundStyle.SYSTEM -> null
+}
+
+/** Gallery contents for [filter]: matching presets first (Wallpaper only under All), then curated generated ones. */
+fun galleryFor(filter: BackgroundFilter): List<Background> {
+    val presets = Background.PRESETS.filter { bg ->
+        val style = (bg as Background.Preset).style
+        filter == BackgroundFilter.ALL || style.family() == filter
+    }
+    val generated = CURATED_GENERATED.filter { (_, t) ->
+        when (filter) {
+            BackgroundFilter.ALL -> true
+            BackgroundFilter.PATTERNED -> t.pattern != null
+            else -> t.family() == filter
+        }
+    }.map { it.first }
+    return presets + generated
+}
 
 private fun hsl(h: Float, s: Float, l: Float) = Color.hsl(h.mod(360f), s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
 
@@ -390,3 +495,9 @@ fun renderBackground(palette: MeshPalette, width: Int, height: Int): Bitmap {
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size, meshPainter(palette, size))
     return image.asAndroidBitmap()
 }
+
+/** Output of [computeCuratedIndices] for the current recipe. Regenerate if `BackgroundTest` says so. */
+internal val CURATED_INDICES = listOf(
+    0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 14, 17, 21, 23, 25, 30, 33, 37, 44, 48,
+    54, 57, 65, 69, 82, 91, 92, 192, 257, 268, 279, 645, 686, 740, 1814, 2056, 3511, 4323, 8707, 13418,
+)

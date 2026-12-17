@@ -70,6 +70,7 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
 - Generated backgrounds ✅ 2026-12-17: endless, drawn from a number (`generatedPalette`). Same rules as the presets (deep and soft in
   dark, pale in light, luma-capped per hue, lit top, quiet middle); about half add a faint pattern (waves, rings or dunes) that must
   never compete with the clock or labels. Accent from the scheme's second hue; yellow leans to amber so it never goes olive.
+  Picking: previews are phone-shaped (screen proportions), never tiny circles; the gallery only shows clearly different ones.
 
 ## 6. Typography
 - **Inter** (v0.10, bundled variable font; weights via the `wght` axis). **Tabular numerals** (`fontFeatureSettings = "tnum"`) for every time,

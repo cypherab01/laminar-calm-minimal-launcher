@@ -147,8 +147,11 @@ enum class BackgroundStyle(val id: String, val label: String) {
     }
 }
 
-/** How many generated backgrounds the picker offers (indices `0 until GENERATED_COUNT`). Endless in practice. */
+/** How many generated backgrounds exist (indices `0 until GENERATED_COUNT`): Surprise me and the daily pick use all of them. */
 const val GENERATED_COUNT = 100_000
+
+/** Settings → Background → Recent keeps this many. */
+const val MAX_RECENT_BACKGROUNDS = 20
 
 /**
  * What's behind home: a hand-tuned [Preset] (or the phone's wallpaper, [BackgroundStyle.SYSTEM]),
@@ -175,16 +178,8 @@ sealed interface Background {
         val DEFAULT: Background = Preset(BackgroundStyle.DEFAULT)
         val SYSTEM: Background = Preset(BackgroundStyle.SYSTEM)
 
-        /** Presets first (Wallpaper last of them), then the generated ones, in picker order. */
+        /** Hand-tuned backgrounds in gallery order (Wallpaper last). */
         val PRESETS: List<Background> = BackgroundStyle.entries.map(::Preset)
-        val PICKER_COUNT: Int = PRESETS.size + GENERATED_COUNT
-
-        fun atPickerIndex(i: Int): Background = if (i < PRESETS.size) PRESETS[i] else Generated(i - PRESETS.size)
-
-        fun pickerIndexOf(bg: Background): Int = when (bg) {
-            is Preset -> PRESETS.indexOf(bg).coerceAtLeast(0)
-            is Generated -> PRESETS.size + bg.index
-        }
 
         fun fromId(id: String?): Background {
             if (id != null && id.startsWith(GEN_PREFIX)) {
@@ -226,6 +221,8 @@ data class LauncherSettings(
     /** False until the first-run setup guide has been finished or skipped. */
     val onboarded: Boolean,
     val background: Background,
+    /** Backgrounds used most recently, newest first, at most [MAX_RECENT_BACKGROUNDS]. */
+    val recentBackgrounds: List<Background> = emptyList(),
     /** Pick a new generated background each day (at midnight / next time home shows). */
     val dailyBackground: Boolean = false,
     /** Also apply the background as the phone's wallpaper + lock screen (system colours follow it on Android 12+). */

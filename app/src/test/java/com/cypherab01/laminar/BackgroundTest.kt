@@ -3,7 +3,14 @@ package com.cypherab01.laminar
 import com.cypherab01.laminar.data.Background
 import com.cypherab01.laminar.data.BackgroundStyle
 import com.cypherab01.laminar.data.GENERATED_COUNT
+import com.cypherab01.laminar.ui.theme.BackgroundFilter
+import com.cypherab01.laminar.ui.theme.CURATED_COUNT
+import com.cypherab01.laminar.ui.theme.CURATED_GENERATED
+import com.cypherab01.laminar.ui.theme.CURATED_INDICES
+import com.cypherab01.laminar.ui.theme.computeCuratedIndices
+import com.cypherab01.laminar.ui.theme.galleryFor
 import com.cypherab01.laminar.ui.theme.generatedPalette
+import com.cypherab01.laminar.ui.theme.traitDistance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -22,9 +29,31 @@ class BackgroundTest {
         assertEquals(Background.DEFAULT, Background.fromId("gen:-1"))
     }
 
-    @Test fun pickerIndexRoundTrip() {
-        listOf(0, Background.PRESETS.size - 1, Background.PRESETS.size, Background.PICKER_COUNT - 1).forEach { i ->
-            assertEquals(i, Background.pickerIndexOf(Background.atPickerIndex(i)))
+    @Test fun curatedIsFullAndClearlyDifferent() {
+        val curated = CURATED_GENERATED
+        assertEquals(CURATED_COUNT, curated.size)
+        curated.forEachIndexed { i, (_, a) ->
+            curated.drop(i + 1).forEach { (_, b) -> assertTrue(traitDistance(a, b) >= 1f) }
+        }
+    }
+
+    @Test fun bakedCuratedMatchesTheRecipe() = assertEquals(computeCuratedIndices(), CURATED_INDICES)
+
+    @Test fun lightAndDarkShareTraits() {
+        (0 until 200).forEach { i ->
+            assertEquals(generatedPalette(i, dark = true).traits, generatedPalette(i, dark = false).traits)
+        }
+    }
+
+    @Test fun galleryFilters() {
+        val all = galleryFor(BackgroundFilter.ALL)
+        assertEquals(Background.PRESETS.size + CURATED_COUNT, all.size)
+        assertTrue(Background.SYSTEM in all)
+        BackgroundFilter.entries.filter { it != BackgroundFilter.ALL }.forEach { f ->
+            val some = galleryFor(f)
+            assertTrue("$f is empty", some.isNotEmpty())
+            assertTrue(Background.SYSTEM !in some)
+            assertTrue(all.containsAll(some))
         }
     }
 

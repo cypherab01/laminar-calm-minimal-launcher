@@ -22,7 +22,8 @@ obfuscated stack traces with `app/build/outputs/mapping/release/mapping.txt` (ke
 ## Cutting a release
 **Only when the owner says to release.** Until then every change goes under **Unreleased** in `docs/CHANGELOG.md`,
 **Next release** in `docs/PLAY_RELEASE_NOTES.md`, and `versionName`/`versionCode` stay as they are. Released so far:
-**1.1.0 (code 110)**, on GitHub (tag `v1.1.0`, asset `app-release.apk`) and on Google Play since 2026-12-14.
+**1.1.0 (code 110)**, on GitHub (tag `v1.1.0`, asset `app-release.apk`) and on Google Play since 2026-12-14;
+**1.2.0 (code 120)**, cut 2026-12-17 (tag `v1.2.0`).
 
 When the owner says go:
 1. Pick the version with the owner (next after 1.1.0; the screenshots and listing were prepared as **1.2**). Bump

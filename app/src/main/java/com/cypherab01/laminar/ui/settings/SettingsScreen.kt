@@ -21,6 +21,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.GridView
+import androidx.activity.compose.BackHandler
+import com.cypherab01.laminar.data.MAX_RECENT_BACKGROUNDS
+import com.cypherab01.laminar.ui.theme.BackgroundFilter
+import com.cypherab01.laminar.ui.theme.CURATED_GENERATED
+import com.cypherab01.laminar.ui.theme.galleryFor
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -46,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -154,9 +167,19 @@ fun SettingsScreen(
         settings.gatedPackages.map { pkg -> pkg to apps.firstOrNull { it.packageName == pkg } }
     }
     val missing = PERMISSION_STEPS.count { !it.granted(permissions) }
+    var browsingBackgrounds by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    // The gallery replaces the list (one translucent layer at a time); the list keeps its scroll.
+    if (browsingBackgrounds) {
+        BackHandler { browsingBackgrounds = false }
+        BackgroundGallery(settings.background, callbacks.onSetBackground, onBack = { browsingBackgrounds = false })
+        return
+    }
 
     LazyColumn(
-        Modifier
+        state = listState,
+        modifier = Modifier
             .fillMaxSize()
             .background(colors.overlayScrim)
             .statusBarsPadding(),
@@ -180,9 +203,14 @@ fun SettingsScreen(
             Group("Background", when {
                 settings.dailyBackground -> "A new background every day. Pick one to keep it until tomorrow."
                 usingWallpaper -> "Using your phone's wallpaper. Built-in backgrounds keep the glass look consistent."
-                else -> "Scroll for endless generated backgrounds. All adapt to light and dark mode."
+                else -> "Surprise me and Change every day draw from 100,000 generated backgrounds; Recent keeps the last $MAX_RECENT_BACKGROUNDS."
             }) {
-                BackgroundPicker(settings.background, callbacks.onSetBackground)
+                RecentBackgrounds(settings.background, settings.recentBackgrounds, callbacks.onSetBackground)
+                Divider(colors)
+                SettingRow("All backgrounds", "Presets and ${CURATED_GENERATED.size} distinct generated ones",
+                    icon = Icons.Outlined.GridView, onClick = { browsingBackgrounds = true }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                }
                 Divider(colors)
                 SettingRow("Surprise me", null, icon = Icons.Outlined.Shuffle, onClick = {
                     callbacks.onSetBackground(Background.Generated(Random.nextInt(GENERATED_COUNT)))
@@ -465,64 +493,126 @@ private fun GlassSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     )
 }
 
+/** The last backgrounds used, newest first, in a sideways row of small phone-shaped tiles. */
+@Composable
+private fun RecentBackgrounds(current: Background, recent: List<Background>, onPick: (Background) -> Unit) {
+    val colors = LocalLaminarColors.current
+    val state = rememberLazyListState()
+    // A new pick moves to the front: show it.
+    LaunchedEffect(current) { state.animateScrollToItem(0) }
+    Text("RECENT", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp))
+    LazyRow(
+        state = state,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(recent, key = { it.id }) { bg ->
+            BackgroundTile(bg, selected = bg == current, width = 58.dp, modifier = Modifier.animateItem()) { onPick(bg) }
+        }
+    }
+}
+
 /**
- * Presets, then endless generated backgrounds, five per row in a grid that scrolls on its own
- * (fixed height inside the Settings list). Swatches are built lazily as they scroll in.
+ * Full-page gallery (Settings → Background → All backgrounds): colour-family chips over a 3-wide grid of
+ * phone-shaped tiles. Presets first, then [CURATED_GENERATED] (only clearly different ones).
  */
 @Composable
-private fun BackgroundPicker(current: Background, onPick: (Background) -> Unit) {
+private fun BackgroundGallery(current: Background, onPick: (Background) -> Unit, onBack: () -> Unit) {
     val colors = LocalLaminarColors.current
-    val state = rememberLazyGridState(
-        initialFirstVisibleItemIndex = Background.pickerIndexOf(current) / BACKGROUNDS_PER_ROW * BACKGROUNDS_PER_ROW,
-    )
-    // Changed from elsewhere (Surprise me, a new day): bring it into view.
-    LaunchedEffect(current) {
-        val i = Background.pickerIndexOf(current)
-        if (state.layoutInfo.visibleItemsInfo.none { it.index == i }) state.scrollToItem(i / BACKGROUNDS_PER_ROW * BACKGROUNDS_PER_ROW)
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(BACKGROUNDS_PER_ROW),
-        state = state,
-        modifier = Modifier.fillMaxWidth().height(PICKER_HEIGHT),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-    ) {
-        items(Background.PICKER_COUNT, key = { it }) { i ->
-            val bg = Background.atPickerIndex(i)
-            BackgroundSwatch(bg, selected = bg == current, colors = colors) { onPick(bg) }
-        }
-    }
-}
-
-@Composable
-private fun BackgroundSwatch(bg: Background, selected: Boolean, colors: LaminarColors, onClick: () -> Unit) {
-    Column(
-        Modifier.padding(vertical = 4.dp).clip(Radii.row).clickable(onClick = onClick).padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .then(if (selected) Modifier.border(2.dp, colors.accent, CircleShape).padding(4.dp) else Modifier.padding(4.dp))
-                .clip(CircleShape)
-                .border(0.75.dp, colors.faint, CircleShape),
-            contentAlignment = Alignment.Center,
+    var filter by rememberSaveable { mutableStateOf(BackgroundFilter.ALL) }
+    val items = remember(filter) { galleryFor(filter) }
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(filter) { gridState.scrollToItem(0) }
+    Column(Modifier.fillMaxSize().background(colors.overlayScrim).statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 22.dp, top = 14.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val palette = remember(bg, colors.isDark) { bg.palette(colors.isDark) }
-            if (palette != null) {
-                MeshBackground(palette, Modifier.fillMaxSize())
-            } else {
-                Icon(Icons.Outlined.Wallpaper, null, tint = colors.content, modifier = Modifier.size(20.dp))
+            IconButton(onClick = onBack, modifier = Modifier.glass(colors, CircleShape)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = colors.content)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text("Backgrounds", color = colors.content, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(BackgroundFilter.entries) { f ->
+                val selected = f == filter
+                Box(
+                    Modifier
+                        .clip(Radii.pill)
+                        .then(if (selected) Modifier.background(colors.selected) else Modifier.glassInset(colors, Radii.pill))
+                        .clickable { filter = f }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(f.label, color = if (selected) colors.onSelected else colors.content,
+                        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(bg.label, color = if (selected) colors.content else colors.muted, fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 6.dp,
+                bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(items, key = { it.id }) { bg ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    BackgroundTile(bg, selected = bg == current, width = null) { onPick(bg) }
+                    Spacer(Modifier.height(6.dp))
+                    Text(bg.label, color = if (bg == current) colors.content else colors.muted, fontSize = 12.sp,
+                        fontWeight = if (bg == current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
-/** About three and a half rows, so the cut-off row says "scroll". */
-private val PICKER_HEIGHT = 330.dp
-private const val BACKGROUNDS_PER_ROW = 5
+/** A background in a small phone shape (screen proportions), with an accent ring when selected. [width] null = fill. */
+@Composable
+private fun BackgroundTile(
+    bg: Background,
+    selected: Boolean,
+    width: androidx.compose.ui.unit.Dp?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = LocalLaminarColors.current
+    val outer = RoundedCornerShape(16.dp)
+    val inner = RoundedCornerShape(12.dp)
+    Box(
+        modifier
+            .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
+            .aspectRatio(TILE_ASPECT)
+            .then(if (selected) Modifier.border(2.dp, colors.accent, outer) else Modifier)
+            .padding(4.dp)
+            .clip(inner)
+            .border(0.75.dp, colors.faint, inner)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        val palette = remember(bg, colors.isDark) { bg.palette(colors.isDark) }
+        if (palette != null) {
+            MeshBackground(palette, Modifier.fillMaxSize())
+        } else {
+            Box(Modifier.fillMaxSize().glassInset(colors, inner), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Wallpaper, bg.label, tint = colors.content, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** Width : height of a tile, close to a phone screen. */
+private const val TILE_ASPECT = 0.56f
+
 
 
 /** iOS-style segmented control. */

@@ -7,6 +7,7 @@ are only in the git history.
 Collected for the next release. **Nothing ships until the owner says to release**; then this block becomes the version's
 entry, the GitHub release text and (shortened) the Play notes. See `docs/RELEASE.md` → *Cutting a release*.
 
+## 1.2.0 — 2026-12-17
 - Repo clean-up for the public GitHub: removed the early UI sketch and stopped tracking IDE state, release output and caches.
 - **Open source.** Laminar is now GPL-3.0; Settings → About → Source code opens the GitHub repository. New README.
 - Play listing: new title (`Laminar: Calm Minimal Launcher`), short and full description, and five new screenshots
@@ -19,9 +20,11 @@ entry, the GitHub release text and (shortened) the Play notes. See `docs/RELEASE
   Apps are also asked to open out of the tapped icon (honoured on some phones; Android 17 on Pixel keeps its own slide).
   Close-into-icon and power-button animations need a system-only permission, so they stay the system's.
 - Dev: `-PidSuffix=.dev` installs a debug copy beside the Play build.
-- **Endless backgrounds.** Settings → Background now scrolls: the eight presets and Wallpaper, then 100,000 generated
-  backgrounds (`No. 1` …), each drawn by maths from its number (colour scheme from HSL, soft blobs, and on about half a faint
-  wave, ring or dune pattern). No images shipped, so the app doesn't grow. **Surprise me** picks one at random.
+- **Many more backgrounds.** 100,000 generated backgrounds (`No. 1` …), each drawn by maths from its number (colour scheme
+  from HSL, soft blobs, and on about half a faint wave, ring or dune pattern). No images shipped, so the app doesn't grow.
+  Settings → Background shows **Recent** (the last 20 used) and **All backgrounds**: a full page with Warm / Cool / Green / Mono /
+  Patterned chips and phone-shaped previews of the presets plus the 40 generated ones that look clearly different.
+  **Surprise me** picks from all of them.
 - **Change every day** (Settings → Background): a new generated background each day, switched at midnight or the next time
   home shows. Picking one by hand keeps it until the next day.
 - **Also set as phone wallpaper** (Settings → Background): writes Laminar's background to the phone's home and lock screen, so

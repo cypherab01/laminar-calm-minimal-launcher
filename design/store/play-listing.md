@@ -109,7 +109,7 @@ Updated 2026-12-17 for 1.2. Why the listing reads this way:
 Phone (required, 2–8): `design/store/screenshots/1.2/phone/` (1080×1920). Tablets (optional): `tablet-7/`, `tablet-10/`.
 Captions are set in `design/store/make_screenshots.py` (`SHOTS`); raw 1080×2400 captures are in
 `design/store/captures/1.2/`. Order: calm home → forgiving search → code screen → Ember background → settings
-("Open source, no ads").
+("Open source, no ads") → background gallery, Patterned filter ("A fresh look every day", added for 1.2.0).
 
 To retake: install a `.dev` copy (`./gradlew :app:installDebug -PidSuffix=.dev`), skip setup, give it usage + location
 access but **not calendar** (the owner's real events would show), set card 3 to Unlocks, Today to "With events", swap
@@ -122,12 +122,12 @@ Never use the owner's own home for captures: it shows banking apps and real cale
 # Play Console fields (everything else Play asks for)
 
 Paste-ready answers, kept in step with `docs/PRIVACY.md`. Update this section whenever a release changes what leaves the phone.
-Last checked for **1.1.0 (code 110)**; listing text and screenshots updated 2026-12-17 for 1.2.
+Last checked for **1.2.0 (code 120)** on 2026-12-17 (listing text, screenshots, Data safety: nothing new leaves the phone; `SET_WALLPAPER` is a normal permission with no declaration).
 
 ## Release (Production / testing track → Create release)
-- App bundle: `app/build/outputs/bundle/release/app-release.aab` (versionCode **110**, versionName **1.1.0**)
-- Release name: `1.1.0`
-- Release notes: the **1.1.0** block in `docs/PLAY_RELEASE_NOTES.md` (497 / 500)
+- App bundle: `app/build/outputs/bundle/release/app-release.aab` (versionCode **120**, versionName **1.2.0**)
+- Release name: `1.2.0`
+- Release notes: the **1.2.0** block in `docs/PLAY_RELEASE_NOTES.md`
 - Keep `app/build/outputs/mapping/release/mapping.txt` (Play takes it from the bundle; also archive a copy per release)
 
 ## Store listing (Grow → Store presence → Main store listing)

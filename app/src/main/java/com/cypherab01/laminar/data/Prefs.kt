@@ -31,6 +31,7 @@ class Prefs(context: Context) {
             sp.contains(KEY_OLD_HOME_APPS) || sp.contains(KEY_OLD_ACTIONS),
         onboarded = sp.getBoolean(KEY_ONBOARDED, false),
         background = Background.fromId(sp.getString(KEY_BACKGROUND, null)),
+        recentBackgrounds = readRecentBackgrounds(),
         dailyBackground = sp.getBoolean(KEY_DAILY_BACKGROUND, false),
         setAsWallpaper = sp.getBoolean(KEY_SET_WALLPAPER, false),
         glanceCards = readGlance(),
@@ -219,13 +220,27 @@ class Prefs(context: Context) {
 
     fun setOnboarded(done: Boolean) = update { putBoolean(KEY_ONBOARDED, done) }
 
-    fun setBackground(bg: Background) = update { putString(KEY_BACKGROUND, bg.id) }
+    fun setBackground(bg: Background) = update { putBackground(bg) }
+
+    /** Recents, newest first; before any change it's just the background in use. */
+    private fun readRecentBackgrounds(): List<Background> {
+        val ids = sp.getString(KEY_RECENT_BACKGROUNDS, null)?.split('|')?.filter { it.isNotEmpty() }.orEmpty()
+        if (ids.isEmpty()) return listOf(Background.fromId(sp.getString(KEY_BACKGROUND, null)))
+        return ids.map(Background::fromId).distinct().take(MAX_RECENT_BACKGROUNDS)
+    }
+
+    /** Sets the background and moves it to the front of the recents. */
+    private fun SharedPreferences.Editor.putBackground(bg: Background) {
+        putString(KEY_BACKGROUND, bg.id)
+        val recent = (listOf(bg) + _settings.value.recentBackgrounds).distinct().take(MAX_RECENT_BACKGROUNDS)
+        putString(KEY_RECENT_BACKGROUNDS, recent.joinToString("|") { it.id })
+    }
 
     /** Turning it on picks today's background right away (and marks today as done). */
     fun setDailyBackground(on: Boolean, epochDay: Long) = update {
         putBoolean(KEY_DAILY_BACKGROUND, on)
         if (on) {
-            putString(KEY_BACKGROUND, Background.daily(epochDay).id)
+            putBackground(Background.daily(epochDay))
             putLong(KEY_DAILY_DAY, epochDay)
         }
     }
@@ -234,7 +249,7 @@ class Prefs(context: Context) {
     fun applyDailyBackground(epochDay: Long): Boolean {
         if (!_settings.value.dailyBackground || sp.getLong(KEY_DAILY_DAY, Long.MIN_VALUE) == epochDay) return false
         update {
-            putString(KEY_BACKGROUND, Background.daily(epochDay).id)
+            putBackground(Background.daily(epochDay))
             putLong(KEY_DAILY_DAY, epochDay)
         }
         return true
@@ -294,6 +309,7 @@ class Prefs(context: Context) {
         private const val KEY_ONBOARDED = "onboarded"
         private const val KEY_BACKGROUND = "background"
         private const val KEY_DAILY_BACKGROUND = "daily_background"
+        private const val KEY_RECENT_BACKGROUNDS = "recent_backgrounds"
         private const val KEY_DAILY_DAY = "daily_background_day"
         private const val KEY_SET_WALLPAPER = "set_as_wallpaper"
         private const val KEY_WALLPAPER_APPLIED = "wallpaper_applied"
