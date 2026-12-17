@@ -19,6 +19,24 @@ over it (different signing key), and uninstalling would wipe the layout. Instead
 forget the default home app, so press Home and pick Laminar again afterwards. Crash logs: `adb logcat -b crash`. Decode
 obfuscated stack traces with `app/build/outputs/mapping/release/mapping.txt` (keep it for every release you ship; Play does this automatically).
 
+## Cutting a release
+**Only when the owner says to release.** Until then every change goes under **Unreleased** in `docs/CHANGELOG.md`,
+**Next release** in `docs/PLAY_RELEASE_NOTES.md`, and `versionName`/`versionCode` stay as they are. Released so far:
+**1.1.0 (code 110)**, on GitHub (tag `v1.1.0`, asset `app-release.apk`) and on Google Play since 2026-12-14.
+
+When the owner says go:
+1. Pick the version with the owner (next after 1.1.0; the screenshots and listing were prepared as **1.2**). Bump
+   `versionName` and `versionCode` (e.g. 1.2.0 / 120) in `app/build.gradle.kts`.
+2. `docs/CHANGELOG.md`: retitle **Unreleased** to `## <version> — <date>`, drop dev-only lines from it if wanted, and start a
+   new empty **Unreleased** above.
+3. `docs/PLAY_RELEASE_NOTES.md`: retitle **Next release** to the version (≤ 500 chars) and start a new empty one.
+4. `design/store/play-listing.md`: update the *Play Console fields* "Last checked" line, Data safety if anything new leaves
+   the phone, and paste the listing text + `design/store/screenshots/<ver>/` if they changed.
+5. Build, test and try the release build on a phone (below), commit `release: <version> (code <n>)`, tag `v<version>`, push
+   both.
+6. GitHub release from the tag: title `<code> (<version>)` like 1.1.0, body = the CHANGELOG entry grouped as before
+   (**New & Improved**, **Home Screen & Apps**, …), asset `app-release.apk`. Upload the `.aab` to Play with the Play notes.
+
 ## Signing (upload key)
 - Key: `~/keystores/laminar-upload.jks` (alias `laminar-upload`, RSA 4096, PKCS12, CN=Laminar, valid ~27 years).
   **Current key created 2026-12-09** on the Linux workstation; certificate SHA-256
