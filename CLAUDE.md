@@ -6,7 +6,7 @@ Start every session by reading, in order:
 3. `docs/DESIGN.md`: design language and motion rules (v0.3 on).
 4. `docs/CHANGELOG.md`: what changed recently.
 
-`docs/CLAUDE.md` is the brief and `docs/Untitled-2026-12-06-1747.png` is the UI sketch.
+`docs/CLAUDE.md` is the brief. The repo is public (GPL-3.0): never commit private files (IDE state, release output, personal screenshots or data).
 
 ## Keep the docs current (required)
 Every piece of work must leave the docs accurate enough that the next session can continue without this one's context:

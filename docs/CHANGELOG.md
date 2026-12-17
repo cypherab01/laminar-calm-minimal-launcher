@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Repo clean-up for the public GitHub: removed the early UI sketch and stopped tracking IDE state, release output and caches.
 - **Open source.** Laminar is now GPL-3.0; Settings → About → Source code opens the GitHub repository. New README.
 - Play listing: new title (`Laminar: Calm Minimal Launcher`), short and full description, and five new screenshots
   (`design/store/screenshots/1.2/`).

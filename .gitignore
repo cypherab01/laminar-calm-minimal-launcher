@@ -1,12 +1,8 @@
 *.iml
 .gradle
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+# IDE state (device serials, other projects' settings): never shared
+/.idea/
 .DS_Store
 /build
 /captures
@@ -18,3 +14,9 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+
+# Release output (signed APK/AAB, R8 mapping): archive outside the repo
+/app/release/
+
+# Python caches from design/ scripts
+__pycache__/

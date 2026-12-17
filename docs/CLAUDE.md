@@ -11,5 +11,4 @@ Direction from v0.3 on:
 
 The calm, minimal aim comes first: if a visual effect makes the home page busier or slower, drop it.
 
-UI sketch (layout reference only, not the visual style): [`Untitled-2026-12-06-1747.png`](./Untitled-2026-12-06-1747.png).
 Design language and motion rules: [`DESIGN.md`](./DESIGN.md).

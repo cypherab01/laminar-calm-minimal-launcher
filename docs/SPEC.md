@@ -4,7 +4,7 @@ Laminar is a calm, minimal Android home-screen launcher: one quiet page, a few f
 away, plus gentle intentional-use tools (screen-time awareness, a short pause before chosen apps).
 From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring motion**: see [`DESIGN.md`](./DESIGN.md).
 
-- Brief: [`CLAUDE.md`](./CLAUDE.md) (in this folder) · Design language: [`DESIGN.md`](./DESIGN.md) · UI sketch: [`Untitled-2026-12-06-1747.png`](./Untitled-2026-12-06-1747.png)
+- Brief: [`CLAUDE.md`](./CLAUDE.md) (in this folder) · Design language: [`DESIGN.md`](./DESIGN.md)
 - How the code is organised: [`DEVELOPMENT.md`](./DEVELOPMENT.md) · History: [`CHANGELOG.md`](./CHANGELOG.md)
 
 ---
@@ -79,6 +79,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-17 | Date header | The **chosen calendar stays big**; the other one's full date is added in small text at the right of the date line (header keeps its height). A switch hides it; **on by default**. The **year moves inline** after the big date, smaller and faint (rarely needed), instead of alone at the right |
 | 2026-12-17 | License | Laminar is **GPL-3.0** (LICENSE at the repo root): open source, forks must stay open. Repo: github.com/cypherab01/laminar-calm-minimal-launcher, linked from Settings → About, README, the Play listing and PRIVACY.md |
 | 2026-12-17 | Play listing / name | **Keep the name Laminar** (no other Play app uses it; package can't change). Title becomes `Laminar: Calm Minimal Launcher`; short and full descriptions rewritten around searched words (minimal launcher, home screen, focus, screen time) after an ASO e-mail said "clean calm" ranks nowhere. Details: `design/store/play-listing.md` |
+| 2026-12-17 | Public repo | Not tracked: the early UI sketch, `.idea/` (held a device serial and another project's app ID), `app/release/` (signed APK + R8 mapping), Python caches. All ignored in `.gitignore`. The upload-key certificate fingerprint stays (it's public in every APK) |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
