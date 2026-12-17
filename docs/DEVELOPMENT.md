@@ -65,7 +65,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 ## Outside `app/src/main/java`
 | Path | What |
 |---|---|
-| `design/store/play-listing.md` | Play listing text **and** every other Play Console answer (Data safety, declarations, release fields). Update with any change to what leaves the phone |
+| `design/store/play-listing.md` | Play listing text **and** every other Play Console answer (Data safety, declarations, release fields). Update with any change to what leaves the phone. Also holds the ASO/keyword reasoning and how to retake screenshots |
+| `design/store/captures/<ver>/`, `design/store/screenshots/<ver>/` | Raw 1080×2400 phone captures and the Play images built from them by `make_screenshots.py` (captions in its `SHOTS`) |
+| `README.md`, `LICENSE` | Public repo front page (screenshots, build, docs) and the GPL-3.0 license |
 | `design/` | Icon + Play Store graphics sources (SVG/PNG) and `design/icon/generate_icon.py`, the single source of truth for the icon. See `design/README.md` |
 | `app/src/main/res/drawable/ic_launcher_{background,foreground,monochrome}.xml` | Adaptive icon layers, **generated**: edit the script, not these. No density bitmaps (minSdk 26 always uses `mipmap-anydpi`) |
 | `app/src/main/res/font/inter_variable.ttf` | Inter (OFL, licence in `docs/licenses/`) |
@@ -142,6 +144,10 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Open source + Play listing (2026-12-17)**: `LICENSE` (GPL-3.0, from `/usr/share/common-licenses/GPL-3`), root `README.md`,
+  Settings → About → Source code (`SOURCE_URL`, `LocalUriHandler`). Compiles, tests + lint pass. Tapping the About row on the
+  owner's Pixel opened the repository in the default browser. Listing counts checked with `len()` (title 30/30, short 80/80, full under 4000). Play screenshots built from
+  captures on the owner's Pixel and looked at.
 - **Other calendar in the date header (2026-12-17)**: compiles, tests pass, lint 0 errors. On the owner's Pixel (`.dev` copy)
   checked by screenshot: AD (`17 December 2026` + `2 Poush 2083 BS`), BS (`2 Poush 2083` + `17 December 2026`), switch off
   (`2 Poush 2083 BS`). Not tried: dark mode, a narrow phone (long month ellipsizing the small date).

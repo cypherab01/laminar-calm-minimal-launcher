@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,6 +98,9 @@ val WORLD_CLOCKS = listOf(
     "Toronto" to "America/Toronto",
     "San Francisco" to "America/Los_Angeles",
 )
+
+/** Laminar's public repository (GPL-3.0). Also in README, the Play listing and PRIVACY.md. */
+private const val SOURCE_URL = "https://github.com/cypherab01/laminar-calm-minimal-launcher"
 
 /** Everything Settings can change, so the screen stays a pure function of state. */
 class SettingsCallbacks(
@@ -313,6 +317,17 @@ fun SettingsScreen(
                         Text("Remove", color = colors.accent, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clip(Radii.pill).clickable { callbacks.onUngate(pkg) }.padding(8.dp))
                     }
+                }
+            }
+        }
+
+        item {
+            val uri = LocalUriHandler.current
+            Group("About", "Laminar is free software under the GPL-3.0 license.") {
+                SettingRow("Source code", "Open source on GitHub: read it, report issues, contribute", onClick = {
+                    runCatching { uri.openUri(SOURCE_URL) }
+                }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
                 }
             }
         }

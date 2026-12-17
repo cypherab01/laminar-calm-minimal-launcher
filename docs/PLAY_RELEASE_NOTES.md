@@ -6,12 +6,13 @@ language, so keep each block under that. Newest first. Live on Play: **1.0.2** (
 Keep this in step with `CHANGELOG.md`: every user-facing change adds a line to **Next release**; when a release ships,
 retitle that block with its version and date and start a new empty **Next release** above it.
 
-## Next release (not on Play yet) · 227 / 500 characters
+## Next release (not on Play yet) · 298 / 500 characters
 
 ```text
 • Today card can show only when you have events left (Settings → Widgets)
 • Smoother, Pixel-style motion when opening apps, returning home, locking and unlocking
 • Home date shows the other calendar (AD or BS) in small text too
+• Laminar is now open source (GPL-3.0): Settings → About → Source code
 ```
 
 ## 1.1.0 (code 110) · 497 / 500 characters

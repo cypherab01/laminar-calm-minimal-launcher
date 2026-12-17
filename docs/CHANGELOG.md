@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Open source.** Laminar is now GPL-3.0; Settings → About → Source code opens the GitHub repository. New README.
+- Play listing: new title (`Laminar: Calm Minimal Launcher`), short and full description, and five new screenshots
+  (`design/store/screenshots/1.2/`).
 - **Both calendars on home.** The date header adds the other calendar's date in small text at the right of the date
   (`17 December 2026` next to a BS date, `2 Poush 2083 BS` next to an AD one); Settings → Widgets → Also show AD/BS date turns
   it off. The year now follows the date, smaller and faint (`2 Poush 2083`).

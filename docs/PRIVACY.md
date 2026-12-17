@@ -42,5 +42,9 @@ in your phone's own Android backup. Uninstalling Laminar deletes them.
 ## Children
 Laminar is not directed at children and collects no data from anyone.
 
+## Open source
+Laminar's source code is public under the GPL-3.0 license, so anyone can check that it does what this policy says:
+https://github.com/cypherab01/laminar-calm-minimal-launcher
+
 ## Contact
-Questions about this policy: _add a contact e-mail before publishing_.
+Questions about this policy: _add a contact e-mail before publishing_, or open an issue on the GitHub repository above.

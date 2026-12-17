@@ -77,6 +77,8 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-17 | Today card | New **Show Today card: Always / With events** (Settings → Widgets, default Always). With events = the card appears only while today has events left; hidden when the day is free or calendar access is missing (fades/expands in and out) |
 | 2026-12-17 | App open/close motion | Pixel-style motion **within what a third-party launcher may do**: open-from-icon request, home content shrink/fade on open, grow back on return, rise on unlock, sink before double-tap lock. Window-into-icon on close and power-button animation are out of reach without root/system signing (user asked; answered no) |
 | 2026-12-17 | Date header | The **chosen calendar stays big**; the other one's full date is added in small text at the right of the date line (header keeps its height). A switch hides it; **on by default**. The **year moves inline** after the big date, smaller and faint (rarely needed), instead of alone at the right |
+| 2026-12-17 | License | Laminar is **GPL-3.0** (LICENSE at the repo root): open source, forks must stay open. Repo: github.com/cypherab01/laminar-calm-minimal-launcher, linked from Settings → About, README, the Play listing and PRIVACY.md |
+| 2026-12-17 | Play listing / name | **Keep the name Laminar** (no other Play app uses it; package can't change). Title becomes `Laminar: Calm Minimal Launcher`; short and full descriptions rewritten around searched words (minimal launcher, home screen, focus, screen time) after an ASO e-mail said "clean calm" ranks nowhere. Details: `design/store/play-listing.md` |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -239,6 +241,7 @@ Dragging it only offers Remove (no app info / uninstall). Long-pressing empty ho
 - **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Also show the other calendar's date (default on, hidden while Day & date is off); Show Today card Always / With events (default Always, row hidden while Today is off); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).
 - **Permissions**: "Run setup guide" + every permission with status and Allow.
+- **About**: "Source code" opens the GitHub repository (GPL-3.0) in the browser.
 - **Code screen**: **Choose apps** (picker) + the gated apps listed with Remove.
 
 ### First-run setup guide

@@ -14,12 +14,14 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FONT = None  # path to inter_variable.ttf; set from argv (or by an importing script)
 
+# Captures for 1.2 live in design/store/captures/1.2 (taken 2026-12-17 on a Pixel, 1080x2400, a `.dev` copy with
+# usage + location access but no calendar access, so no real events show). Order = order on Play.
 SHOTS = [
-    ("Screenshot_20261209-114334.png", "A calm home screen", "Only what matters: the day, your plans, your apps."),
-    ("Screenshot_20261209-114456.png", "Everything at a glance", "Weather, breaks, world clock, calendar and music."),
-    ("Screenshot_20261209-114409.png", "A short pause", "Ask for a code before apps that steal your time."),
-    ("Screenshot_20261209-114338.png", "Make it yours", "Backgrounds, apps per row, labels and quick toggles."),
-    ("Screenshot_20261209-114403.png", "Hold any app", "Pin it, move it to the dock or add a pause."),
+    ("01-home.png", "A calm home screen", "Your day and your apps. Nothing else."),
+    ("02-search.png", "Find any app fast", "Swipe up and type. Typos still work."),
+    ("03-pause.png", "A short pause", "Type a code before apps that steal your time."),
+    ("04-home-ember.png", "Make it yours", "Glass backgrounds, AD and BS dates."),
+    ("05-settings.png", "Open source, no ads", "No account, no tracking. Code on GitHub."),
 ]
 
 TARGETS = [
@@ -147,7 +149,8 @@ def main():
         for i, (name, title, sub) in enumerate(SHOTS, 1):
             shot = Image.open(src / name).convert("RGB")
             canvas = (portrait if h > w else landscape)(bg, shot, title, sub)
-            out = out_dir / f"laminar-{i:02d}-{title.lower().replace(' ', '-')}.png"
+            slug = "-".join("".join(c for c in word if c.isalnum()) for word in title.lower().split())
+            out = out_dir / f"laminar-{i:02d}-{slug}.png"
             canvas.convert("RGB").save(out, optimize=True)
             print(f"{folder}/{out.name}", canvas.size, round(out.stat().st_size / 1024), "KB")
 

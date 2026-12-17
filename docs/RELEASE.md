@@ -46,7 +46,9 @@ Every field Play asks for (release, listing, Data safety, declarations) is answe
       for 14 days** before they can publish to production. Start that early.
 - [ ] Create the app, upload `app-release.aab`, enable Play App Signing.
 - [ ] Store listing: icon `design/icon/play-store-512.png`, feature graphic `design/icon/feature-graphic-1024x500.png`,
-      at least 2 phone screenshots, short + full description. Screenshots: capture on the phone (1080×2400), then
+      at least 2 phone screenshots, short + full description (paste-ready, with counts and the keyword reasoning, in
+      `design/store/play-listing.md`). Current screenshots: `design/store/screenshots/1.2/`; how to retake them safely
+      (a `.dev` copy, no real calendar) is in play-listing.md → *Screenshots*. Capture on the phone (1080×2400), then
       `python3 design/store/make_screenshots.py <captures dir> <out dir> app/src/main/res/font/inter_variable.ttf`
       writes `phone/` 1080×1920 (9:16, required, 2–8), `tablet-7/` 1920×1080 and `tablet-10/` 2560×1440 (16:9 landscape,
       optional, up to 8 each; 10-inch sides must be 1080–7680 px). Tablets are landscape because `screenOrientation="nosensor"`
