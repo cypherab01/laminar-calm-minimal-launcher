@@ -18,7 +18,7 @@ import com.cypherab01.laminar.data.AppRepository
 import com.cypherab01.laminar.data.CalendarEvent
 import com.cypherab01.laminar.data.CalendarRepository
 import com.cypherab01.laminar.data.CalendarState
-import com.cypherab01.laminar.data.BackgroundStyle
+import com.cypherab01.laminar.data.Background
 import com.cypherab01.laminar.data.GlanceCard
 import com.cypherab01.laminar.data.HomeWidget
 import com.cypherab01.laminar.data.Prefs
@@ -34,6 +34,13 @@ import com.cypherab01.laminar.system.DeviceStatusRepository
 import com.cypherab01.laminar.system.LockAccessibilityService
 import com.cypherab01.laminar.system.MediaRepository
 import com.cypherab01.laminar.system.QuickActions
+import com.cypherab01.laminar.system.WallpaperSync
+import com.cypherab01.laminar.ui.theme.palette
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 import com.cypherab01.laminar.system.expandNotificationShade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -136,6 +143,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val gated = _gated.asStateFlow()
 
     init {
+        // "Change every day": a new background at midnight while home stays open (resume covers the rest).
+        viewModelScope.launch {
+            while (true) {
+                val now = LocalDateTime.now()
+                val midnight = now.toLocalDate().plusDays(1).atStartOfDay()
+                delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1_000L) + 1_000L)
+                prefs.applyDailyBackground(LocalDate.now().toEpochDay())
+            }
+        }
         // Fill the dock and home with the phone's own apps for each role on first run.
         viewModelScope.launch {
             val s = settings.value
@@ -152,6 +168,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called on every resume: re-read everything that may have changed while away. */
     fun refresh() {
+        prefs.applyDailyBackground(LocalDate.now().toEpochDay())
         quickActions.refresh()
         _permissions.value = readPermissions()
         viewModelScope.launch {
@@ -291,7 +308,29 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setClock(zoneId: String, label: String) = prefs.setClock(zoneId, label)
     fun setWidgetVisible(widget: HomeWidget, visible: Boolean) = prefs.setWidgetVisible(widget, visible)
     fun setOnboarded(done: Boolean) = prefs.setOnboarded(done)
-    fun setBackground(style: BackgroundStyle) = prefs.setBackground(style)
+    fun setBackground(bg: Background) = prefs.setBackground(bg)
+    fun setDailyBackground(on: Boolean) = prefs.setDailyBackground(on, LocalDate.now().toEpochDay())
+    fun setSetAsWallpaper(on: Boolean) = prefs.setSetAsWallpaper(on)
+
+    private var wallpaperJob: Job? = null
+
+    /**
+     * Writes the current background to the phone's wallpaper when "Also set as phone wallpaper" is on
+     * and it isn't there yet (remembered as `id|dark`, so a recreated activity or relaunch doesn't redo it).
+     * Waits a moment first so flicking through the picker only writes the one that's kept.
+     */
+    fun syncWallpaper(dark: Boolean) {
+        val s = settings.value
+        wallpaperJob?.cancel()
+        if (!s.setAsWallpaper) return
+        val palette = s.background.palette(dark) ?: return
+        val key = "${s.background.id}|$dark"
+        if (prefs.appliedWallpaper() == key) return
+        wallpaperJob = viewModelScope.launch {
+            delay(WALLPAPER_DEBOUNCE_MS)
+            if (WallpaperSync.apply(ctx, palette)) prefs.setAppliedWallpaper(key)
+        }
+    }
     fun setGlanceCard(index: Int, card: GlanceCard) = prefs.setGlanceCard(index, card)
     fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
     fun setTodayOnlyWithEvents(on: Boolean) = prefs.setTodayOnlyWithEvents(on)
@@ -369,3 +408,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         deviceStatusRepo.stop()
     }
 }
+
+/** Quiet time after a background change before it's written to the phone's wallpaper. */
+private const val WALLPAPER_DEBOUNCE_MS = 800L

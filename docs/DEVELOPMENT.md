@@ -7,7 +7,7 @@ What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:installDebug           # with a device/emulator attached
 ./gradlew :app:installDebug -PidSuffix=.dev   # debug copy next to the Play build (debug can't replace a Play-signed install)
-./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank + fuzzy, suggestions parse)
+./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank + fuzzy, suggestions parse, backgrounds)
 ./gradlew :app:lintDebug              # expected: no errors; one intentional StaticFieldLeak warning
 ./gradlew :app:assembleRelease        # signed release APK (needs keystore.properties, see RELEASE.md)
 ./gradlew :app:bundleRelease          # Play Store bundle (.aab)
@@ -31,8 +31,8 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 |---|---|
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
 | `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps`, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
-| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`, `DEFAULT_HOME_COLUMNS`/`HOME_COLUMN_CHOICES` + `reflowCells` (cell numbers depend on the column count), `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
-| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `web_suggestions` (default false), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
+| `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `BackgroundStyle` (presets) + `Background` (`Preset`/`Generated(index)`, ids `gen:<n>`, picker order, `daily(epochDay)`), `GENERATED_COUNT`, `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`, `DEFAULT_HOME_COLUMNS`/`HOME_COLUMN_CHOICES` + `reflowCells` (cell numbers depend on the column count), `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
+| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `web_suggestions` (default false), `background` (`Background.id`), `daily_background` + `daily_background_day` (`applyDailyBackground`), `set_as_wallpaper` + `wallpaper_applied` (`id|dark` last written), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents`. The maths is the pure `UsageCalculator.summarize` (unit-tested in `UsageCalculatorTest`): per-activity RESUMED→PAUSED/STOPPED intervals, 6h look-back clipped to midnight, screen off / keyguard / shutdown close open intervals; unlocks = KEYGUARD_HIDDEN since midnight (screen-ons without a lock screen) |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
@@ -42,6 +42,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `system/MediaListenerService.kt`, `MediaRepository.kt` | Media-session access for the media card |
 | `system/DeviceStatus.kt` | Battery level/charging + next alarm (`AlarmManager.nextAlarmClock`); receiver registered only between `onStart`/`onStop` |
 | `system/LaunchOrigin.kt` | Last tapped icon's bounds + `makeScaleUpAnimation` options, recorded by `Modifier.dragSource` on tap and taken by `AppRepository.launch` within 600 ms (stale = plain launch) |
+| `system/WallpaperSync.kt` | `WallpaperSync.apply(context, palette)`: renders a background at screen size (`renderBackground`, off main) and sets it as home + lock wallpaper. Called only by `vm.syncWallpaper` |
 | `system/QuickActions.kt` | Widget-button behaviour (Wi-Fi/data panels, auto-brightness, torch, lock) |
 | `ui/home/AppDrag.kt` | Drag and drop: `DragItem`/`DragSource`(Search/Placed(zone))/`DropTarget`(Place(zone, index)/Remove)/`Drop`, `AppDragState` (finger, target, per-zone `indexAt`, `homeCellCount`, `previewHome()`/`previewDock()`/`look()` for ghost + gap), `homeCellAt` / `gridIndexAt` (pure hit tests), `Modifier.dragSource`, `LauncherViewModel.applyDrop`, `DraggedIcon`, `RemoveZone` |
 | `ui/home/HomeTransitions.kt` | Home content's open / return / unlock / lock motion (`HomeMotion`): one `progress` read in `graphicsLayer`. `MainActivity` posts `leave`/`hold`/`enter` (onPause decides APP vs UNLOCK by `isInteractive`, onResume enters after onStop, polls `isKeyguardLocked` while held); `Drive()` runs them **in composition**: a Compose `Animatable` started from `lifecycleScope` has no frame clock and crashes |
@@ -58,7 +59,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `ui/AppSearch.kt` | Pure app search: `searchHits` (ranked `SearchHit`s, max `MAX_FUZZY` forgiving), `searchApps`, `matchApp` → `AppMatch(rank, highlight)`, `RANK_*`, `typoDistance` (OSA). Tested in `AppSearchTest` / `UtilTest` |
 | `ui/Feedback.kt` | `UndoToast` (glass "Removed X · Undo" at the top, springs in, 4 s) and `UninstallDialog` (icon + Cancel / Uninstall) |
 | `ui/theme/Theme.kt` | `LaminarColors` (light/dark), `Modifier.glass()` (fill + specular glow + hairline) / `glassInset()`, `LocalInsideGlass`, `Radii`, `TABULAR`, `Inter` (font family from `res/font/inter_variable.ttf`), `TabularStyle`, typography (Inter on every style), `Retro` palette (goes away with the v0.3 code-screen restyle) |
-| `ui/theme/Backgrounds.kt` | `BackgroundStyle.palette(dark)` → `MeshPalette(base, blobs: List<Blob>, accent, sheen, floor)`; layouts `classic` (3 blobs) / `bloom` (4); `MeshBackground` draws blobs + diagonal sheen + bottom floor, all brushes cached |
+| `ui/theme/Backgrounds.kt` | `Background.palette(dark)` / `BackgroundStyle.palette(dark)` → `MeshPalette(base, blobs, accent, sheen, floor, pattern)`; preset layouts `classic` (3 blobs) / `bloom` (4); `generatedPalette(index, dark)` (seeded `Random`, HSL scheme, `toned()` caps luma per hue, `Pattern` WAVES/RINGS/DUNES); `meshPainter(palette, size)` builds brushes + paths once and is shared by `MeshBackground` (drawWithCache) and `renderBackground` (bitmap for the wallpaper) |
 | `ui/theme/Motion.kt` | Spring tokens `press/snappy/smooth/gentle/bouncy`, `Modifier.pressable()` (spring press scale, no ripple, long-press haptic) |
 | `util/NepaliDate.kt`, `util/Format.kt` | BS date conversion (`fromGregorian`, `monthLatin`); `Format.dateParts(date, bs)` → weekday/day/month/year for the home header (BS falls back to AD out of range); durations/times, `clockShort`, `alarmCaption`, `zoneDifference` |
 
@@ -77,7 +78,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 ## Conventions
 - **No stacked translucency**: only one translucent layer may be over the home page; `HomeScreen` fades its widgets out
   when `overlay != NONE`. Inside a glass container, provide `LocalInsideGlass = true` and use `glassInset` for nested controls.
-- **New background**: `BackgroundStyle` entry (id never changes) → branch in `basePalette` with dark + light `MeshPalette` and an accent. The accent replaces `LaminarColors.accent` in `MainActivity`; the picker lists it automatically (5 per row).
+- **New background**: `BackgroundStyle` entry (id never changes) → branch in `basePalette` with dark + light `MeshPalette` and an accent. The accent replaces `LaminarColors.accent` in `MainActivity`; the picker lists it automatically (5 per row). Adding a preset shifts the picker index of generated ones but not their ids (`gen:<n>`).
+- **Generated backgrounds**: `generatedPalette` must stay deterministic for a given index (saved ids and the daily pick depend on it). Changing the recipe changes every generated background, so treat it like a visual release note. `BackgroundTest` checks ids, daily stability and luma bounds. Patterns stay faint (alpha ≤ ~0.14 for lines) so home text stays legible.
+- **Wallpaper sync**: only through `vm.syncWallpaper(dark)` (a `LaunchedEffect` in `LauncherRoot` keyed on background, the switch and dark). It debounces and skips when `wallpaper_applied` already matches, which also stops a loop when Android recreates the activity after the system colours change.
 - **Backgrounds**: built-in styles clear `FLAG_SHOW_WALLPAPER` (`MainActivity.setShowWallpaper`) and draw `MeshBackground`;
   wallpaper blur is only applied for `BackgroundStyle.SYSTEM`.
 - **Glass**: use `Modifier.glass(colors, shape)` for any surface over the background; text colours from `LocalLaminarColors`
@@ -144,6 +147,12 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Endless backgrounds, daily background, wallpaper sync, off-switch contrast (2026-12-17)**: compiles, unit tests (63) and lint
+  pass (no errors). On the owner's Pixel (`.dev` debug copy, light mode): off switches now clearly visible; picker grid scrolls
+  inside Settings (flinging to `No. 70000`+ stayed smooth); picking `No. 15` (rings) and `No. 3` (dunes) looked calm on home;
+  Change every day switched to today's pick and scrolled the grid to it. **Not tried**: dark mode, the midnight switch, and
+  **Also set as phone wallpaper** (not turned on, so the owner's real wallpaper wasn't replaced): check that it sets home + lock,
+  that Material You colours follow, and that it doesn't loop when the activity is recreated.
 - **Open source + Play listing (2026-12-17)**: `LICENSE` (GPL-3.0, from `/usr/share/common-licenses/GPL-3`), root `README.md`,
   Settings → About → Source code (`SOURCE_URL`, `LocalUriHandler`). Compiles, tests + lint pass. Tapping the About row on the
   owner's Pixel opened the repository in the default browser. Listing counts checked with `len()` (title 30/30, short 80/80, full under 4000). Play screenshots built from

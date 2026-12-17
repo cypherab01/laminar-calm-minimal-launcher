@@ -1,0 +1,56 @@
+package com.cypherab01.laminar
+
+import com.cypherab01.laminar.data.Background
+import com.cypherab01.laminar.data.BackgroundStyle
+import com.cypherab01.laminar.data.GENERATED_COUNT
+import com.cypherab01.laminar.ui.theme.generatedPalette
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackgroundTest {
+    @Test fun idsRoundTrip() {
+        listOf(Background.DEFAULT, Background.SYSTEM, Background.Preset(BackgroundStyle.SAGE), Background.Generated(0),
+            Background.Generated(GENERATED_COUNT - 1)).forEach { assertEquals(it, Background.fromId(it.id)) }
+    }
+
+    @Test fun unknownOrOutOfRangeFallsBackToDefault() {
+        assertEquals(Background.DEFAULT, Background.fromId(null))
+        assertEquals(Background.DEFAULT, Background.fromId("gen:x"))
+        assertEquals(Background.DEFAULT, Background.fromId("gen:$GENERATED_COUNT"))
+        assertEquals(Background.DEFAULT, Background.fromId("gen:-1"))
+    }
+
+    @Test fun pickerIndexRoundTrip() {
+        listOf(0, Background.PRESETS.size - 1, Background.PRESETS.size, Background.PICKER_COUNT - 1).forEach { i ->
+            assertEquals(i, Background.pickerIndexOf(Background.atPickerIndex(i)))
+        }
+    }
+
+    @Test fun dailyChangesEveryDayAndIsStable() {
+        val days = (20_000L until 20_060L).map(Background::daily)
+        assertEquals(days, (20_000L until 20_060L).map(Background::daily))
+        days.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
+        days.forEach { assertTrue(it is Background.Generated && it.index in 0 until GENERATED_COUNT) }
+    }
+
+    @Test fun generatedIsDeterministicAndVaried() {
+        assertEquals(generatedPalette(42, dark = true), generatedPalette(42, dark = true))
+        val bases = (0 until 50).map { generatedPalette(it, dark = true).base }.toSet()
+        assertTrue("expected variety, got ${bases.size}", bases.size > 40)
+    }
+
+    @Test fun generatedStaysDarkInDarkModeAndLightInLightMode() {
+        (0 until 300).forEach { i ->
+            val dark = generatedPalette(i, dark = true)
+            val light = generatedPalette(i, dark = false)
+            assertTrue("base too bright in #$i: ${dark.base}", dark.base.luminance() < 0.08f)
+            assertTrue("base too dark in #$i", light.base.luminance() > 0.75f)
+            dark.blobs.forEach { assertTrue("blob too bright in #$i", it.color.luminance() < 0.41f) }
+            light.blobs.forEach { assertTrue("blob too dark in #$i", it.color.luminance() > 0.67f) }
+        }
+    }
+
+    private fun androidx.compose.ui.graphics.Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+}

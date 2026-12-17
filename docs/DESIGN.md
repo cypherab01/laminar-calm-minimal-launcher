@@ -67,6 +67,9 @@ real-time blur on the home page. The built-in mesh backgrounds are already soft,
   darker variants in light mode).
 - Backgrounds ✅ 2026-12-14: eight mesh gradients (Aurora, Ocean, Ember, Graphite + Midnight, Dusk, Bloom, Sage). The new four use a
   4-blob iOS 26-style layout (bloom near the top, colour down the sides); all get a faint diagonal sheen and a slightly darker bottom.
+- Generated backgrounds ✅ 2026-12-17: endless, drawn from a number (`generatedPalette`). Same rules as the presets (deep and soft in
+  dark, pale in light, luma-capped per hue, lit top, quiet middle); about half add a faint pattern (waves, rings or dunes) that must
+  never compete with the clock or labels. Accent from the scheme's second hue; yellow leans to amber so it never goes olive.
 
 ## 6. Typography
 - **Inter** (v0.10, bundled variable font; weights via the `wght` axis). **Tabular numerals** (`fontFeatureSettings = "tnum"`) for every time,

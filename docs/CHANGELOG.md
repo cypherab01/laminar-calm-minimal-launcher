@@ -19,6 +19,14 @@ entry, the GitHub release text and (shortened) the Play notes. See `docs/RELEASE
   Apps are also asked to open out of the tapped icon (honoured on some phones; Android 17 on Pixel keeps its own slide).
   Close-into-icon and power-button animations need a system-only permission, so they stay the system's.
 - Dev: `-PidSuffix=.dev` installs a debug copy beside the Play build.
+- **Endless backgrounds.** Settings → Background now scrolls: the eight presets and Wallpaper, then 100,000 generated
+  backgrounds (`No. 1` …), each drawn by maths from its number (colour scheme from HSL, soft blobs, and on about half a faint
+  wave, ring or dune pattern). No images shipped, so the app doesn't grow. **Surprise me** picks one at random.
+- **Change every day** (Settings → Background): a new generated background each day, switched at midnight or the next time
+  home shows. Picking one by hand keeps it until the next day.
+- **Also set as phone wallpaper** (Settings → Background): writes Laminar's background to the phone's home and lock screen, so
+  Android 12+ Material You colours follow it (daily too). Off by default; uses the `SET_WALLPAPER` install-time permission.
+- **Switches read clearly when off**: a tinted track, grey thumb and real outline instead of white on translucent white.
 - **Today card can hide itself.** Settings → Widgets → Show Today card: **Always** (as before) or **With events**, which only
   shows the card while today still has events (hidden on a free day or without calendar access).
 

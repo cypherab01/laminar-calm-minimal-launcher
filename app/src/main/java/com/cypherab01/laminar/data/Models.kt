@@ -147,6 +147,66 @@ enum class BackgroundStyle(val id: String, val label: String) {
     }
 }
 
+/** How many generated backgrounds the picker offers (indices `0 until GENERATED_COUNT`). Endless in practice. */
+const val GENERATED_COUNT = 100_000
+
+/**
+ * What's behind home: a hand-tuned [Preset] (or the phone's wallpaper, [BackgroundStyle.SYSTEM]),
+ * or a [Generated] one, drawn from its number by maths at run time (nothing stored, no images shipped).
+ * [id] is what's saved in prefs: a preset's id, or `gen:<n>`.
+ */
+sealed interface Background {
+    val id: String
+    val label: String
+
+    data class Preset(val style: BackgroundStyle) : Background {
+        override val id get() = style.id
+        override val label get() = style.label
+    }
+
+    /** Generated background number [index] (0-based; shown 1-based). */
+    data class Generated(val index: Int) : Background {
+        override val id get() = "$GEN_PREFIX$index"
+        override val label get() = "No. ${index + 1}"
+    }
+
+    companion object {
+        private const val GEN_PREFIX = "gen:"
+        val DEFAULT: Background = Preset(BackgroundStyle.DEFAULT)
+        val SYSTEM: Background = Preset(BackgroundStyle.SYSTEM)
+
+        /** Presets first (Wallpaper last of them), then the generated ones, in picker order. */
+        val PRESETS: List<Background> = BackgroundStyle.entries.map(::Preset)
+        val PICKER_COUNT: Int = PRESETS.size + GENERATED_COUNT
+
+        fun atPickerIndex(i: Int): Background = if (i < PRESETS.size) PRESETS[i] else Generated(i - PRESETS.size)
+
+        fun pickerIndexOf(bg: Background): Int = when (bg) {
+            is Preset -> PRESETS.indexOf(bg).coerceAtLeast(0)
+            is Generated -> PRESETS.size + bg.index
+        }
+
+        fun fromId(id: String?): Background {
+            if (id != null && id.startsWith(GEN_PREFIX)) {
+                val n = id.removePrefix(GEN_PREFIX).toIntOrNull()
+                return if (n != null && n in 0 until GENERATED_COUNT) Generated(n) else DEFAULT
+            }
+            return Preset(BackgroundStyle.fromId(id))
+        }
+
+        /** Today's background for "Change every day": a generated one picked by the date (same all day, new each day). */
+        fun daily(epochDay: Long): Background = Generated(Math.floorMod(mix64(epochDay), GENERATED_COUNT.toLong()).toInt())
+
+        /** SplitMix64 finaliser: neighbouring days land far apart. */
+        internal fun mix64(v: Long): Long {
+            var z = v + -0x61c8864680b583ebL
+            z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L
+            z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L
+            return z xor (z ushr 31)
+        }
+    }
+}
+
 data class LauncherSettings(
     /** Home grid: cell index (see [MAX_HOME_ROWS], numbered for [homeColumns]) → item. Cells not in the map are empty. */
     val homeCells: Map<Int, Slot>,
@@ -165,7 +225,11 @@ data class LauncherSettings(
     val homeInitialized: Boolean,
     /** False until the first-run setup guide has been finished or skipped. */
     val onboarded: Boolean,
-    val background: BackgroundStyle,
+    val background: Background,
+    /** Pick a new generated background each day (at midnight / next time home shows). */
+    val dailyBackground: Boolean = false,
+    /** Also apply the background as the phone's wallpaper + lock screen (system colours follow it on Android 12+). */
+    val setAsWallpaper: Boolean = false,
     /** Always [GLANCE_COUNT] long. */
     val glanceCards: List<GlanceCard>,
     /** Today card height in event rows (one of [TODAY_ROWS]); more events scroll inside it. */

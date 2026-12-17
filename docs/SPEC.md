@@ -80,6 +80,10 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-17 | License | Laminar is **GPL-3.0** (LICENSE at the repo root): open source, forks must stay open. Repo: github.com/cypherab01/laminar-calm-minimal-launcher, linked from Settings → About, README, the Play listing and PRIVACY.md |
 | 2026-12-17 | Play listing / name | **Keep the name Laminar** (no other Play app uses it; package can't change). Title becomes `Laminar: Calm Minimal Launcher`; short and full descriptions rewritten around searched words (minimal launcher, home screen, focus, screen time) after an ASO e-mail said "clean calm" ranks nowhere. Details: `design/store/play-listing.md` |
 | 2026-12-17 | Public repo | Not tracked: the early UI sketch, `.idea/` (held a device serial and another project's app ID), `app/release/` (signed APK + R8 mapping), Python caches. All ignored in `.gitignore`. The upload-key certificate fingerprint stays (it's public in every APK). **History purged** the same day (`git filter-branch`, force-pushed `main` + `v1.1.0`; pre-purge bundle kept outside the repo) |
+| 2026-12-17 | Backgrounds (endless) | **Generated backgrounds** after the presets: `Background.Generated(n)`, n < 100,000, drawn from the number at run time (HSL scheme + jittered blobs + optional faint waves/rings/dunes); nothing stored, no images, so APK size is unchanged. Picker is a **5-wide grid with its own vertical scroll** (fixed height) inside Settings, plus **Surprise me** |
+| 2026-12-17 | Daily background | **Change every day** (off by default) picks `Background.daily(epochDay)`, a generated one, at midnight / next resume; turning it on switches right away; a hand pick holds for the rest of the day |
+| 2026-12-17 | Phone wallpaper | **Also set as phone wallpaper** (off by default) writes the current background (light or dark variant, as shown) to **both home and lock screen** (`WallpaperManager.setBitmap`, `SET_WALLPAPER`), so Material You colours follow it. Written 0.8 s after the last change and only when it differs from the last one written. Hidden while Wallpaper is the background (unless daily is on). Owner not asked about home-only vs home+lock: chose both for one consistent look |
+| 2026-12-17 | Switches | Off state: track `content` 16 % (dark) / 10 % (light), thumb `content` 70 / 55 %, outline 45 / 35 %. Was white on translucent white and nearly invisible |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -91,11 +95,16 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 > specular glass, tabular numerals). The rest of [DESIGN.md](./DESIGN.md) is still to come (see its plan).
 
 ### Background
-Settings → Background (five per row): **Aurora** (default), **Ocean**, **Ember**, **Graphite**, **Midnight**, **Dusk**, **Bloom**,
+Settings → Background is a grid (five per row) with its own vertical scroll: **Aurora** (default), **Ocean**, **Ember**, **Graphite**, **Midnight**, **Dusk**, **Bloom**,
 **Sage** are soft mesh gradients drawn by Laminar (each has a light and a dark variant that follows the system theme, a faint
 diagonal light sheen and a slightly darker bottom for dock contrast). Each brings its **own accent colour** (switches, caret,
 Undo, hovered drag targets). With these, the system wallpaper isn't composited at all.
 **Wallpaper** uses the phone's wallpaper with a light scrim, blurred behind overlays on Android 12+.
+After those come **generated** backgrounds `No. 1` … `No. 100000`: each is drawn from its number (a colour scheme from one base hue,
+3–4 blobs around the top/sides/bottom, sometimes a faint wave, ring or dune pattern), with its own accent and light/dark variants.
+**Surprise me** jumps to a random one. **Change every day** picks a new generated one each day (at midnight, or the next time home
+shows); a hand pick holds for the rest of that day. **Also set as phone wallpaper** writes the background to the phone's home and
+lock screen (so Android 12+ system colours follow it), again whenever it or light/dark changes; hidden while Wallpaper is chosen.
 
 ### Layering rule
 Only one translucent layer at a time: when search, settings or the setup guide is open, the home page recedes
@@ -235,7 +244,7 @@ Opened from search, search closes first (keyboard down) just like a normal launc
 ### Settings ("Laminar Settings", last in the app list), iOS-style grouped glass sections
 Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
 Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
-- **Background**: swatches for the built-in backgrounds + Wallpaper, five per row.
+- **Background**: scrolling grid of swatches (presets, Wallpaper, then endless generated ones), five per row; Surprise me; Change every day (default off); Also set as phone wallpaper (default off).
 - **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default).
 - **Search**: Web suggestions switch (off by default; footer says typed text goes to Google when on).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
@@ -259,7 +268,7 @@ Order: default home app, usage access, calendar, location, notification access, 
 
 ### Permissions used
 Package visibility via a `<queries>` `MAIN`/`LAUNCHER` intent (no `QUERY_ALL_PACKAGES` since 1.0.2), `PACKAGE_USAGE_STATS`, `READ_CALENDAR`, `ACCESS_COARSE_LOCATION`, `INTERNET`,
-`WRITE_SETTINGS`, `EXPAND_STATUS_BAR`, `CHANGE_WIFI_STATE`/`ACCESS_WIFI_STATE`, `REQUEST_DELETE_PACKAGES`,
+`WRITE_SETTINGS`, `SET_WALLPAPER` (only used when Also set as phone wallpaper is on), `EXPAND_STATUS_BAR`, `CHANGE_WIFI_STATE`/`ACCESS_WIFI_STATE`, `REQUEST_DELETE_PACKAGES`,
 notification listener (service), accessibility (service).
 
 ### Known limitations
@@ -281,11 +290,11 @@ notification listener (service), accessibility (service).
 - Folders; multiple home pages; dragging items between grid and glance-card area.
 - Fast-scroll letter index on the A–Z search list.
 - More glance cards: steps, next event, data usage.
-- Apply the selected built-in background as the phone's wallpaper/lock screen too (`WallpaperManager.setBitmap`).
 - Code gate everywhere (accessibility foreground detection), per-app daily limits.
 - Hidden apps, app renaming, icon packs.
 - Notification dots on home/dock apps.
 - More actions: Bluetooth, DND, hotspot, screenshot, alarm.
 - Weather details/forecast, units; multiple world clocks.
 - Backup/restore of settings.
+- Background favourites (star generated ones; daily rotation only through favourites); a separate lock-screen choice for the wallpaper sync.
 - Live blur of the background behind home glass (RenderEffect, Android 12+), only if it holds 60/120 fps.

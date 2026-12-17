@@ -258,6 +258,8 @@ private fun LauncherRoot(
     val mesh = settings.background.palette(dark)
     val useWallpaper = mesh == null
     LaunchedEffect(useWallpaper) { setShowWallpaper(useWallpaper) }
+    // "Also set as phone wallpaper": follows the background (and light/dark) wherever it changes.
+    LaunchedEffect(settings.background, settings.setAsWallpaper, dark) { vm.syncWallpaper(dark) }
 
     // Animate the wallpaper blur in/out with the overlays (radius changes are cheap on 12+).
     // Only meaningful with the system wallpaper; built-in backgrounds are already soft.
@@ -380,6 +382,8 @@ private fun LauncherRoot(
                     },
                     onSetWidget = vm::setWidgetVisible,
                     onSetBackground = vm::setBackground,
+                    onSetDailyBackground = vm::setDailyBackground,
+                    onSetSetAsWallpaper = vm::setSetAsWallpaper,
                     onEditGlance = { editingGlance = it },
                     onSetTodayRows = vm::setTodayRows,
                     onSetTodayOnlyWithEvents = vm::setTodayOnlyWithEvents,

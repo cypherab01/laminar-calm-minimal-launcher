@@ -77,6 +77,7 @@ PERMISSIONS, AND WHY
 • Notification access: finding what's playing for the music card (notification contents are not read)
 • Accessibility: lock screen and notification shade only, as described above
 • Modify system settings: the auto-brightness toggle
+• Set wallpaper: only if you choose to use Laminar's background as your phone wallpaper
 
 Set Laminar as your launcher (home app) and enjoy a quieter phone.
 ```

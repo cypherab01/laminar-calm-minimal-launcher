@@ -30,7 +30,9 @@ class Prefs(context: Context) {
         homeInitialized = sp.contains(KEY_HOME_CELLS) || sp.contains(KEY_HOME_ITEMS) ||
             sp.contains(KEY_OLD_HOME_APPS) || sp.contains(KEY_OLD_ACTIONS),
         onboarded = sp.getBoolean(KEY_ONBOARDED, false),
-        background = BackgroundStyle.fromId(sp.getString(KEY_BACKGROUND, null)),
+        background = Background.fromId(sp.getString(KEY_BACKGROUND, null)),
+        dailyBackground = sp.getBoolean(KEY_DAILY_BACKGROUND, false),
+        setAsWallpaper = sp.getBoolean(KEY_SET_WALLPAPER, false),
         glanceCards = readGlance(),
         // v0.7 allowed any 1–8; snap to the nearest choice.
         todayRows = sp.getInt(KEY_TODAY_ROWS, DEFAULT_TODAY_ROWS).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
@@ -217,7 +219,36 @@ class Prefs(context: Context) {
 
     fun setOnboarded(done: Boolean) = update { putBoolean(KEY_ONBOARDED, done) }
 
-    fun setBackground(style: BackgroundStyle) = update { putString(KEY_BACKGROUND, style.id) }
+    fun setBackground(bg: Background) = update { putString(KEY_BACKGROUND, bg.id) }
+
+    /** Turning it on picks today's background right away (and marks today as done). */
+    fun setDailyBackground(on: Boolean, epochDay: Long) = update {
+        putBoolean(KEY_DAILY_BACKGROUND, on)
+        if (on) {
+            putString(KEY_BACKGROUND, Background.daily(epochDay).id)
+            putLong(KEY_DAILY_DAY, epochDay)
+        }
+    }
+
+    /** "Change every day": moves to [epochDay]'s background once per day. True if it changed. */
+    fun applyDailyBackground(epochDay: Long): Boolean {
+        if (!_settings.value.dailyBackground || sp.getLong(KEY_DAILY_DAY, Long.MIN_VALUE) == epochDay) return false
+        update {
+            putString(KEY_BACKGROUND, Background.daily(epochDay).id)
+            putLong(KEY_DAILY_DAY, epochDay)
+        }
+        return true
+    }
+
+    /** Turning it on forgets what was applied last, so the current background is written again. */
+    fun setSetAsWallpaper(on: Boolean) = update {
+        putBoolean(KEY_SET_WALLPAPER, on)
+        remove(KEY_WALLPAPER_APPLIED)
+    }
+
+    /** `id|dark` of the background last written to the phone's wallpaper (not part of LauncherSettings). */
+    fun appliedWallpaper(): String? = sp.getString(KEY_WALLPAPER_APPLIED, null)
+    fun setAppliedWallpaper(key: String) = sp.edit { putString(KEY_WALLPAPER_APPLIED, key) }
 
     fun setGlanceCard(index: Int, card: GlanceCard) {
         if (index !in 0 until GLANCE_COUNT) return
@@ -262,6 +293,10 @@ class Prefs(context: Context) {
         private const val KEY_CLOCK_LABEL = "clock_label"
         private const val KEY_ONBOARDED = "onboarded"
         private const val KEY_BACKGROUND = "background"
+        private const val KEY_DAILY_BACKGROUND = "daily_background"
+        private const val KEY_DAILY_DAY = "daily_background_day"
+        private const val KEY_SET_WALLPAPER = "set_as_wallpaper"
+        private const val KEY_WALLPAPER_APPLIED = "wallpaper_applied"
         private const val KEY_GLANCE = "glance_cards"
         private const val KEY_TODAY_ROWS = "today_rows"
         private const val KEY_TODAY_ONLY_WITH_EVENTS = "today_only_with_events"

@@ -17,6 +17,7 @@ with the exceptions described under *Weather* and *Web search*.
 | Notification access | Only to find the media session for the Now-playing card. Notification contents are not read or stored | No |
 | Accessibility service | Only to lock the screen (double-tap / Lock button) and open the notification shade. It subscribes to no accessibility events and cannot read screen content. No data is collected or shared through it. Laminar shows this explanation and asks you to agree before opening Accessibility settings | No |
 | Modify system settings | The auto-brightness toggle | No |
+| Set wallpaper | Only if you turn on *Also set as phone wallpaper*: writes Laminar's background to your home and lock screen | No |
 | Internet | Weather requests, and web suggestions if you turn them on | See *Weather* and *Web search* |
 
 Every permission is optional. Laminar asks for each one with an explanation and keeps working without it.

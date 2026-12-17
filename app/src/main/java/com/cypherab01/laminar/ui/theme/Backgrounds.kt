@@ -1,14 +1,30 @@
 package com.cypherab01.laminar.ui.theme
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.cypherab01.laminar.data.Background
 import com.cypherab01.laminar.data.BackgroundStyle
+import kotlin.math.PI
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
 
 /** One soft colour blob: centre and radius as fractions of the screen (radius of its long side). */
 @Immutable
@@ -27,6 +43,28 @@ data class MeshPalette(
     val accent: Color,
     val sheen: Float = 0.06f,
     val floor: Float = 0.10f,
+    /** Optional faint line/shape layer over the blobs (generated backgrounds only). */
+    val pattern: Pattern? = null,
+)
+
+/** What a [Pattern] draws. Kept faint so home stays calm and text stays legible. */
+enum class PatternKind { WAVES, RINGS, DUNES }
+
+/**
+ * A faint maths pattern over the mesh. Positions are fractions of the screen; [scale] sets line spacing
+ * (as a fraction of the long side); [freq]/[phase] shape the sine curves; [layers] carries the colours for DUNES.
+ */
+@Immutable
+data class Pattern(
+    val kind: PatternKind,
+    val color: Color,
+    val alpha: Float,
+    val x: Float,
+    val y: Float,
+    val scale: Float,
+    val freq: Float,
+    val phase: Float,
+    val layers: List<Color> = emptyList(),
 )
 
 /** The classic three-blob layout (top-left, right, bottom-left). */
@@ -43,6 +81,11 @@ private fun bloom(top: Color, right: Color, left: Color, bottom: Color) = listOf
     Blob(bottom, 0.70f, 1.05f, 0.80f),
     Blob(top, 0.40f, 0.02f, 0.65f),
 )
+
+fun Background.palette(dark: Boolean): MeshPalette? = when (this) {
+    is Background.Preset -> style.palette(dark)
+    is Background.Generated -> generatedPalette(index, dark)
+}
 
 fun BackgroundStyle.palette(dark: Boolean): MeshPalette? = basePalette(dark)?.let {
     // Light backgrounds: a brighter sheen, and only a hint of the bottom darkening (it looks grey otherwise).
@@ -129,38 +172,221 @@ private fun BackgroundStyle.basePalette(dark: Boolean): MeshPalette? = when (thi
     BackgroundStyle.SYSTEM -> null
 }
 
+
+// --- Generated backgrounds ----------------------------------------------------------------------
+
 /**
- * Draws a mesh background. Brushes are built once per size (drawWithCache) and nothing here
- * reads changing state, so it is drawn once and never recomposes.
+ * Generated background [index] for light or dark mode: pure maths from the number, so the
+ * picker can offer endless backgrounds without shipping a single image. The same index always
+ * gives the same picture (light and dark share hues and layout, so it keeps its identity).
+ *
+ * Recipe: a base hue and a colour scheme (analogous, split-complementary, triad or near-mono)
+ * give 3–4 hues; HSL keeps them deep and soft in dark mode, pale and airy in light mode. Blob
+ * positions are jittered around the top / sides / bottom so there's always a lit top and a quieter
+ * middle for the clock. About half get a faint pattern (waves, rings or dunes).
+ */
+fun generatedPalette(index: Int, dark: Boolean): MeshPalette {
+    val rnd = Random(Background.mix64(index.toLong() + GEN_SALT))
+    val hue = rnd.nextFloat() * 360f
+    val scheme = rnd.nextInt(10)
+    val offsets = when {
+        scheme < 3 -> listOf(0f, 25f, -30f, 50f)        // analogous
+        scheme < 6 -> listOf(0f, 150f, 210f, 30f)       // split-complementary
+        scheme < 8 -> listOf(0f, 120f, 240f, 60f)       // triad
+        else -> listOf(0f, 8f, -8f, 15f)                // near-mono
+    }
+    val hues = offsets.map { (hue + it + rnd.nextFloat() * 14f - 7f).mod(360f) }
+    // About one in eight is muted (graphite-like), the rest are colourful.
+    val muted = rnd.nextInt(8) == 0
+    val sat = if (muted) 0.10f + rnd.nextFloat() * 0.08f else 0.45f + rnd.nextFloat() * 0.25f
+
+    val blobCount = 3 + rnd.nextInt(2)
+    // Anchors: top bloom, right, left, bottom; each jittered.
+    val anchors = listOf(
+        Triple(0.40f, 0.02f, 0.65f),
+        Triple(1.02f, 0.35f, 0.72f),
+        Triple(-0.02f, 0.60f, 0.70f),
+        Triple(0.65f, 1.02f, 0.80f),
+    ).shuffled(rnd).take(blobCount)
+    fun jitter(v: Float, amount: Float) = v + (rnd.nextFloat() - 0.5f) * amount
+    val geometry = anchors.map { (x, y, r) -> Triple(jitter(x, 0.30f), jitter(y, 0.20f), jitter(r, 0.20f)) }
+
+    val base: Color
+    val blobs: List<Blob>
+    if (dark) {
+        base = hsl(hues[0], sat * 0.6f, 0.035f + rnd.nextFloat() * 0.03f)
+        blobs = geometry.mapIndexed { i, (x, y, r) ->
+            Blob(toned(hues[i], sat, 0.24f + rnd.nextFloat() * 0.14f, maxLuma = 0.40f), x, y, r)
+        }
+    } else {
+        base = hsl(hues[0], sat * 0.5f, 0.95f)
+        blobs = geometry.mapIndexed { i, (x, y, r) ->
+            Blob(toned(hues[i], (sat + 0.15f).coerceAtMost(0.85f), 0.80f + rnd.nextFloat() * 0.07f, minLuma = 0.68f), x, y, r)
+        }
+    }
+
+    // Accent: the scheme's second hue (or the base one when muted, as iOS blue), readable under white text/thumbs.
+    // Yellow can't be both readable under a white thumb and not muddy olive, so lean it to amber.
+    val accentHue = if (muted) 211f else hues[1].let { if (it in 45f..80f) it - 30f else it }
+    val accent = if (dark) toned(accentHue, 0.85f, 0.68f, minLuma = 0.45f) else toned(accentHue, 0.70f, 0.42f, maxLuma = 0.40f)
+
+    val pattern = when (rnd.nextInt(6)) {
+        0, 1, 2 -> null
+        3 -> Pattern(
+            PatternKind.WAVES, lineColor(hues[0], dark), if (dark) 0.09f else 0.13f,
+            x = 0f, y = 0.35f + rnd.nextFloat() * 0.35f, scale = 0.018f + rnd.nextFloat() * 0.014f,
+            freq = 0.8f + rnd.nextFloat() * 1.4f, phase = rnd.nextFloat() * 2f * PI.toFloat(),
+        )
+        4 -> Pattern(
+            PatternKind.RINGS, lineColor(hues[0], dark), if (dark) 0.10f else 0.14f,
+            x = rnd.nextFloat() * 1.2f - 0.1f, y = if (rnd.nextBoolean()) -0.05f else 1.05f,
+            scale = 0.045f + rnd.nextFloat() * 0.04f, freq = 0f, phase = 0f,
+        )
+        else -> Pattern(
+            PatternKind.DUNES, lineColor(hues[0], dark), if (dark) 0.30f else 0.35f,
+            x = 0f, y = 0.55f + rnd.nextFloat() * 0.12f, scale = 0.03f + rnd.nextFloat() * 0.03f,
+            freq = 0.6f + rnd.nextFloat() * 0.9f, phase = rnd.nextFloat() * 2f * PI.toFloat(),
+            layers = (1..3).map { i -> blobs[i % blobs.size].color },
+        )
+    }
+    val palette = MeshPalette(base, blobs, accent, pattern = pattern)
+    return if (dark) palette else palette.copy(sheen = palette.sheen + 0.10f, floor = 0.03f)
+}
+
+private const val GEN_SALT = 0x4C414D49L // "LAMI"
+
+private fun hsl(h: Float, s: Float, l: Float) = Color.hsl(h.mod(360f), s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
+
+/**
+ * HSL lightness isn't perceived lightness (yellow at 38 % glows, blue at 38 % is deep), so step the
+ * lightness until the colour's luma sits under [maxLuma] / over [minLuma].
+ */
+private fun toned(h: Float, s: Float, l: Float, maxLuma: Float = 1f, minLuma: Float = 0f): Color {
+    var light = l
+    var c = hsl(h, s, light)
+    repeat(20) {
+        val y = luma(c)
+        light = when {
+            y > maxLuma -> light - 0.02f
+            y < minLuma -> light + 0.01f
+            else -> return c
+        }
+        c = hsl(h, s, light)
+    }
+    return c
+}
+
+/** Rec. 709 luma of the (gamma-encoded) colour. */
+internal fun luma(c: Color) = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+
+/** Pattern lines: white on dark, a deep tint of the base hue on light. */
+private fun lineColor(hue: Float, dark: Boolean) = if (dark) Color.White else hsl(hue, 0.45f, 0.28f)
+
+// --- Drawing -------------------------------------------------------------------------------------
+
+/**
+ * Builds everything a [MeshPalette] needs for [size] once (brushes, pattern paths) and returns the
+ * draw call. Shared by the on-screen [MeshBackground] and [renderBackground] (the phone wallpaper).
+ */
+fun meshPainter(palette: MeshPalette, size: Size): DrawScope.() -> Unit {
+    val longSide = maxOf(size.width, size.height)
+    val brushes = palette.blobs.map { b ->
+        Brush.radialGradient(
+            colors = listOf(b.color, b.color.copy(alpha = 0.35f), Color.Transparent),
+            center = Offset(size.width * b.x, size.height * b.y),
+            radius = (longSide * b.r).coerceAtLeast(1f),
+        )
+    }
+    val sheen = Brush.linearGradient(
+        listOf(Color.White.copy(alpha = palette.sheen), Color.Transparent, Color.Transparent),
+        start = Offset.Zero,
+        end = Offset(size.width, size.height * 0.7f),
+    )
+    val floor = Brush.verticalGradient(
+        listOf(Color.Transparent, Color.Black.copy(alpha = palette.floor)),
+        startY = size.height * 0.6f,
+        endY = size.height,
+    )
+    val pattern = palette.pattern?.let { patternPainter(it, size) }
+    return {
+        drawRect(palette.base)
+        brushes.forEach { drawRect(it) }
+        pattern?.invoke(this)
+        drawRect(sheen)
+        drawRect(floor)
+    }
+}
+
+private fun patternPainter(p: Pattern, size: Size): DrawScope.() -> Unit {
+    val w = size.width
+    val h = size.height
+    val longSide = maxOf(w, h)
+    val stroke = Stroke(width = maxOf(1f, min(w, h) * 0.0032f))
+    val twoPi = 2f * PI.toFloat()
+    val steps = 64
+    fun wave(y0: Float, amp: Float, phase: Float, closeToBottom: Boolean) = Path().apply {
+        for (s in 0..steps) {
+            val x = w * s / steps
+            val y = y0 + amp * sin(twoPi * p.freq * s / steps + phase)
+            if (s == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        if (closeToBottom) {
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+    }
+    return when (p.kind) {
+        PatternKind.WAVES -> {
+            val gap = longSide * p.scale
+            val lines = 9
+            val top = h * p.y - gap * lines / 2f
+            val paths = (0 until lines).map { i -> wave(top + i * gap, longSide * 0.03f, p.phase + i * 0.32f, false) }
+            val colors = (0 until lines).map { i ->
+                // Fade towards both ends of the band.
+                val edge = 1f - kotlin.math.abs(i - (lines - 1) / 2f) / ((lines + 1) / 2f)
+                p.color.copy(alpha = p.alpha * edge)
+            }
+            val draw: DrawScope.() -> Unit = { paths.forEachIndexed { i, path -> drawPath(path, colors[i], style = stroke) } }
+            draw
+        }
+        PatternKind.RINGS -> {
+            val center = Offset(w * p.x, h * p.y)
+            val gap = longSide * p.scale
+            val count = (longSide * 1.3f / gap).toInt().coerceIn(1, 40)
+            val rings = (1..count).map { k -> gap * k to p.color.copy(alpha = p.alpha * (1f - k.toFloat() / (count + 1))) }
+            val draw: DrawScope.() -> Unit = { rings.forEach { (r, c) -> drawCircle(c, r, center, style = stroke) } }
+            draw
+        }
+        PatternKind.DUNES -> {
+            val paths = p.layers.mapIndexed { i, _ ->
+                wave(h * p.y + i * h * 0.12f, longSide * p.scale, p.phase + i * 1.3f, true)
+            }
+            val fills = p.layers.map { it.copy(alpha = p.alpha) }
+            val draw: DrawScope.() -> Unit = { paths.forEachIndexed { i, path -> drawPath(path, fills[i]) } }
+            draw
+        }
+    }
+}
+
+/**
+ * Draws a mesh background. Brushes and paths are built once per size (drawWithCache) and nothing
+ * here reads changing state, so it is drawn once and never recomposes.
  */
 @Composable
 fun MeshBackground(palette: MeshPalette, modifier: Modifier = Modifier) {
     Spacer(
         modifier.drawWithCache {
-            val longSide = maxOf(size.width, size.height)
-            val brushes = palette.blobs.map { b ->
-                Brush.radialGradient(
-                    colors = listOf(b.color, b.color.copy(alpha = 0.35f), Color.Transparent),
-                    center = Offset(size.width * b.x, size.height * b.y),
-                    radius = longSide * b.r,
-                )
-            }
-            val sheen = Brush.linearGradient(
-                listOf(Color.White.copy(alpha = palette.sheen), Color.Transparent, Color.Transparent),
-                start = Offset.Zero,
-                end = Offset(size.width, size.height * 0.7f),
-            )
-            val floor = Brush.verticalGradient(
-                listOf(Color.Transparent, Color.Black.copy(alpha = palette.floor)),
-                startY = size.height * 0.6f,
-                endY = size.height,
-            )
-            onDrawBehind {
-                drawRect(palette.base)
-                brushes.forEach { drawRect(it) }
-                drawRect(sheen)
-                drawRect(floor)
-            }
+            val paint = meshPainter(palette, size)
+            onDrawBehind(paint)
         },
     )
+}
+
+/** [palette] as a [width]×[height] bitmap (for the phone wallpaper). Call off the main thread. */
+fun renderBackground(palette: MeshPalette, width: Int, height: Int): Bitmap {
+    val image = ImageBitmap(width, height)
+    val size = Size(width.toFloat(), height.toFloat())
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size, meshPainter(palette, size))
+    return image.asAndroidBitmap()
 }
