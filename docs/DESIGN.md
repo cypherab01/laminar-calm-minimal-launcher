@@ -114,9 +114,12 @@ Time-based crossfades (text swaps) use 220ms, easing `CubicBezier(0.2, 0, 0, 1)`
 | Selected result changes | Highlight pill slides to the new row (`snappy`) |
 | Settings (Laminar Settings entry) | Sheet rises from the bottom (`smooth`), home recedes to 0.94 behind it; drag down to dismiss |
 | Predictive back (Android 14+) | Every overlay follows back-gesture progress (scale to 0.92, shift toward the edge), commits or cancels with `smooth` |
-| Opening an app | Slot springs back; launch uses `ActivityOptions.makeScaleUpAnimation` from the icon bounds |
+| Opening an app | Slot springs back; home **content** scales 1 → 0.92 and fades out (`smooth`, Pixel's numbers) behind the opening window; launch also asks for `ActivityOptions.makeScaleUpAnimation` from the icon bounds ✅ (Android 17 on a Pixel ignores that request and plays its own slide: only Laminar's own content moves there) |
 | Overlay opens / closes | Home recedes: alpha 1 → 0, scale 1 → 0.94 (`smooth`) ✅ |
-| Returning home | Home content settles 0.97 → 1 with `gentle` ✅ |
+| Returning home | Home content scales 0.92 → 1 and fades in with `gentle` ✅ (only after home was fully hidden, i.e. `onStop`) |
+| Unlocking to home | Content rises 32dp → 0 while scaling 0.94 → 1 and fading in (`smooth`), starting as the lock screen leaves |
+| Double-tap to lock | Content sinks to 0.96 and fades (180ms, fast-out) before the screen goes off; comes back if it didn't lock |
+| Close app → icon, power button | Not possible for a third-party launcher (system-only permission); the system draws those |
 | Media card appears / leaves | Height + fade (the only layout animation on home) ✅ |
 | Clock minute / usage change | Changed digits roll vertically (`AnimatedContent`) |
 | Toggles (Wi-Fi, torch, …) | Fill crossfade + icon swap (`snappy`), light haptic |

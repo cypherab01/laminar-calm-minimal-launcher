@@ -45,6 +45,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.boundsInWindow
+import com.cypherab01.laminar.system.LaunchOrigin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -287,6 +290,7 @@ fun Modifier.dragSource(
     onDrop: (Drop?) -> Unit,
 ): Modifier = composed {
     val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val press = remember { Animatable(0f) }
     val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -320,7 +324,11 @@ fun Modifier.dragSource(
                 } == null
                 scope.launch { press.animateTo(0f, Motion.press) }
                 if (!longPressed) {
-                    if (released) onTap()
+                    if (released) {
+                        // An app opened by this tap grows out of this item (see LaunchOrigin).
+                        holder[0]?.takeIf { it.isAttached }?.let { LaunchOrigin.record(view, it.boundsInWindow()) }
+                        onTap()
+                    }
                     return@awaitEachGesture
                 }
 

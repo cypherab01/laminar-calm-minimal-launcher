@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+- **Pixel-style home motion.** Opening an app, home shrinks back and fades behind it; returning, it grows back in. Unlocking
+  straight to home, it rises in as the lock screen leaves; double-tap to lock, it sinks and fades before the screen goes off.
+  Apps are also asked to open out of the tapped icon (honoured on some phones; Android 17 on Pixel keeps its own slide).
+  Close-into-icon and power-button animations need a system-only permission, so they stay the system's.
+- Dev: `-PidSuffix=.dev` installs a debug copy beside the Play build.
+- **Today card can hide itself.** Settings → Widgets → Show Today card: **Always** (as before) or **With events**, which only
+  shows the card while today still has events (hidden on a free day or without calendar access).
+
 ## 1.1.0 — 2026-12-14
 - **Four new backgrounds**: Midnight, Dusk, Bloom and Sage (Settings → Background, now five per row). Each background has its
   own accent colour for switches, the cursor and highlights.

@@ -74,6 +74,8 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-14 | Remove / Uninstall | **Uninstall** (drag target) asks first in a small Laminar dialog (icon, `Uninstall X?`, Cancel / Uninstall), then Android's own confirm. **Remove** has no dialog: a glass toast `Removed X from home · Undo` for 4 s puts it back in its old cell |
 | 2026-12-14 | Web suggestions | Google search suggestions in search, **off by default** (Settings → Search → Web suggestions): when on, typed text is sent to Google. Privacy policy updated |
 | 2026-12-14 | App search | **Forgiving matches** after every exact one: letters in order (`fce` → Facebook) and one typo (`yuotube`), max 3, matched letters shown in bold so a result never looks unexplained. App pickers stay exact-only |
+| 2026-12-17 | Today card | New **Show Today card: Always / With events** (Settings → Widgets, default Always). With events = the card appears only while today has events left; hidden when the day is free or calendar access is missing (fades/expands in and out) |
+| 2026-12-17 | App open/close motion | Pixel-style motion **within what a third-party launcher may do**: open-from-icon request, home content shrink/fade on open, grow back on return, rise on unlock, sink before double-tap lock. Window-into-icon on close and power-button animation are out of reach without root/system signing (user asked; answered no) |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -120,6 +122,8 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
    gets shorter instead (the grid always keeps enough rows for every app). The 12dp gap under the card belongs to the layout,
    so a squeezed card never touches the media card below it.
    Tap an event → that event. Tap anywhere else on the card → the calendar app (to add events). Empty day: "Free for the rest of the day · Tap to open your calendar".
+   **Show Today card** (Settings → Widgets, shown while Today is on): **Always** (default) or **With events**: the card is hidden
+   while there's nothing left today or calendar access is missing, and fades/expands in when an event appears (grid takes the space).
    Without calendar permission the card asks for it on tap.
 3. **Media**: shown only while something is playing (slides in/out): art, title, artist, ⏮ ⏯ ⏭; tap opens the playing app at its
    now-playing screen (the session's own activity, sent with Android 14+'s explicit background-start allowance), else the app itself.
@@ -161,7 +165,12 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
   several apps at once = Settings → Home apps / Dock apps.
 
 Every widget (Day & Nepali date, Glance cards, Today, Media) can be switched off in Settings → Widgets.
-Anything tappable shrinks slightly with a spring while pressed (no ripple). Returning home from an app, the page settles in (0.97 → 1).
+Anything tappable shrinks slightly with a spring while pressed (no ripple).
+**Home motion** (Pixel-style, only Laminar's own content moves; the background stays): opening an app → home shrinks to 0.92 and
+fades behind the opening window; coming back from an app → it grows back in; unlocking straight to home → it rises in as the lock
+screen leaves; double-tap to lock → it sinks and fades, then the screen goes off. The opening window is asked to grow out of the
+tapped icon (home, dock, search), but Android 17 on Pixel ignores that and slides the app in; older or other phones may honour it.
+A window shrinking back into its icon on close, and power-button animations, need a system-only permission: not possible.
 
 **Gestures**
 | Gesture | Result |
@@ -224,7 +233,7 @@ Dragging it only offers Remove (no app info / uninstall). Long-pressing empty ho
 - **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default).
 - **Search**: Web suggestions switch (off by default; footer says typed text goes to Google when on).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
-- **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Today card events 3/5/8 (default 3).
+- **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Show Today card Always / With events (default Always, row hidden while Today is off); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).
 - **Permissions**: "Run setup guide" + every permission with status and Allow.
 - **Code screen**: **Choose apps** (picker) + the gated apps listed with Remove.
@@ -260,6 +269,7 @@ notification listener (service), accessibility (service).
 ---
 
 ## Backlog (not started)
+- Pixel-style close (window shrinks into its icon): needs `CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS` (system-signed only) or root via QuickSwitch-style recents provider. Out of reach unless that changes.
 - **Widgets page**: add real widgets (and bigger tiles) to the home grid.
 - Folders; multiple home pages; dragging items between grid and glance-card area.
 - Fast-scroll letter index on the A–Z search list.

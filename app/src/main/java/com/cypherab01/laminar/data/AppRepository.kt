@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.text.Collator
+import com.cypherab01.laminar.system.LaunchOrigin
 
 /** Loads every launchable activity across user profiles and keeps the list fresh. */
 class AppRepository(private val context: Context, private val scope: CoroutineScope) {
@@ -78,9 +79,16 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         return others.sortedWith { a, b -> collator.compare(a.label, b.label) } + own
     }
 
-    fun launch(app: AppEntry): Boolean = runCatching {
-        launcherApps.startMainActivity(app.key.component, app.user, null, null)
-    }.isSuccess
+    /** Opens [app], growing its window out of the tapped icon when there is one (see [LaunchOrigin]). */
+    fun launch(app: AppEntry): Boolean {
+        val (bounds, options) = LaunchOrigin.take()
+        return runCatching {
+            launcherApps.startMainActivity(app.key.component, app.user, bounds, options)
+        }.recoverCatching {
+            // Some OEM builds reject custom launch animations: open it plainly instead.
+            launcherApps.startMainActivity(app.key.component, app.user, null, null)
+        }.isSuccess
+    }
 
     fun openAppInfo(app: AppEntry) {
         runCatching { launcherApps.startAppDetailsActivity(app.key.component, app.user, null, null) }

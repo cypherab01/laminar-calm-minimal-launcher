@@ -148,6 +148,9 @@ import com.cypherab01.laminar.ui.weatherIcon
 import com.cypherab01.laminar.ui.weatherLabel
 import com.cypherab01.laminar.util.Format
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -160,6 +163,7 @@ import kotlin.math.roundToInt
 fun HomeScreen(
     vm: LauncherViewModel,
     resumeTick: Int,
+    transitions: HomeTransitions,
     onEditGlance: (Int) -> Unit,
     drag: AppDragState,
     reveal: SearchReveal,
@@ -196,12 +200,17 @@ fun HomeScreen(
     val dragShow = remember { Animatable(0f) }
     LaunchedEffect(drag.active) { dragShow.animateTo(if (drag.active) 1f else 0f, Motion.smooth) }
 
-    // Small "settle" each time the user comes back home from an app.
-    val settle = remember { Animatable(1f) }
-    LaunchedEffect(resumeTick) {
-        if (resumeTick > 1 && shown) {
-            settle.snapTo(0.97f)
-            settle.animateTo(1f, Motion.gentle)
+    // Double-tap to lock: home sinks back first, then the screen goes off (a system animation).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lockWithMotion: () -> Unit = {
+        scope.launch {
+            transitions.animateLeave(HomeMotion.LOCK)
+            val locking = vm.lockScreen()
+            // Not locked (no accessibility access yet), or the screen somehow stayed on: come back.
+            if (locking) delay(LOCK_FAILSAFE_MS)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                transitions.animateEnter(HomeMotion.APP, fromHidden = false)
+            }
         }
     }
 
@@ -213,9 +222,11 @@ fun HomeScreen(
                 val r = reveal.progress.value * (1f - dragShow.value)
                 val p = presence.value * (1f - r)
                 alpha = p
-                val s = (0.94f + 0.06f * p) * settle.value
+                val s = 0.94f + 0.06f * p
                 scaleX = s
                 scaleY = s
+                // Opening / returning from an app, unlocking, double-tap lock (HomeTransitions).
+                transitions.applyTo(this)
                 // Pixel-style: home blurs a little more the further search is pulled (Android 12+).
                 // GPU RenderEffect on this layer only; none at rest, so the idle home costs nothing.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -225,7 +236,7 @@ fun HomeScreen(
             }
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onDoubleTap = { vm.lockScreen() },
+                    onDoubleTap = { lockWithMotion() },
                 )
             }
             .pointerInput(Unit) {
@@ -309,7 +320,12 @@ fun HomeScreen(
         HomeMiddle(
             gridMinHeight = minCellHeight(settings.showLabels) * neededRows,
             today = {
-                if (settings.shows(HomeWidget.TODAY)) {
+                val hasEvents = (calendar as? CalendarState.Events)?.events?.isNotEmpty() == true
+                AnimatedVisibility(
+                    visible = settings.shows(HomeWidget.TODAY) && (!settings.todayOnlyWithEvents || hasEvents),
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
                     TodayCard(
                         state = calendar,
                         now = now,
@@ -394,6 +410,8 @@ private fun HomeMiddle(
 private val TodayMinHeight = 112.dp
 /** Space under the Today card (above the media card or the app grid). */
 private val SectionGap = 12.dp
+/** After double-tap lock, home comes back if the screen is still on this long. */
+private const val LOCK_FAILSAFE_MS = 1500L
 
 /** Apps that were uninstalled (or aren't loaded yet) are skipped. */
 private fun Slot.isShown(appsByKey: Map<AppKey, AppEntry>) = when (this) {

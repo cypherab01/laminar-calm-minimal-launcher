@@ -6,6 +6,7 @@ What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN
 ```sh
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:installDebug           # with a device/emulator attached
+./gradlew :app:installDebug -PidSuffix=.dev   # debug copy next to the Play build (debug can't replace a Play-signed install)
 ./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank + fuzzy, suggestions parse)
 ./gradlew :app:lintDebug              # expected: no errors; one intentional StaticFieldLeak warning
 ./gradlew :app:assembleRelease        # signed release APK (needs keystore.properties, see RELEASE.md)
@@ -40,8 +41,10 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `system/LockAccessibilityService.kt` | Lock screen + open notifications via global actions |
 | `system/MediaListenerService.kt`, `MediaRepository.kt` | Media-session access for the media card |
 | `system/DeviceStatus.kt` | Battery level/charging + next alarm (`AlarmManager.nextAlarmClock`); receiver registered only between `onStart`/`onStop` |
+| `system/LaunchOrigin.kt` | Last tapped icon's bounds + `makeScaleUpAnimation` options, recorded by `Modifier.dragSource` on tap and taken by `AppRepository.launch` within 600 ms (stale = plain launch) |
 | `system/QuickActions.kt` | Widget-button behaviour (Wi-Fi/data panels, auto-brightness, torch, lock) |
 | `ui/home/AppDrag.kt` | Drag and drop: `DragItem`/`DragSource`(Search/Placed(zone))/`DropTarget`(Place(zone, index)/Remove)/`Drop`, `AppDragState` (finger, target, per-zone `indexAt`, `homeCellCount`, `previewHome()`/`previewDock()`/`look()` for ghost + gap), `homeCellAt` / `gridIndexAt` (pure hit tests), `Modifier.dragSource`, `LauncherViewModel.applyDrop`, `DraggedIcon`, `RemoveZone` |
+| `ui/home/HomeTransitions.kt` | Home content's open / return / unlock / lock motion (`HomeMotion`): one `progress` read in `graphicsLayer`. `MainActivity` posts `leave`/`hold`/`enter` (onPause decides APP vs UNLOCK by `isInteractive`, onResume enters after onStop, polls `isKeyguardLocked` while held); `Drive()` runs them **in composition**: a Compose `Animatable` started from `lifecycleScope` has no frame clock and crashes |
 | `ui/home/HomeScreen.kt` | The single page: day + Nepali date header, glance cards (`glanceFor` maps a `GlanceCard` to label/value/caption), Today, media, pinned home-app grid (`LazyVerticalGrid` + `animateItem`, drop-index hit test), Today card (full width, height from `todayRows`), `HomeMiddle`, rows; recede/settle animation, midnight refresh |
 | `ui/search/SearchOverlay.kt` | Swipe-up search, **always composed** and parked off-screen while closed (instant open); A–Z list on empty query, reverse-layout scrolling results (best match above the field), Enter to open, web fallback, Close/Clear label, drag source; swipe-down pull via `NestedScrollConnection` + root drag |
 | `ui/search/SearchReveal.kt` | `SearchReveal` (shared 0–1 `progress`, `dragTo`/`settle`/`animateTo`, `keyboardWanted` with show/hide hysteresis), `RevealDistance`, `shouldOpenSearch` (pure release rule, unit-tested) |
@@ -139,6 +142,15 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Home motion + open-from-icon (2026-12-17)**: compiles, tests pass, lint 0 errors. On the owner's **Pixel (Android 17)** with a
+  `.dev` copy temporarily made default home (then the Play build restored as home): opening Calculator from home → home content
+  shrinks + fades as the app comes in, pressing Home → app slides out and home grows back, no crash (recorded, frame by frame). The
+  scale-up launch options **are sent** (`animType=2`) **but Android 17's shell ignores them** (no `opt=` on the transition, also with
+  clip reveal and with plain `startActivity`): the app slides in from the right as before. **Not tried**: unlock-to-home rise (phone
+  has a PIN), double-tap lock sink (accessibility not enabled on the `.dev` copy), Android ≤ 16 / other OEMs (may honour scale-up),
+  launching from the dock and search.
+- **Today card "With events" mode (2026-12-17)**: compiles, unit tests pass. **Not tried on a device**: switching modes, the card
+  appearing/disappearing as events start/end, no calendar permission, the fade/expand with the media card showing.
 - **1.1.0 release build (2026-12-14)**: tests + lint (0 errors) pass; signed `app-release.apk` (~1.9 MB) + `app-release.aab`,
   versionCode 110, upload-key cert SHA-256 F0:B3:…:98:47 (matches RELEASE.md). Side-by-side `.rtest` R8 copy installed on the
   owner's Pixel and launched with `am start`: process stayed up, `logcat -b crash` empty. The phone screen was off (dozing), so

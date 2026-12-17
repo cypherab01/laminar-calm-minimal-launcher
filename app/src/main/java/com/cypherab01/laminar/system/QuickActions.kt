@@ -82,13 +82,15 @@ class QuickActions(private val context: Context, private val onNeedAccessibility
         refresh()
     }
 
-    fun lock() {
-        if (LockAccessibilityService.lockScreen()) return
+    /** True when the screen is being locked; otherwise explains why or asks for accessibility access. */
+    fun lock(): Boolean {
+        if (LockAccessibilityService.lockScreen()) return true
         if (!LockAccessibilityService.lockSupported) {
             toast("Locking from the launcher needs Android 9 or newer")
-            return
+            return false
         }
         onNeedAccessibility()
+        return false
     }
 
     @SuppressLint("MissingPermission")

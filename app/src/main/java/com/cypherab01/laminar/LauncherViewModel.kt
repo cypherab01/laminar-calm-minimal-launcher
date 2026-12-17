@@ -36,7 +36,11 @@ import com.cypherab01.laminar.system.MediaRepository
 import com.cypherab01.laminar.system.QuickActions
 import com.cypherab01.laminar.system.expandNotificationShade
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import com.cypherab01.laminar.system.LaunchOrigin
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -123,6 +127,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val _uninstallAsk = MutableStateFlow<AppEntry?>(null)
     val uninstallAsk = _uninstallAsk.asStateFlow()
 
+    /** An app was just opened from Laminar: home plays its "leave" animation behind the opening window. */
+    private val _launched = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val launched: SharedFlow<Unit> = _launched.asSharedFlow()
+
     /** App waiting behind the code screen. */
     private val _gated = MutableStateFlow<AppEntry?>(null)
     val gated = _gated.asStateFlow()
@@ -203,6 +211,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             // Search closes (and takes its keyboard with it) just as for a normal launch;
             // the pause screen has its own keypad.
             _overlay.value = Overlay.NONE
+            LaunchOrigin.clear() // opens later, from the code screen
             _gated.value = app
         } else {
             launchNow(app)
@@ -218,19 +227,23 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun onGateDismissed() { _gated.value = null }
 
     private fun launchNow(app: AppEntry) {
-        if (appRepo.launch(app)) _overlay.value = Overlay.NONE
+        if (appRepo.launch(app)) {
+            _overlay.value = Overlay.NONE
+            _launched.tryEmit(Unit)
+        }
     }
 
     fun launchSlot(slot: Slot) {
         when (slot) {
             is Slot.App -> appsByKey.value[slot.key]?.let(::launch)
-            is Slot.Action -> quickActions.run(slot.action)
+            is Slot.Action -> { LaunchOrigin.clear(); quickActions.run(slot.action) }
             Slot.Empty -> Unit
         }
     }
 
     fun runAction(action: QuickAction) = quickActions.run(action)
-    fun lockScreen() = quickActions.lock()
+    /** True when the screen is being locked (false: Laminar asked for accessibility access instead). */
+    fun lockScreen(): Boolean = quickActions.lock()
     fun expandNotifications() = expandNotificationShade(ctx)
 
     fun appInfo(app: AppEntry) = appRepo.openAppInfo(app)
@@ -281,6 +294,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setBackground(style: BackgroundStyle) = prefs.setBackground(style)
     fun setGlanceCard(index: Int, card: GlanceCard) = prefs.setGlanceCard(index, card)
     fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
+    fun setTodayOnlyWithEvents(on: Boolean) = prefs.setTodayOnlyWithEvents(on)
     fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
     fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
     fun setWebSuggestions(on: Boolean) = prefs.setWebSuggestions(on)

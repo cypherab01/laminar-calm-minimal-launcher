@@ -7,6 +7,16 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.app.Activity
+import android.app.KeyguardManager
+import android.os.PowerManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.cypherab01.laminar.ui.home.HomeMotion
+import com.cypherab01.laminar.ui.home.HomeTransitions
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -70,6 +80,14 @@ class MainActivity : ComponentActivity() {
     private val vm: LauncherViewModel by viewModels()
     private var resumeTick by mutableIntStateOf(0)
 
+    /** Home content's open / return / lock / unlock motion (ui/home/HomeTransitions.kt). */
+    private val transitions = HomeTransitions()
+    /** Home was fully hidden (onStop): the next resume plays an enter motion. */
+    private var hidden = false
+    /** Motion for that next enter: UNLOCK when home was hidden by the screen going off. */
+    private var nextEnter = HomeMotion.APP
+    private var unlockWait: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -89,7 +107,23 @@ class MainActivity : ComponentActivity() {
                     base.copy(accent = mesh.accent)
                 }
                 CompositionLocalProvider(LocalLaminarColors provides colors) {
-                    LauncherRoot(vm, resumeTick, ::setWallpaperBlur, ::setShowWallpaper)
+                    LauncherRoot(vm, resumeTick, transitions, ::setWallpaperBlur, ::setShowWallpaper)
+                }
+            }
+        }
+        // An app was opened from home: home scales back and fades behind its opening window, like
+        // Pixel Launcher. Not tied to RESUMED: Laminar pauses right away and the motion must finish.
+        // If Laminar is somehow still in front a moment later, home comes back.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                vm.launched.collect {
+                    lifecycleScope.launch {
+                        transitions.leave(HomeMotion.APP)
+                        delay(LAUNCH_FAILSAFE_MS)
+                        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            transitions.enter(HomeMotion.APP, fromHidden = false)
+                        }
+                    }
                 }
             }
         }
@@ -121,12 +155,43 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick++
+        // Also when home was left gone without a stop (a phone that only pauses at screen off).
+        if (hidden || transitions.isAway) {
+            hidden = false
+            playEnter()
+        }
         vm.refresh()
         // Notification access may have just been granted in Settings.
         vm.mediaRepo.start()
     }
 
+    /**
+     * Back from an app → the content settles in. Screen was off → it rises in on unlock; while the
+     * lock screen is still up (some phones resume home behind it) it waits hidden, checking
+     * cheaply until the keyguard goes away, so the motion plays as the lock screen leaves.
+     */
+    private fun playEnter() {
+        unlockWait?.cancel()
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        unlockWait = lifecycleScope.launch {
+            if (nextEnter == HomeMotion.UNLOCK && keyguard?.isKeyguardLocked == true) {
+                transitions.hold(HomeMotion.UNLOCK)
+                while (keyguard.isKeyguardLocked) delay(UNLOCK_POLL_MS)
+            }
+            transitions.enter(nextEnter)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        unlockWait?.cancel()
+        // Screen going off (power button, double-tap lock, timeout) → coming back is an unlock.
+        val interactive = getSystemService(PowerManager::class.java)?.isInteractive ?: true
+        nextEnter = if (interactive) HomeMotion.APP else HomeMotion.UNLOCK
+    }
+
     override fun onStop() {
+        hidden = true
         vm.mediaRepo.stop()
         vm.deviceStatusRepo.stop()
         super.onStop()
@@ -143,6 +208,11 @@ class MainActivity : ComponentActivity() {
 
 private const val BLUR_RADIUS_PX = 80
 
+/** After opening an app, home comes back if Laminar is still in front this long after. */
+private const val LAUNCH_FAILSAFE_MS = 900L
+/** How often to check whether the lock screen has gone while home waits to rise in. */
+private const val UNLOCK_POLL_MS = 50L
+
 /** A role-dialog result faster than this means the system refused to show it (declined twice before). */
 private const val HOME_DIALOG_AUTO_DENY_MS = 600L
 
@@ -150,6 +220,7 @@ private const val HOME_DIALOG_AUTO_DENY_MS = 600L
 private fun LauncherRoot(
     vm: LauncherViewModel,
     resumeTick: Int,
+    transitions: HomeTransitions,
     setBlur: (Int) -> Unit,
     setShowWallpaper: (Boolean) -> Unit,
 ) {
@@ -255,6 +326,9 @@ private fun LauncherRoot(
         }
     }
 
+    // Runs home's open / return / lock / unlock motion in composition (it needs the frame clock).
+    transitions.Drive()
+
     Box(Modifier.fillMaxSize()) {
         if (mesh != null) {
             MeshBackground(mesh, Modifier.fillMaxSize())
@@ -266,6 +340,7 @@ private fun LauncherRoot(
         HomeScreen(
             vm = vm,
             resumeTick = resumeTick,
+            transitions = transitions,
             onEditGlance = { editingGlance = it },
             drag = drag,
             reveal = reveal,
@@ -307,6 +382,7 @@ private fun LauncherRoot(
                     onSetBackground = vm::setBackground,
                     onEditGlance = { editingGlance = it },
                     onSetTodayRows = vm::setTodayRows,
+                    onSetTodayOnlyWithEvents = vm::setTodayOnlyWithEvents,
                     onSetCalendar = vm::setCalendar,
                     onSetShowLabels = vm::setShowLabels,
                     onSetWebSuggestions = vm::setWebSuggestions,

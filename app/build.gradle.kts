@@ -40,6 +40,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // `-PidSuffix=.dev` installs a debug copy next to the Play build on the same phone
+            // (a debug build can't replace the Play-signed one).
+            providers.gradleProperty("idSuffix").orNull?.let { applicationIdSuffix = it }
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             // Full R8 (whole app). The partial mode (packageScope = androidx/kotlin/kotlinx only) moved a

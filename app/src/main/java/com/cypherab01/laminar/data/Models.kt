@@ -170,6 +170,8 @@ data class LauncherSettings(
     val glanceCards: List<GlanceCard>,
     /** Today card height in event rows (one of [TODAY_ROWS]); more events scroll inside it. */
     val todayRows: Int,
+    /** Today card shows only while there are events left today (hidden when free or without calendar access). */
+    val todayOnlyWithEvents: Boolean = false,
     /** Calendar the home date header uses. */
     val calendar: CalendarSystem,
     /** Names under the icons on the home grid. On by default since 2026-12-14. */

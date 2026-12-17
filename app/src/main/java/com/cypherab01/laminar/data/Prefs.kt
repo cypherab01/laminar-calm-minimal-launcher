@@ -34,12 +34,14 @@ class Prefs(context: Context) {
         glanceCards = readGlance(),
         // v0.7 allowed any 1–8; snap to the nearest choice.
         todayRows = sp.getInt(KEY_TODAY_ROWS, DEFAULT_TODAY_ROWS).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
+        todayOnlyWithEvents = sp.getBoolean(KEY_TODAY_ONLY_WITH_EVENTS, false),
         calendar = CalendarSystem.fromId(sp.getString(KEY_CALENDAR, null)),
         showLabels = sp.getBoolean(KEY_SHOW_LABELS, true),
         webSuggestions = sp.getBoolean(KEY_WEB_SUGGESTIONS, false),
     )
 
     fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }
+    fun setTodayOnlyWithEvents(on: Boolean) = update { putBoolean(KEY_TODAY_ONLY_WITH_EVENTS, on) }
     fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
     fun setShowLabels(show: Boolean) = update { putBoolean(KEY_SHOW_LABELS, show) }
     fun setWebSuggestions(on: Boolean) = update { putBoolean(KEY_WEB_SUGGESTIONS, on) }
@@ -260,6 +262,7 @@ class Prefs(context: Context) {
         private const val KEY_BACKGROUND = "background"
         private const val KEY_GLANCE = "glance_cards"
         private const val KEY_TODAY_ROWS = "today_rows"
+        private const val KEY_TODAY_ONLY_WITH_EVENTS = "today_only_with_events"
         private const val KEY_CALENDAR = "calendar"
         private const val KEY_SHOW_LABELS = "show_labels"
         private const val KEY_WEB_SUGGESTIONS = "web_suggestions"

@@ -107,6 +107,7 @@ class SettingsCallbacks(
     val onSetBackground: (BackgroundStyle) -> Unit,
     val onEditGlance: (Int) -> Unit,
     val onSetTodayRows: (Int) -> Unit,
+    val onSetTodayOnlyWithEvents: (Boolean) -> Unit,
     val onSetCalendar: (CalendarSystem) -> Unit,
     val onSetShowLabels: (Boolean) -> Unit,
     val onSetWebSuggestions: (Boolean) -> Unit,
@@ -214,7 +215,11 @@ fun SettingsScreen(
         }
 
         item {
-            Group("Widgets", "Date: AD is the international (Gregorian) calendar, BS is Bikram Sambat (Nepali).") {
+            Group(
+                "Widgets",
+                "Date: AD is the international (Gregorian) calendar, BS is Bikram Sambat (Nepali). " +
+                    "Today card \"With events\" hides the card when nothing is left on today's calendar.",
+            ) {
                 HomeWidget.entries.forEachIndexed { i, widget ->
                     if (i > 0) Divider(colors)
                     SettingRow(widget.label, widget.description, onClick = {
@@ -225,6 +230,17 @@ fun SettingsScreen(
                 }
                 Divider(colors)
                 Segmented("Date", CalendarSystem.entries, settings.calendar, { it.label }, callbacks.onSetCalendar)
+                Divider(colors)
+                if (settings.shows(HomeWidget.TODAY)) {
+                    Divider(colors)
+                    Segmented(
+                        "Show Today card",
+                        listOf(false, true),
+                        settings.todayOnlyWithEvents,
+                        { if (it) "With events" else "Always" },
+                        callbacks.onSetTodayOnlyWithEvents,
+                    )
+                }
                 Divider(colors)
                 Segmented("Today card events", TODAY_ROWS, settings.todayRows, onSet = callbacks.onSetTodayRows)
 
