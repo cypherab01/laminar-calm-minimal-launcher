@@ -283,7 +283,7 @@ fun HomeScreen(
         if (settings.shows(HomeWidget.DATE)) {
             // The drag targets (Remove / App info / Uninstall) sit over the date: fade it out under them.
             val dateAlpha by animateFloatAsState(if (drag.actions.isEmpty()) 1f else 0f, Motion.smooth, label = "dateFade")
-            Box(Modifier.graphicsLayer { alpha = dateAlpha }) { DateHeader(now, settings.calendar) }
+            Box(Modifier.graphicsLayer { alpha = dateAlpha }) { DateHeader(now, settings.calendar, settings.showOtherDate) }
             Spacer(Modifier.height(14.dp))
         } else {
             Spacer(Modifier.height(4.dp))
@@ -617,29 +617,47 @@ private fun Dock(
  * on the right ("2026", or "2083 BS"). The date is the one emphasized element.
  */
 @Composable
-private fun DateHeader(now: Long, calendar: CalendarSystem) {
+private fun DateHeader(now: Long, calendar: CalendarSystem, showOther: Boolean) {
     val colors = LocalLaminarColors.current
     val date = remember(now / 60_000) { java.time.Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate() }
     val parts = remember(date, calendar) { Format.dateParts(date, bs = calendar == CalendarSystem.BS) }
+    // The other calendar's full date (`17 December 2026` / `2 Poush 2083 BS`). None when BS fell back
+    // to AD (outside the BS table), so the same date never shows twice.
+    val other = remember(date, calendar, showOther) {
+        if (!showOther) null
+        else Format.dateParts(date, bs = !parts.isBs).takeIf { it.isBs != parts.isBs }?.full()
+    }
     val style = wallpaperText().merge(TabularStyle)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        // Both sides align on the date line's baseline.
-        Column(Modifier.weight(1f).alignBy(LastBaseline)) {
-            Text(parts.weekday.uppercase(), color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.4.sp, style = style)
+    // Weekday, then the date with its year inline (small and faint: rarely needed), the other
+    // calendar's date small at the right of that line. "BS" only when nothing else says which calendar.
+    val year = if (parts.isBs && other == null) "${parts.year} BS" else parts.year
+    val dateLine = remember(parts, year, colors.faint) {
+        buildAnnotatedString {
+            append("${parts.day} ${parts.month}")
+            withStyle(SpanStyle(fontSize = 16.sp, color = colors.faint, letterSpacing = 0.sp)) { append("  $year") }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text(parts.weekday.uppercase(), color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.4.sp, style = style)
+        // The big date is measured first and never squeezed; on a narrow phone the small date gives way (…).
+        Row {
             Text(
-                "${parts.day} ${parts.month}",
+                dateLine,
                 color = colors.content, fontSize = 28.sp, fontWeight = FontWeight.Medium,
                 letterSpacing = (-0.4).sp, maxLines = 1, style = style,
+                modifier = Modifier.alignBy(LastBaseline),
             )
+            if (other != null) {
+                Text(other, color = colors.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, style = style,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp).alignBy(LastBaseline))
+            }
         }
-        Text(
-            if (parts.isBs) "${parts.year} BS" else parts.year,
-            color = colors.faint, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, style = style,
-            modifier = Modifier.alignBy(LastBaseline),
-        )
     }
 }
+
+private fun Format.DateParts.full() = if (isBs) "$day $month $year BS" else "$day $month $year"
 
 private enum class SwipeMode { NONE, SEARCH, SHADE, DONE }
 

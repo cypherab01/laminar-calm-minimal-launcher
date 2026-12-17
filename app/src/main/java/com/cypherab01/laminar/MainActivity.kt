@@ -384,6 +384,7 @@ private fun LauncherRoot(
                     onSetTodayRows = vm::setTodayRows,
                     onSetTodayOnlyWithEvents = vm::setTodayOnlyWithEvents,
                     onSetCalendar = vm::setCalendar,
+                    onSetShowOtherDate = vm::setShowOtherDate,
                     onSetShowLabels = vm::setShowLabels,
                     onSetWebSuggestions = vm::setWebSuggestions,
                     onSetHomeColumns = { vm.setHomeColumns(it) },

@@ -174,6 +174,8 @@ data class LauncherSettings(
     val todayOnlyWithEvents: Boolean = false,
     /** Calendar the home date header uses. */
     val calendar: CalendarSystem,
+    /** The other calendar's date in small text at the top right of the date header (BS ↔ AD). On by default. */
+    val showOtherDate: Boolean = true,
     /** Names under the icons on the home grid. On by default since 2026-12-14. */
     val showLabels: Boolean,
     /** Google search suggestions under the search results. Off by default (sends typed text to Google). */

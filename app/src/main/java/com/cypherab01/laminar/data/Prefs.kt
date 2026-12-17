@@ -36,6 +36,7 @@ class Prefs(context: Context) {
         todayRows = sp.getInt(KEY_TODAY_ROWS, DEFAULT_TODAY_ROWS).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
         todayOnlyWithEvents = sp.getBoolean(KEY_TODAY_ONLY_WITH_EVENTS, false),
         calendar = CalendarSystem.fromId(sp.getString(KEY_CALENDAR, null)),
+        showOtherDate = sp.getBoolean(KEY_SHOW_OTHER_DATE, true),
         showLabels = sp.getBoolean(KEY_SHOW_LABELS, true),
         webSuggestions = sp.getBoolean(KEY_WEB_SUGGESTIONS, false),
     )
@@ -43,6 +44,7 @@ class Prefs(context: Context) {
     fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }
     fun setTodayOnlyWithEvents(on: Boolean) = update { putBoolean(KEY_TODAY_ONLY_WITH_EVENTS, on) }
     fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
+    fun setShowOtherDate(show: Boolean) = update { putBoolean(KEY_SHOW_OTHER_DATE, show) }
     fun setShowLabels(show: Boolean) = update { putBoolean(KEY_SHOW_LABELS, show) }
     fun setWebSuggestions(on: Boolean) = update { putBoolean(KEY_WEB_SUGGESTIONS, on) }
 
@@ -264,6 +266,7 @@ class Prefs(context: Context) {
         private const val KEY_TODAY_ROWS = "today_rows"
         private const val KEY_TODAY_ONLY_WITH_EVENTS = "today_only_with_events"
         private const val KEY_CALENDAR = "calendar"
+        private const val KEY_SHOW_OTHER_DATE = "show_other_date"
         private const val KEY_SHOW_LABELS = "show_labels"
         private const val KEY_WEB_SUGGESTIONS = "web_suggestions"
         private const val KEY_HOME_COLUMNS = "home_columns"

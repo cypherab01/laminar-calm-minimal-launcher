@@ -296,6 +296,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
     fun setTodayOnlyWithEvents(on: Boolean) = prefs.setTodayOnlyWithEvents(on)
     fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
+    fun setShowOtherDate(show: Boolean) = prefs.setShowOtherDate(show)
     fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
     fun setWebSuggestions(on: Boolean) = prefs.setWebSuggestions(on)
 

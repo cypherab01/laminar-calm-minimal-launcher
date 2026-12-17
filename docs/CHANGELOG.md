@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Both calendars on home.** The date header adds the other calendar's date in small text at the right of the date
+  (`17 December 2026` next to a BS date, `2 Poush 2083 BS` next to an AD one); Settings → Widgets → Also show AD/BS date turns
+  it off. The year now follows the date, smaller and faint (`2 Poush 2083`).
 - **Pixel-style home motion.** Opening an app, home shrinks back and fades behind it; returning, it grows back in. Unlocking
   straight to home, it rises in as the lock screen leaves; double-tap to lock, it sinks and fades before the screen goes off.
   Apps are also asked to open out of the tapped icon (honoured on some phones; Android 17 on Pixel keeps its own slide).

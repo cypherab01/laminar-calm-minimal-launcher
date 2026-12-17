@@ -142,6 +142,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Other calendar in the date header (2026-12-17)**: compiles, tests pass, lint 0 errors. On the owner's Pixel (`.dev` copy)
+  checked by screenshot: AD (`17 December 2026` + `2 Poush 2083 BS`), BS (`2 Poush 2083` + `17 December 2026`), switch off
+  (`2 Poush 2083 BS`). Not tried: dark mode, a narrow phone (long month ellipsizing the small date).
 - **Home motion + open-from-icon (2026-12-17)**: compiles, tests pass, lint 0 errors. On the owner's **Pixel (Android 17)** with a
   `.dev` copy temporarily made default home (then the Play build restored as home): opening Calculator from home → home content
   shrinks + fades as the app comes in, pressing Home → app slides out and home grows back, no crash (recorded, frame by frame). The

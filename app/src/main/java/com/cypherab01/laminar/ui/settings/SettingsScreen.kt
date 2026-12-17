@@ -109,6 +109,7 @@ class SettingsCallbacks(
     val onSetTodayRows: (Int) -> Unit,
     val onSetTodayOnlyWithEvents: (Boolean) -> Unit,
     val onSetCalendar: (CalendarSystem) -> Unit,
+    val onSetShowOtherDate: (Boolean) -> Unit,
     val onSetShowLabels: (Boolean) -> Unit,
     val onSetWebSuggestions: (Boolean) -> Unit,
     val onSetHomeColumns: (Int) -> Unit,
@@ -230,6 +231,16 @@ fun SettingsScreen(
                 }
                 Divider(colors)
                 Segmented("Date", CalendarSystem.entries, settings.calendar, { it.label }, callbacks.onSetCalendar)
+                if (settings.shows(HomeWidget.DATE)) {
+                    // The other calendar, small at the right of the date line (BS date → AD too, and the reverse).
+                    val other = if (settings.calendar == CalendarSystem.BS) "AD" else "BS"
+                    Divider(colors)
+                    SettingRow("Also show $other date", "Small, at the right of the date", onClick = {
+                        callbacks.onSetShowOtherDate(!settings.showOtherDate)
+                    }) {
+                        GlassSwitch(settings.showOtherDate) { callbacks.onSetShowOtherDate(it) }
+                    }
+                }
                 Divider(colors)
                 if (settings.shows(HomeWidget.TODAY)) {
                     Divider(colors)

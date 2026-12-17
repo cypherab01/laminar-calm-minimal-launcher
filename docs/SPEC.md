@@ -76,6 +76,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-14 | App search | **Forgiving matches** after every exact one: letters in order (`fce` → Facebook) and one typo (`yuotube`), max 3, matched letters shown in bold so a result never looks unexplained. App pickers stay exact-only |
 | 2026-12-17 | Today card | New **Show Today card: Always / With events** (Settings → Widgets, default Always). With events = the card appears only while today has events left; hidden when the day is free or calendar access is missing (fades/expands in and out) |
 | 2026-12-17 | App open/close motion | Pixel-style motion **within what a third-party launcher may do**: open-from-icon request, home content shrink/fade on open, grow back on return, rise on unlock, sink before double-tap lock. Window-into-icon on close and power-button animation are out of reach without root/system signing (user asked; answered no) |
+| 2026-12-17 | Date header | The **chosen calendar stays big**; the other one's full date is added in small text at the right of the date line (header keeps its height). A switch hides it; **on by default**. The **year moves inline** after the big date, smaller and faint (rarely needed), instead of alone at the right |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -99,9 +100,11 @@ Only one translucent layer at a time: when search, settings or the setup guide i
 in proportion (Android 12+), as does the system wallpaper when that's the background. Controls inside a glass panel use a flat inset tint.
 
 ### Home page (single page, top → bottom)
-0. **Day & date** (full width): small uppercase weekday label (`TUESDAY`) over the date (`8 December`), year on the right
-   (`2026`), both on the date's baseline. Settings → Widgets → **Date: AD | BS** (default **AD**). BS shows `22 Mangsir` and
-   `2083 BS`; outside BS 2070–2090 it falls back to AD.
+0. **Day & date** (full width): small uppercase weekday label (`TUESDAY`) over the date with its **year inline, smaller and
+   faint** (`2 Poush` 28sp + `2083` 16sp). On the right of that line, on the same baseline, the **other calendar's full date** in
+   small text (`17 December 2026`, or `2 Poush 2083 BS` when AD is chosen). Settings → Widgets → **Date: AD | BS** (default
+   **AD**) and **Also show AD/BS date** (default on). With the other date off, a BS year reads `2083 BS`. Outside BS 2070–2090
+   BS falls back to AD (then no other date). On a narrow phone the small date ellipsizes; the big date never shrinks.
 1. **Glance cards**: three equal glass tiles. Each shows a small icon + label, one big value (digits large, units small) and a caption.
    Card labels are never cut off: a long label (`SCREEN TIME`, `KATHMANDU`) first drops its icon, then tightens, then shrinks.
    Screen time = sum of each app's foreground time (per activity, resumed → paused/stopped), Laminar itself excluded;
@@ -233,7 +236,7 @@ Dragging it only offers Remove (no app info / uninstall). Long-pressing empty ho
 - **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default).
 - **Search**: Web suggestions switch (off by default; footer says typed text goes to Google when on).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
-- **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Show Today card Always / With events (default Always, row hidden while Today is off); Today card events 3/5/8 (default 3).
+- **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Also show the other calendar's date (default on, hidden while Day & date is off); Show Today card Always / With events (default Always, row hidden while Today is off); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).
 - **Permissions**: "Run setup guide" + every permission with status and Allow.
 - **Code screen**: **Choose apps** (picker) + the gated apps listed with Remove.
