@@ -38,7 +38,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
 | `data/AppLimit.kt` | Daily open limit: `on(day)`, `pendingOn`, `change` (strict rules), encode/decode; pure, tested |
 | `data/AppPredictor.kt` | `AppOpen`, `rank(opens, now, zone)` for the Suggested row; pure, tested |
-| `system/Tiles.kt` | Quick Settings tiles (`AutoBrightnessTile`, `LockTile`), `LaminarTile.requestAdd`, `TileRequests` (Lock tile → disclosure on next resume) |
+| `system/Tiles.kt` | Quick Settings tiles (`AutoBrightnessTile`, `LockTile`), `LaminarTile.requestAdd`, `AddedTiles` (remembered from tile callbacks, prefs file `tiles`; Android can't be asked), `TileRequests` (Lock tile → disclosure on next resume) |
 | `system/GoogleWidget.kt` | `AppWidgetHost` for one widget, Google's search bar: `begin` (bind or ask) → `finish`, `info`, `createView`, `setSize`, `start`/`stop`. Id kept in `google_widget_id` (0 = plain bar). Listens only between onStart/onStop while in use (`vm.onScreen`) |
 | `system/GoogleSearch.kt` | Google app package, `isAvailable` (installed and enabled), `open` (search field → global search → app); needs the `<package>` entry in the manifest's `<queries>` |
 | `data/WeatherRepository.kt` | Open-Meteo current weather + today's high/low at coarse location (30 min cache) |
@@ -160,6 +160,10 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Tick for tiles already in Quick Settings (2027-01-01)**: compiles, unit tests and lint pass. On the Pixel 6a, both tiles, added
+  before this was tracked, were recorded as added soon after the panel was opened.
+  The owner confirmed it works.
+  Not confirmed separately: adding a tile from Settings, and Add coming back after removing one.
 - **Tiles, limits, suggestions, opens, media / recents / press fixes (2027-01-01)**: compiles, 75 unit tests (limits, predictor, open counting) and lint
   pass (0 errors). The owner tried the `.dev` copy on their Pixel 6a and reported it works. Not confirmed one by one: both tiles (add, tap, with and without their permission), no press while scrolling but a
   dip on tap, music card 2 min after a pause and at once after stop, a limit being reached (set 1), counts against Digital Wellbeing, the Suggested row,

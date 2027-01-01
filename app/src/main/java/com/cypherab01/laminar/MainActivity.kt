@@ -271,6 +271,7 @@ private fun LauncherRoot(
     val hiddenUnlocked by vm.hiddenUnlocked.collectAsStateWithLifecycle()
     val removed by vm.removed.collectAsStateWithLifecycle()
     val googleMissing by vm.googleMissing.collectAsStateWithLifecycle()
+    val addedTiles by vm.addedTiles.collectAsStateWithLifecycle()
     val blocked by vm.blocked.collectAsStateWithLifecycle()
     val suggested by vm.suggested.collectAsStateWithLifecycle()
     val opensToday by vm.opensToday.collectAsStateWithLifecycle()
@@ -434,6 +435,7 @@ private fun LauncherRoot(
                 visibleApps = visibleApps,
                 hiddenUnlocked = hiddenUnlocked,
                 opensToday = opensToday,
+                addedTiles = addedTiles,
                 dialerPackage = vm.dialerPackage,
                 actions = permissionActions,
                 callbacks = SettingsCallbacks(

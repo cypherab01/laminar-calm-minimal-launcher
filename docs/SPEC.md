@@ -278,7 +278,7 @@ Dragging it only offers Remove (no app info / uninstall). Long-pressing empty ho
 - **About**: "Source code" opens the GitHub repository (GPL-3.0) in the browser.
 - **Code screen**: **Choose apps** (picker) + the gated apps listed with Remove.
 - **App list**: Suggested apps (on), Opens today (on), Package names (off).
-- **Quick Settings tiles**: Auto-brightness and Lock screen, each with **Add** (Android 13+ asks to add it; before that a toast explains how). Auto-brightness needs Modify system
+- **Quick Settings tiles**: Auto-brightness and Lock screen, each with **Add**, or a tick once it's in the panel (Android 13+ asks to add it; before that a toast explains how). Auto-brightness needs Modify system
   settings (a tap opens that page if missing); Lock needs the accessibility service (if off, a tap opens Laminar's disclosure).
 - **Daily open limits**: **Choose apps** (picker; new ones start at 10 a day), then each app with `N opened today` and `N a day`; tap → 1/3/5/10/15/20/30/50 or no limit. A change that
   waits shows `20 from tomorrow`. Opening a limited app shows a toast (`YouTube: 4 of 10 opens today`); used up → a dialog (`Enough YouTube for today`) with only OK.

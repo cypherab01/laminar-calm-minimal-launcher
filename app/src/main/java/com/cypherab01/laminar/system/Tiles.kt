@@ -14,7 +14,12 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.annotation.DrawableRes
+import androidx.core.content.edit
 import com.cypherab01.laminar.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Laminar's tiles for Android's Quick Settings panel (next to Flashlight, Wi-Fi…). */
 enum class LaminarTile(val label: String, val service: Class<out TileService>, @param:DrawableRes val icon: Int) {
@@ -30,8 +35,40 @@ enum class LaminarTile(val label: String, val service: Class<out TileService>, @
         context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(
             ComponentName(context, service), label, Icon.createWithResource(context, icon), context.mainExecutor,
         ) { result ->
-            if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) toast("$label is already in Quick Settings")
+            when (result) {
+                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> {
+                    AddedTiles.set(context, this, true)
+                    toast("$label is already in Quick Settings")
+                }
+                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> AddedTiles.set(context, this, true)
+                // Declined, so it isn't there, whatever was remembered (e.g. from a restored backup).
+                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> AddedTiles.set(context, this, false)
+            }
         }
+    }
+}
+
+/**
+ * Which tiles are in the panel. Android has no way to ask, so it's remembered from what the tiles are told:
+ * added, removed, or shown (which also catches tiles added before this was tracked).
+ */
+object AddedTiles {
+    private var state: MutableStateFlow<Set<LaminarTile>>? = null
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("tiles", Context.MODE_PRIVATE)
+
+    @Synchronized
+    private fun state(context: Context): MutableStateFlow<Set<LaminarTile>> = state ?: MutableStateFlow(
+        LaminarTile.entries.filter { prefs(context).getBoolean(it.name, false) }.toSet(),
+    ).also { state = it }
+
+    fun flow(context: Context): StateFlow<Set<LaminarTile>> = state(context).asStateFlow()
+
+    fun set(context: Context, tile: LaminarTile, added: Boolean) {
+        val state = state(context)
+        if ((tile in state.value) == added) return
+        prefs(context).edit { putBoolean(tile.name, added) }
+        state.update { if (added) it + tile else it - tile }
     }
 }
 
@@ -58,7 +95,13 @@ class AutoBrightnessTile : TileService() {
     private fun isOn() = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) ==
         Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
 
-    override fun onStartListening() = show()
+    override fun onTileAdded() = AddedTiles.set(this, LaminarTile.AUTO_BRIGHTNESS, true)
+    override fun onTileRemoved() = AddedTiles.set(this, LaminarTile.AUTO_BRIGHTNESS, false)
+
+    override fun onStartListening() {
+        AddedTiles.set(this, LaminarTile.AUTO_BRIGHTNESS, true)
+        show()
+    }
 
     private fun show() {
         val tile = qsTile ?: return
@@ -81,7 +124,11 @@ class AutoBrightnessTile : TileService() {
 
 /** Locks the screen through the accessibility service, like double-tap on home (fingerprint keeps working). */
 class LockTile : TileService() {
+    override fun onTileAdded() = AddedTiles.set(this, LaminarTile.LOCK, true)
+    override fun onTileRemoved() = AddedTiles.set(this, LaminarTile.LOCK, false)
+
     override fun onStartListening() {
+        AddedTiles.set(this, LaminarTile.LOCK, true)
         val tile = qsTile ?: return
         tile.state = if (LockAccessibilityService.lockSupported) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE
         tile.updateTile()

@@ -183,6 +183,7 @@ fun SettingsScreen(
     /** False: hidden apps aren't named anywhere on this screen. */
     hiddenUnlocked: Boolean,
     opensToday: Map<String, Int>,
+    addedTiles: Set<LaminarTile>,
     /** Never offered a limit. */
     dialerPackage: String?,
     actions: PermissionActions,
@@ -340,7 +341,8 @@ fun SettingsScreen(
                 LaminarTile.entries.forEachIndexed { i, tile ->
                     if (i > 0) Divider(colors)
                     SettingRow(tile.label, null, onClick = { callbacks.onAddTile(tile) }) {
-                        Text("Add", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                        if (tile in addedTiles) Icon(Icons.Outlined.CheckCircle, "Added", tint = colors.accent)
+                        else Text("Add", color = colors.accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

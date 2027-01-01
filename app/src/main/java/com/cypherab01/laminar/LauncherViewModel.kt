@@ -39,6 +39,7 @@ import com.cypherab01.laminar.data.WeatherState
 import com.cypherab01.laminar.system.DeviceStatusRepository
 import com.cypherab01.laminar.system.GoogleSearch
 import com.cypherab01.laminar.system.GoogleWidget
+import com.cypherab01.laminar.system.AddedTiles
 import com.cypherab01.laminar.system.LaminarTile
 import com.cypherab01.laminar.system.LockAccessibilityService
 import com.cypherab01.laminar.system.MediaRepository
@@ -458,6 +459,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setSuggestApps(on: Boolean) { prefs.setSuggestApps(on); if (on) refresh() }
     fun setShowOpens(on: Boolean) = prefs.setShowOpens(on)
     fun setShowPackageNames(on: Boolean) = prefs.setShowPackageNames(on)
+    val addedTiles = AddedTiles.flow(ctx)
     fun addTile(tile: LaminarTile) = tile.requestAdd(ctx)
     fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
 
