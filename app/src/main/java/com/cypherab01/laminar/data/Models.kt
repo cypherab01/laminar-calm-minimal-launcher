@@ -212,6 +212,8 @@ data class LauncherSettings(
     val hiddenWidgets: Set<HomeWidget>,
     /** Package names that show the code screen before launching. */
     val gatedPackages: Set<String>,
+    /** Apps kept out of the app list, search, home and dock; opened from Settings → Hidden apps. */
+    val hiddenApps: Set<AppKey> = emptySet(),
     val clockZoneId: String,
     val clockLabel: String,
     /** False until the dock has been filled with default apps once. */

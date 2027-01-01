@@ -30,9 +30,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | Path | What |
 |---|---|
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
-| `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps`, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
+| `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps` = all, `visibleApps` = without hidden, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
 | `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `BackgroundStyle` (presets) + `Background` (`Preset`/`Generated(index)`, ids `gen:<n>`, `PRESETS`, `daily(epochDay)`), `GENERATED_COUNT`, `MAX_RECENT_BACKGROUNDS`, `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`, `DEFAULT_HOME_COLUMNS`/`HOME_COLUMN_CHOICES` + `reflowCells` (cell numbers depend on the column count), `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
-| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `web_suggestions` (default false), `background` (`Background.id`; every write goes through `putBackground`, which also pushes it to `recent_backgrounds`, `|`-joined ids, max 20), `daily_background` + `daily_background_day` (`applyDailyBackground`), `set_as_wallpaper` + `wallpaper_applied` (`id|dark` last written), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
+| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, `hidden_apps` (encoded `AppKey` set; `setHiddenApps` also clears them from home/dock), clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `web_suggestions` (default false), `background` (`Background.id`; every write goes through `putBackground`, which also pushes it to `recent_backgrounds`, `|`-joined ids, max 20), `daily_background` + `daily_background_day` (`applyDailyBackground`), `set_as_wallpaper` + `wallpaper_applied` (`id|dark` last written), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents`. The maths is the pure `UsageCalculator.summarize` (unit-tested in `UsageCalculatorTest`): per-activity RESUMED→PAUSED/STOPPED intervals, 6h look-back clipped to midnight, screen off / keyguard / shutdown close open intervals; unlocks = KEYGUARD_HIDDEN since midnight (screen-ons without a lock screen) |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
@@ -114,9 +114,14 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - **Laminar Settings entry**: `AppRepository` keeps Laminar's own launcher activity (main profile) as an `AppEntry` with `isSettings = true`
   and label `SETTINGS_LABEL`, appended after the sorted list; `buildAzRows` puts it last after `AzRow.Divider`; `vm.launch` opens Settings
   for it; drag targets offer it only Remove; the code-gate picker leaves it out.
-- **Choosing apps at once**: `ui/AppPicker.kt` (`AppPickerDialog` + `HomeAppsPicker` / `DockAppsPicker` / `CodeGatePicker`,
+- **Choosing apps at once**: `ui/AppPicker.kt` (`AppPickerDialog` + `HomeAppsPicker` / `DockAppsPicker` / `CodeGatePicker` / `HiddenAppsPicker`,
   `homeAppCapacity`). Applying is pure: `applyHomeSelection` → `reselectCells` (tested in `SelectionTest`), `applyDockSelection`.
   Used by Settings → Home and the setup guide's **Your apps** step (`AppsStep` in `OnboardingScreen.kt`).
+- **Hidden apps**: anything that lists apps for the user to browse or place takes `vm.visibleApps`, never `vm.apps`. `apps` stays complete
+  for resolving slots (`appsByKey`), the code-gate picker and Settings → Hidden apps.
+  Lock: `vm.hiddenUnlocked` (in memory only; cleared by `lockHidden()` when the overlay isn't SETTINGS and in `MainActivity.onStop`),
+  set only after `confirmOwnerIntent()` (`KeyguardManager.createConfirmDeviceCredentialIntent`, launched for a result) returns OK, or when
+  the phone has no screen lock. `SettingsScreen` must not name a hidden app while it's false (see `secretGated`).
 - **Defaults by role**: `AppRepository.defaultDock` / `defaultHomeApps` / `defaultHome` resolve each slot to the phone's default
   handler for an intent (or a package fallback list). The VM writes the default home only on a fresh install
   (`!homeInitialized && !onboarded`).
@@ -147,6 +152,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Hidden apps (2027-01-01)**: compiles, unit tests (66) and lint pass (0 errors), also with the lock; no unit test covers hiding or the lock. The owner
+  tried the `.dev` copy on their Pixel 6a (Android 17) and reported it works. Steps given to them covered: hide an app that's on home and in the dock (gone from both, the A–Z list and search), open it from Settings → Hidden
+  apps (also a code-gated one), Unhide (back in search), and that hidden apps survive a restart.
+  Lock: fingerprint and PIN both unlock, Cancel stays locked, the section stays open after the prompt closes (the prompt may stop
+  Laminar first), and it locks again after closing Settings, pressing Home and screen off; a phone with no screen lock opens it directly.
 - **1.2.0 release build (2026-12-17)**: signed R8 release tried as a side-by-side `.rtest` copy on the owner's Pixel (dark mode):
   setup skip, home, Settings, All backgrounds, Patterned chip, picking `No. 9`, Back, Recent updating. No crashes (`logcat -b crash`
   empty). Gallery page also checked in the debug build. APK 1.9 MB.

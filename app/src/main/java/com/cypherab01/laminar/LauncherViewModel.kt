@@ -1,6 +1,7 @@
 package com.cypherab01.laminar
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -51,6 +52,8 @@ import com.cypherab01.laminar.system.LaunchOrigin
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -87,8 +90,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val quickActions = QuickActions(ctx, onNeedAccessibility = { showAccessibilityDisclosure() })
     val deviceStatusRepo = DeviceStatusRepository(ctx)
 
+    /** Every launchable app, hidden ones included. Lists the user browses use [visibleApps]. */
     val apps: StateFlow<List<AppEntry>> = appRepo.apps
     val settings = prefs.settings
+
+    /** [apps] without the hidden ones: search, the A–Z list and the home/dock pickers. */
+    val visibleApps: StateFlow<List<AppEntry>> =
+        combine(apps, settings.map { it.hiddenApps }.distinctUntilChanged()) { list, hidden ->
+            if (hidden.isEmpty()) list else list.filter { it.key !in hidden }
+        }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val media = mediaRepo.media
     val actionStates = quickActions.states
     val deviceStatus = deviceStatusRepo.status
@@ -99,7 +111,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     /** A–Z rows (letter headers + apps) for the search screen; built off the main thread. */
-    val azRows: StateFlow<List<AzRow>> = apps.map(::buildAzRows)
+    val azRows: StateFlow<List<AzRow>> = visibleApps.map(::buildAzRows)
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -122,6 +134,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val _overlay = MutableStateFlow(Overlay.NONE)
     val overlay = _overlay.asStateFlow()
 
+    /** Settings → Hidden apps was unlocked; lasts until Settings closes or Laminar leaves the screen. */
+    private val _hiddenUnlocked = MutableStateFlow(false)
+    val hiddenUnlocked = _hiddenUnlocked.asStateFlow()
+
     /** Accessibility prominent disclosure dialog is showing (Play policy: shown before the settings page). */
     private val _accessibilityDisclosure = MutableStateFlow(false)
     val accessibilityDisclosure = _accessibilityDisclosure.asStateFlow()
@@ -143,6 +159,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val gated = _gated.asStateFlow()
 
     init {
+        viewModelScope.launch { overlay.collect { if (it != Overlay.SETTINGS) lockHidden() } }
         // "Change every day": a new background at midnight while home stays open (resume covers the rest).
         viewModelScope.launch {
             while (true) {
@@ -303,6 +320,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setGated(packageName: String, gated: Boolean) = prefs.setGated(packageName, gated)
     fun setGatedPackages(packages: Set<String>) = prefs.setGatedPackages(packages)
+    /**
+     * The phone's own "confirm it's you" screen (fingerprint, face, PIN, pattern or password), for a
+     * result. Null when the phone has no screen lock, so there's nothing to ask for.
+     */
+    @Suppress("DEPRECATION") // BiometricPrompt needs API 29+ for the PIN fallback; this covers minSdk 26 too.
+    fun confirmOwnerIntent(): Intent? = ctx.getSystemService(KeyguardManager::class.java)
+        ?.createConfirmDeviceCredentialIntent("Hidden apps", "Confirm it's you to see them")
+
+    fun unlockHidden() { if (_overlay.value == Overlay.SETTINGS) _hiddenUnlocked.value = true }
+    fun lockHidden() { _hiddenUnlocked.value = false }
+
+    fun setHiddenApps(keys: Set<AppKey>) {
+        _removed.value = null // an undo could put a now hidden app back on home
+        prefs.setHiddenApps(keys)
+    }
     fun chooseHomeApps(selected: List<Slot.App>, cellCount: Int) = prefs.chooseHomeApps(selected, cellCount)
     fun chooseDockApps(selected: List<Slot.App>) = prefs.chooseDockApps(selected)
     fun setClock(zoneId: String, label: String) = prefs.setClock(zoneId, label)

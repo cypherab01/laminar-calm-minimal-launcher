@@ -192,6 +192,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         hidden = true
+        vm.lockHidden()
         vm.mediaRepo.stop()
         vm.deviceStatusRepo.stop()
         super.onStop()
@@ -229,12 +230,14 @@ private fun LauncherRoot(
     val overlay by vm.overlay.collectAsStateWithLifecycle()
     val gated by vm.gated.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
+    val visibleApps by vm.visibleApps.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val appsByKey by vm.appsByKey.collectAsStateWithLifecycle()
     val actionStates by vm.actionStates.collectAsStateWithLifecycle()
     val usageByPackage by vm.usageByPackage.collectAsStateWithLifecycle()
     val accessibilityDisclosure by vm.accessibilityDisclosure.collectAsStateWithLifecycle()
+    val hiddenUnlocked by vm.hiddenUnlocked.collectAsStateWithLifecycle()
     val removed by vm.removed.collectAsStateWithLifecycle()
     val uninstallAsk by vm.uninstallAsk.collectAsStateWithLifecycle()
 
@@ -302,6 +305,14 @@ private fun LauncherRoot(
             Unit
         }
     }
+    // Hidden apps: the phone's own fingerprint / PIN screen. Anything but a confirmed result stays locked.
+    val confirmOwner = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) vm.unlockHidden()
+    }
+    val requestUnlockHidden: () -> Unit = {
+        val intent = vm.confirmOwnerIntent()
+        if (intent == null) vm.unlockHidden() else runCatching { confirmOwner.launch(intent) }
+    }
     val requestCalendar = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) }
     val requestLocation = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
     val permissionActions = remember {
@@ -356,7 +367,7 @@ private fun LauncherRoot(
         SearchOverlay(
             visible = overlay == Overlay.SEARCH,
             reveal = reveal,
-            apps = apps,
+            apps = visibleApps,
             azRows = azRows,
             usageMs = usageByPackage,
             drag = drag,
@@ -373,6 +384,8 @@ private fun LauncherRoot(
                 settings = settings,
                 permissions = permissions,
                 apps = apps,
+                visibleApps = visibleApps,
+                hiddenUnlocked = hiddenUnlocked,
                 actions = permissionActions,
                 callbacks = SettingsCallbacks(
                     onSetClock = vm::setClock,
@@ -394,6 +407,9 @@ private fun LauncherRoot(
                     onSetHomeColumns = { vm.setHomeColumns(it) },
                     onUngate = { vm.setGated(it, false) },
                     onSetGated = vm::setGatedPackages,
+                    onSetHidden = vm::setHiddenApps,
+                    onUnlockHidden = requestUnlockHidden,
+                    onLaunch = vm::launch,
                     onChooseHome = { vm.chooseHomeApps(it, drag.homeCellCount) },
                     onChooseDock = vm::chooseDockApps,
                     onRunSetup = {
@@ -425,7 +441,7 @@ private fun LauncherRoot(
                 status = permissions,
                 actions = permissionActions,
                 settings = settings,
-                apps = apps,
+                apps = visibleApps,
                 homeCellCount = drag.homeCellCount,
                 onChooseHome = { vm.chooseHomeApps(it, drag.homeCellCount) },
                 onChooseDock = vm::chooseDockApps,

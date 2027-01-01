@@ -7,6 +7,10 @@ are only in the git history.
 Collected for the next release. **Nothing ships until the owner says to release**; then this block becomes the version's
 entry, the GitHub release text and (shortened) the Play notes. See `docs/RELEASE.md` → *Cutting a release*.
 
+- **Hidden apps.** Settings → Hidden apps: tick apps to keep them out of home, the dock, the app list and search. They stay
+  listed in that section, where a tap opens one and **Unhide** brings it back to the app list. The section opens with the phone's own
+  fingerprint or PIN and locks again when you leave it. Android's settings and recents still show hidden apps.
+
 ## 1.2.0 — 2026-12-17
 - Repo clean-up for the public GitHub: removed the early UI sketch and stopped tracking IDE state, release output and caches.
 - **Open source.** Laminar is now GPL-3.0; Settings → About → Source code opens the GitHub repository. New README.

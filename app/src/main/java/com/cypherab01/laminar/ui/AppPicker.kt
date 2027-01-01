@@ -215,3 +215,19 @@ fun CodeGatePicker(settings: LauncherSettings, apps: List<AppEntry>, onDone: (Se
         onDismiss = onDismiss,
     )
 }
+
+@Composable
+fun HiddenAppsPicker(settings: LauncherSettings, apps: List<AppEntry>, onDone: (Set<AppKey>) -> Unit, onDismiss: () -> Unit) {
+    val choices = apps.filter { !it.isSettings }
+    val installed = choices.filter { it.key in settings.hiddenApps }.map { it.key }
+    AppPickerDialog(
+        title = "Hidden apps",
+        note = "Ticked apps leave home, the dock, the app list and search.",
+        apps = choices,
+        initial = installed,
+        max = null,
+        // Hidden apps that aren't available right now (work profile off, uninstalled) stay hidden.
+        onDone = { keys -> onDone(settings.hiddenApps - installed.toSet() + keys) },
+        onDismiss = onDismiss,
+    )
+}

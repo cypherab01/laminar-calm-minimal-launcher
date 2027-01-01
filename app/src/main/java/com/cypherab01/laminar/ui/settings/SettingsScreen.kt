@@ -47,6 +47,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +89,7 @@ import com.cypherab01.laminar.system.ActionStates
 import com.cypherab01.laminar.ui.AppIcon
 import com.cypherab01.laminar.ui.CodeGatePicker
 import com.cypherab01.laminar.ui.DockAppsPicker
+import com.cypherab01.laminar.ui.HiddenAppsPicker
 import com.cypherab01.laminar.ui.HomeAppsPicker
 import com.cypherab01.laminar.ui.DialogRow
 import com.cypherab01.laminar.ui.LaminarDialog
@@ -142,6 +144,11 @@ class SettingsCallbacks(
     val onSetHomeColumns: (Int) -> Unit,
     val onUngate: (String) -> Unit,
     val onSetGated: (Set<String>) -> Unit,
+    val onSetHidden: (Set<AppKey>) -> Unit,
+    /** Asks for the phone's fingerprint / PIN, then shows the Hidden apps section. */
+    val onUnlockHidden: () -> Unit,
+    /** Opens an app from the Hidden apps section. */
+    val onLaunch: (AppEntry) -> Unit,
     /** Home apps chosen at once (Settings → Home apps). */
     val onChooseHome: (List<Slot.App>) -> Unit,
     val onChooseDock: (List<Slot.App>) -> Unit,
@@ -154,7 +161,12 @@ class SettingsCallbacks(
 fun SettingsScreen(
     settings: LauncherSettings,
     permissions: PermissionStatus,
+    /** Every app, hidden ones included. */
     apps: List<AppEntry>,
+    /** Without hidden apps: what home and the dock can be filled with. */
+    visibleApps: List<AppEntry>,
+    /** False: hidden apps aren't named anywhere on this screen. */
+    hiddenUnlocked: Boolean,
     actions: PermissionActions,
     callbacks: SettingsCallbacks,
     /** Home cells visible on this screen (limits how many home apps can be chosen). */
@@ -163,9 +175,19 @@ fun SettingsScreen(
     val colors = LocalLaminarColors.current
     var pickingClock by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<String?>(null) }
-    val gatedApps = remember(settings.gatedPackages, apps) {
-        settings.gatedPackages.map { pkg -> pkg to apps.firstOrNull { it.packageName == pkg } }
+    // While locked, code-gated apps that are hidden are left out here too, but keep their gate.
+    val secretGated = remember(settings.gatedPackages, settings.hiddenApps, visibleApps, hiddenUnlocked) {
+        if (hiddenUnlocked) emptySet() else {
+            val visible = visibleApps.map { it.packageName }.toSet()
+            settings.hiddenApps.map { it.component.packageName }.filter { it in settings.gatedPackages && it !in visible }.toSet()
+        }
     }
+    val gatedApps = remember(settings.gatedPackages, secretGated, apps) {
+        (settings.gatedPackages - secretGated).map { pkg -> pkg to apps.firstOrNull { it.packageName == pkg } }
+    }
+    val hiddenApps = remember(settings.hiddenApps, apps) { apps.filter { it.key in settings.hiddenApps } }
+    // Locked again (screen off, app left): don't bring the picker back on the next unlock.
+    LaunchedEffect(hiddenUnlocked) { if (!hiddenUnlocked && picking == "hidden") picking = null }
     val missing = PERMISSION_STEPS.count { !it.granted(permissions) }
     var browsingBackgrounds by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -378,6 +400,38 @@ fun SettingsScreen(
         }
 
         item {
+            Group("Hidden apps", "Kept out of home, the dock, the app list and search. Opens with your phone's fingerprint or PIN " +
+                "(if it has a screen lock). Android's own settings and recents still show these apps.") {
+                if (!hiddenUnlocked) {
+                    SettingRow("Show hidden apps", "Locked", icon = Icons.Outlined.Lock, onClick = callbacks.onUnlockHidden) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                    }
+                    return@Group
+                }
+                SettingRow("Choose apps", if (hiddenApps.isEmpty()) "None yet" else "${hiddenApps.size} hidden. Tap one to open it",
+                    onClick = { picking = "hidden" }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                }
+                hiddenApps.forEach { app ->
+                    Divider(colors)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { callbacks.onLaunch(app) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIcon(app, 30.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(app.label, color = colors.content, fontSize = 16.sp, modifier = Modifier.weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Unhide", color = colors.accent, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clip(Radii.pill)
+                                .clickable { callbacks.onSetHidden(settings.hiddenApps - app.key) }.padding(8.dp))
+                    }
+                }
+            }
+        }
+
+        item {
             val uri = LocalUriHandler.current
             Group("About", "Laminar is free software under the GPL-3.0 license.") {
                 SettingRow("Source code", "Open source on GitHub: read it, report issues, contribute", onClick = {
@@ -400,12 +454,14 @@ fun SettingsScreen(
     }
 
     when (picking) {
-        "home" -> HomeAppsPicker(settings, apps, homeCellCount,
+        "home" -> HomeAppsPicker(settings, visibleApps, homeCellCount,
             onDone = { callbacks.onChooseHome(it); picking = null }, onDismiss = { picking = null })
-        "dock" -> DockAppsPicker(settings, apps,
+        "dock" -> DockAppsPicker(settings, visibleApps,
             onDone = { callbacks.onChooseDock(it); picking = null }, onDismiss = { picking = null })
-        "gate" -> CodeGatePicker(settings, apps,
-            onDone = { callbacks.onSetGated(it); picking = null }, onDismiss = { picking = null })
+        "gate" -> CodeGatePicker(settings, if (hiddenUnlocked) apps else visibleApps,
+            onDone = { callbacks.onSetGated(it + secretGated); picking = null }, onDismiss = { picking = null })
+        "hidden" -> if (hiddenUnlocked) HiddenAppsPicker(settings, apps,
+            onDone = { callbacks.onSetHidden(it); picking = null }, onDismiss = { picking = null })
     }
 
     if (pickingClock) {

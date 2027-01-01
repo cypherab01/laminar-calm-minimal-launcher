@@ -6,9 +6,10 @@ language, so keep each block under that. Newest first. Live on Play: **1.1.0** (
 Keep this in step with `CHANGELOG.md`: every user-facing change adds a line to **Next release**; when a release ships,
 retitle that block with its version and date and start a new empty **Next release** above it.
 
-## Next release (not on Play yet) · 0 / 500 characters
+## Next release (not on Play yet) · 111 / 500 characters
 
 ```text
+• Hide apps: Settings → Hidden apps keeps them out of home, the dock and search, behind your fingerprint or PIN
 ```
 
 ## 1.2.0 (code 120) · 490 / 500 characters

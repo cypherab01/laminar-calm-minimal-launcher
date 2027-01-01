@@ -24,6 +24,7 @@ class Prefs(context: Context) {
         hiddenWidgets = sp.getStringSet(KEY_HIDDEN_WIDGETS, emptySet())!!
             .mapNotNull { id -> HomeWidget.entries.firstOrNull { it.id == id } }.toSet(),
         gatedPackages = sp.getStringSet(KEY_GATED, emptySet())!!.toSet(),
+        hiddenApps = sp.getStringSet(KEY_HIDDEN_APPS, emptySet())!!.mapNotNull(AppKey::decode).toSet(),
         clockZoneId = sp.getString(KEY_CLOCK_ZONE, DEFAULT_ZONE)!!,
         clockLabel = sp.getString(KEY_CLOCK_LABEL, DEFAULT_LABEL)!!,
         dockInitialized = sp.contains(KEY_DOCK_ITEMS) || sp.contains(KEY_OLD_DOCK),
@@ -213,6 +214,16 @@ class Prefs(context: Context) {
     /** Sets every code-gated app at once (Settings → Code screen → Choose apps). */
     fun setGatedPackages(packages: Set<String>) = update { putStringSet(KEY_GATED, packages) }
 
+    /** Sets every hidden app at once. Hidden apps also leave home and the dock (one write). */
+    fun setHiddenApps(keys: Set<AppKey>) = update {
+        val s = _settings.value
+        fun hidden(slot: Slot) = slot is Slot.App && slot.key in keys
+        putStringSet(KEY_HIDDEN_APPS, keys.map { it.encode() }.toSet())
+        // Only touch a layout that changes: writing it marks it as set up, which would skip the first-run defaults.
+        if (s.homeItems.any(::hidden)) putHome(s.homeCells.filterValues { !hidden(it) })
+        if (s.dock.any(::hidden)) putDock(s.dock.filterNot(::hidden))
+    }
+
     fun setClock(zoneId: String, label: String) = update {
         putString(KEY_CLOCK_ZONE, zoneId)
         putString(KEY_CLOCK_LABEL, label)
@@ -303,6 +314,7 @@ class Prefs(context: Context) {
         private const val KEY_OLD_DOCK_COUNT = "count_dock"
         private const val KEY_OLD_HOME_APPS = "home_apps"
         private const val KEY_HIDDEN_WIDGETS = "hidden_widgets"
+        private const val KEY_HIDDEN_APPS = "hidden_apps"
         private const val KEY_GATED = "gated_packages"
         private const val KEY_CLOCK_ZONE = "clock_zone"
         private const val KEY_CLOCK_LABEL = "clock_label"

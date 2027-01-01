@@ -85,6 +85,8 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-17 | Phone wallpaper | **Also set as phone wallpaper** (off by default) writes the current background (light or dark variant, as shown) to **both home and lock screen** (`WallpaperManager.setBitmap`, `SET_WALLPAPER`), so Material You colours follow it. Written 0.8 s after the last change and only when it differs from the last one written. Hidden while Wallpaper is the background (unless daily is on). Owner not asked about home-only vs home+lock: chose both for one consistent look |
 | 2026-12-17 | Background picker (v2) | Endless grid dropped after owner feedback (too many near-identical choices, numbers mean nothing). Now: **Recent** row (last **20** used, newest first, incl. daily and Surprise picks) + **All backgrounds** full page: chips **All/Warm/Cool/Green/Mono/Patterned**, 3-wide **phone-shaped tiles**, presets + only **40 clearly different** generated ones (greedy pick by hue/scheme/pattern/muted distance; indices baked in code). Surprise me and daily still use all 100,000 |
 | 2026-12-17 | Switches | Off state: track `content` 16 % (dark) / 10 % (light), thumb `content` 70 / 55 %, outline 45 / 35 %. Was white on translucent white and nearly invisible |
+| 2027-01-01 | Hidden apps | Settings → **Hidden apps**: ticked apps leave home, dock, the A–Z list, search and the home/dock pickers; opened or unhidden from that section. Per app **and profile** (a work copy is separate). Unhiding doesn't put an app back on home or the dock. Owner asked only for "the app hide section"; these details are defaults chosen for it |
+| 2027-01-01 | Hidden apps lock | Owner: **add a lock**. The section opens with the **phone's own** fingerprint / face / PIN screen (no separate Laminar PIN to forget), always on, no switch. Locks again when Settings closes or Laminar leaves the screen. A phone without a screen lock opens it without asking |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -224,12 +226,13 @@ A window shrinking back into its icon on close, and power-button animations, nee
 - **Swipe down** on search (on the A–Z list once it's at the top, on the results, or anywhere else) pushes it down with the finger, keyboard included. Release / flick decides like opening.
 
 ### Choosing several apps at once (picker)
-One dialog for home apps, dock apps and code-gated apps: search field, chosen apps listed first, then A–Z, a checkbox each and a
+One dialog for home apps, dock apps, code-gated apps and hidden apps: search field, chosen apps listed first, then A–Z, a checkbox each and a
 `n / max` count; unchosen rows grey out at the limit. **Done** applies everything at once, **Cancel** changes nothing.
 - **Home apps**: limit = visible home cells minus widget buttons (never below what's placed). Apps still chosen keep their cells,
   unticked ones leave, new ones fill free cells from the bottom-left. Widget buttons are untouched.
 - **Dock apps**: up to 6 (minus widget buttons in the dock), in the order ticked; reorder by dragging.
 - **Code screen**: any number; Laminar Settings isn't offered.
+- **Hidden apps**: any number; Laminar Settings isn't offered.
 
 ### Widget buttons available
 | Action | Implementation |
@@ -257,6 +260,10 @@ Dragging it only offers Remove (no app info / uninstall). Long-pressing empty ho
 - **Permissions**: "Run setup guide" + every permission with status and Allow.
 - **About**: "Source code" opens the GitHub repository (GPL-3.0) in the browser.
 - **Code screen**: **Choose apps** (picker) + the gated apps listed with Remove.
+- **Hidden apps**: locked at first: one row, **Show hidden apps**, which asks for the phone's fingerprint / PIN (every time, even with nothing hidden, so it doesn't tell). Unlocked until
+  Settings closes, an app opens or Laminar leaves the screen: **Choose apps** (picker, `N hidden`) + the hidden apps listed: tap opens one (through the code screen if it's gated), **Unhide** brings it back to the app list and search.
+  Hiding takes the app off home and the dock. While locked, hidden apps are also left out of the Code screen section and its picker (they keep
+  their code). Android's settings and recents still show them, and they open normally from there.
 
 ### First-run setup guide
 Welcome → one card per missing permission (why it's needed, **Allow** / **Not now**) → **Your apps** → "You're all set".
@@ -295,7 +302,8 @@ notification listener (service), accessibility (service).
 - Fast-scroll letter index on the A–Z search list.
 - More glance cards: steps, next event, data usage.
 - Code gate everywhere (accessibility foreground detection), per-app daily limits.
-- Hidden apps, app renaming, icon packs.
+- App renaming, icon packs.
+- Hidden apps extras: a "Hide" drag target.
 - Notification dots on home/dock apps.
 - More actions: Bluetooth, DND, hotspot, screenshot, alarm.
 - Weather details/forecast, units; multiple world clocks.
