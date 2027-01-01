@@ -87,6 +87,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2026-12-17 | Switches | Off state: track `content` 16 % (dark) / 10 % (light), thumb `content` 70 / 55 %, outline 45 / 35 %. Was white on translucent white and nearly invisible |
 | 2027-01-01 | Hidden apps | Settings → **Hidden apps**: ticked apps leave home, dock, the A–Z list, search and the home/dock pickers; opened or unhidden from that section. Per app **and profile** (a work copy is separate). Unhiding doesn't put an app back on home or the dock. Owner asked only for "the app hide section"; these details are defaults chosen for it |
 | 2027-01-01 | Hidden apps lock | Owner: **add a lock**. The section opens with the **phone's own** fingerprint / face / PIN screen (no separate Laminar PIN to forget), always on, no switch. Locks again when Settings closes or Laminar leaves the screen. A phone without a screen lock opens it without asking |
+| 2027-01-01 | Web search | Owner: **dropped from app search** (the "Search the web" row and the Google suggestions setting); swipe-up search finds apps only. Replaced by an optional **Google search bar just above the dock** that opens the Google app, switched on/off in Settings. Google app missing → an alert when switching on. Chosen for it: off by default, Laminar's own glass bar rather than Google's widget, and the same alert if the app goes missing later and the bar is tapped |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -187,6 +188,9 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
 
 Every widget (Day & Nepali date, Glance cards, Today, Media) can be switched off in Settings → Widgets.
 Anything tappable shrinks slightly with a spring while pressed (no ripple).
+**Google search bar** (Settings → Home, off by default): a glass pill with the Google app's icon and `Search Google`, just above the dock.
+Tapping it opens the Google app's search field (falls back to its global search, then the app itself); typing happens there. If the Google app
+is code-gated, the code screen comes first and then the app opens. If it's missing or disabled, tapping shows the same alert as the switch.
 **Home motion** (Pixel-style, only Laminar's own content moves; the background stays): opening an app → home shrinks to 0.92 and
 fades behind the opening window; coming back from an app → it grows back in; unlocking straight to home → it rises in as the lock
 screen leaves; double-tap to lock → it sinks and fades, then the screen goes off. The opening window is asked to grow out of the
@@ -212,11 +216,7 @@ A window shrinking back into its icon on close, and power-button animations, nee
   (`yuotube` → YouTube, `calcualtor` → Calculator). If nothing matches exactly, the best forgiving match is pre-selected like any top result.
 - Matched letters are **bold** in each result, so it's visible why an app is listed.
 - The top result is **pre-selected** (highlighted, ↵ icon); **Enter opens it** without tapping. Typing `you` then Enter opens YouTube.
-- Bottom-up above the field: app results (best nearest the field), then **Search the web for "…"**; no app match → that row is
-  pre-selected and Enter does it.
-- **Web suggestions** (Settings → Search, **off by default**): up to 4 Google suggestions above the web row, asked ~180 ms after typing
-  pauses (2+ letters); tap one to search the web for it. When on, the typed text (and the phone's language) goes to
-  `suggestqueries.google.com`, nothing else; answers are cached for the session.
+- Apps only. No match → `No apps found`, and Enter does nothing. (Web search moved to the Google search bar on home.)
 - Empty query → **every app A–Z** in a scrolling glass list with letter headers (`#` group last).
 - Long-press + drag any row onto the home grid or dock.
 - Long-press a result → drag it (home, dock, App info, Uninstall). Tap outside / Back / **Close** closes; with text typed the button reads **Clear** and empties the field.
@@ -252,8 +252,7 @@ Opened from search, search closes first (keyboard down) just like a normal launc
 Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
 Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
 - **Background**: Recent row (last 20); All backgrounds (full page: chips + 3-wide phone tiles, presets + 40 distinct generated); Surprise me; Change every day (default off); Also set as phone wallpaper (default off).
-- **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default).
-- **Search**: Web suggestions switch (off by default; footer says typed text goes to Google when on).
+- **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default), **Google search bar** (off by default; without the Google app, switching it on shows `Google app not installed` and it stays off).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
 - **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Also show the other calendar's date (default on, hidden while Day & date is off); Show Today card Always / With events (default Always, row hidden while Today is off); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).

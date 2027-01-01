@@ -241,8 +241,8 @@ data class LauncherSettings(
     val showOtherDate: Boolean = true,
     /** Names under the icons on the home grid. On by default since 2026-12-14. */
     val showLabels: Boolean,
-    /** Google search suggestions under the search results. Off by default (sends typed text to Google). */
-    val webSuggestions: Boolean = false,
+    /** Search bar above the dock that opens the Google app's search. Off by default. */
+    val googleSearchBar: Boolean = false,
 ) {
     val homeItems: Collection<Slot> get() = homeCells.values
     fun contains(zone: Zone, item: Slot): Boolean = if (zone == Zone.HOME) item in homeCells.values else item in dock

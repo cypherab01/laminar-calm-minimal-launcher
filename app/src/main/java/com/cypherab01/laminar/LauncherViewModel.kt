@@ -25,13 +25,13 @@ import com.cypherab01.laminar.data.HomeWidget
 import com.cypherab01.laminar.data.Prefs
 import com.cypherab01.laminar.data.QuickAction
 import com.cypherab01.laminar.data.Slot
-import com.cypherab01.laminar.data.SuggestionRepository
 import com.cypherab01.laminar.data.Zone
 import com.cypherab01.laminar.data.UsageRepository
 import com.cypherab01.laminar.data.UsageSummary
 import com.cypherab01.laminar.data.WeatherRepository
 import com.cypherab01.laminar.data.WeatherState
 import com.cypherab01.laminar.system.DeviceStatusRepository
+import com.cypherab01.laminar.system.GoogleSearch
 import com.cypherab01.laminar.system.LockAccessibilityService
 import com.cypherab01.laminar.system.MediaRepository
 import com.cypherab01.laminar.system.QuickActions
@@ -85,7 +85,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val usageRepo = UsageRepository(ctx)
     private val calendarRepo = CalendarRepository(ctx)
     private val weatherRepo = WeatherRepository(ctx, prefs)
-    private val suggestionRepo = SuggestionRepository()
     val mediaRepo = MediaRepository(ctx)
     val quickActions = QuickActions(ctx, onNeedAccessibility = { showAccessibilityDisclosure() })
     val deviceStatusRepo = DeviceStatusRepository(ctx)
@@ -118,7 +117,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val _usage = MutableStateFlow<UsageSummary?>(null)
     val usage = _usage.asStateFlow()
 
-    /** Minutes per package today; used to rank search ties and suggest apps. */
+    /** Minutes per package today; used to rank search ties. */
     val usageByPackage: StateFlow<Map<String, Long>> = _usage.map { it?.perPackageMs ?: emptyMap() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
@@ -145,6 +144,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Last item dragged onto Remove, offered for undo for a few seconds (null = no toast). */
     private val _removed = MutableStateFlow<RemovedItem?>(null)
     val removed = _removed.asStateFlow()
+
+    /** "Google app not installed" alert is showing (search bar switched on or tapped without it). */
+    private val _googleMissing = MutableStateFlow(false)
+    val googleMissing = _googleMissing.asStateFlow()
 
     /** App dropped on Uninstall, waiting for the confirm dialog. */
     private val _uninstallAsk = MutableStateFlow<AppEntry?>(null)
@@ -369,11 +372,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
     fun setShowOtherDate(show: Boolean) = prefs.setShowOtherDate(show)
     fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
-    fun setWebSuggestions(on: Boolean) = prefs.setWebSuggestions(on)
 
-    /** Web suggestions for [query]; empty unless the user turned them on. */
-    suspend fun webSuggestions(query: String): List<String> =
-        if (settings.value.webSuggestions) suggestionRepo.suggest(query) else emptyList()
+    /** Switching the bar on without the Google app shows an alert instead, and the switch stays off. */
+    fun setGoogleSearchBar(on: Boolean) {
+        if (on && !GoogleSearch.isAvailable(ctx)) _googleMissing.value = true else prefs.setGoogleSearchBar(on)
+    }
+    fun dismissGoogleMissing() { _googleMissing.value = false }
+
     fun setHomeColumns(columns: Int) = prefs.setHomeColumns(columns)
 
     // Home grid + dock layout (apps and widget buttons placed freely).
@@ -396,14 +401,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!startSafely(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))) startSafely(Intent(Settings.ACTION_SETTINGS))
     }
 
-    fun webSearch(query: String) {
-        val intent = Intent(Intent.ACTION_WEB_SEARCH)
-            .putExtra(android.app.SearchManager.QUERY, query)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val fallback = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { ctx.startActivity(intent) }.recoverCatching { ctx.startActivity(fallback) }
-        _overlay.value = Overlay.NONE
+    /** Home search bar tapped. A code-gated Google app goes through the code screen like any other launch. */
+    fun openGoogleSearch() {
+        val gatedApp = if (GoogleSearch.PACKAGE in settings.value.gatedPackages) {
+            apps.value.firstOrNull { it.packageName == GoogleSearch.PACKAGE && !it.isWorkProfile }
+        } else null
+        when {
+            gatedApp != null -> launch(gatedApp)
+            GoogleSearch.isAvailable(ctx) && GoogleSearch.open(ctx) -> _launched.tryEmit(Unit)
+            else -> { LaunchOrigin.clear(); _googleMissing.value = true }
+        }
     }
 
     // --- Calendar ---------------------------------------------------------------------------

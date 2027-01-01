@@ -10,6 +10,9 @@ entry, the GitHub release text and (shortened) the Play notes. See `docs/RELEASE
 - **Hidden apps.** Settings → Hidden apps: tick apps to keep them out of home, the dock, the app list and search. They stay
   listed in that section, where a tap opens one and **Unhide** brings it back to the app list. The section opens with the phone's own
   fingerprint or PIN and locks again when you leave it. Android's settings and recents still show hidden apps.
+- **Google search bar.** Settings → Home → Google search bar puts a glass bar just above the dock that opens the Google app's search. Off by
+  default. If the Google app is missing or turned off, an alert says so.
+- **App search finds apps only.** The "Search the web" row and the Google suggestions setting are gone; Laminar no longer sends typed text anywhere.
 
 ## 1.2.0 — 2026-12-17
 - Repo clean-up for the public GitHub: removed the early UI sketch and stopped tracking IDE state, release output and caches.

@@ -7,7 +7,7 @@ What the app does and why: [SPEC.md](./SPEC.md). How it looks and moves: [DESIGN
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:installDebug           # with a device/emulator attached
 ./gradlew :app:installDebug -PidSuffix=.dev   # debug copy next to the Play build (debug can't replace a Play-signed install)
-./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank + fuzzy, suggestions parse, backgrounds)
+./gradlew :app:testDebugUnitTest      # JVM unit tests (NepaliDate, Format incl. glance captions, search rank + fuzzy, backgrounds)
 ./gradlew :app:lintDebug              # expected: no errors; one intentional StaticFieldLeak warning
 ./gradlew :app:assembleRelease        # signed release APK (needs keystore.properties, see RELEASE.md)
 ./gradlew :app:bundleRelease          # Play Store bundle (.aab)
@@ -32,11 +32,11 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `MainActivity.kt` | HOME activity, `LauncherRoot` overlay stack, dialogs, permission launchers, wallpaper blur |
 | `LauncherViewModel.kt` | Single ViewModel: repositories, StateFlows (`apps` = all, `visibleApps` = without hidden, `azRows` (built on `Dispatchers.Default`), `usageByPackage`, `deviceStatus`, `settings`, …), `Overlay` (NONE/SEARCH/SETTINGS), launch/gate logic, home-app + glance setters |
 | `data/Models.kt` | `AppKey`, `AppEntry`, `Slot` (app/action), `Zone`, `placeItem`/`placeInCell`/`listToCells`, `QuickAction`, `HomeWidget`, `CalendarSystem` (AD/BS), `BackgroundStyle` (presets) + `Background` (`Preset`/`Generated(index)`, ids `gen:<n>`, `PRESETS`, `daily(epochDay)`), `GENERATED_COUNT`, `MAX_RECENT_BACKGROUNDS`, `GlanceCard`, `LauncherSettings`, `GLANCE_COUNT`, `MAX_HOME_ROWS`/`MAX_DOCK`, `DEFAULT_HOME_COLUMNS`/`HOME_COLUMN_CHOICES` + `reflowCells` (cell numbers depend on the column count), `TODAY_ROWS`, `AzRow` + `buildAzRows`/`azLetter` |
-| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, `hidden_apps` (encoded `AppKey` set; `setHiddenApps` also clears them from home/dock), clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `web_suggestions` (default false), `background` (`Background.id`; every write goes through `putBackground`, which also pushes it to `recent_backgrounds`, `|`-joined ids, max 20), `daily_background` + `daily_background_day` (`applyDailyBackground`), `set_as_wallpaper` + `wallpaper_applied` (`id|dark` last written), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
+| `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, `hidden_apps` (encoded `AppKey` set; `setHiddenApps` also clears them from home/dock), clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `google_search_bar` (default false), `background` (`Background.id`; every write goes through `putBackground`, which also pushes it to `recent_backgrounds`, `|`-joined ids, max 20), `daily_background` + `daily_background_day` (`applyDailyBackground`), `set_as_wallpaper` + `wallpaper_applied` (`id|dark` last written), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents`. The maths is the pure `UsageCalculator.summarize` (unit-tested in `UsageCalculatorTest`): per-activity RESUMED→PAUSED/STOPPED intervals, 6h look-back clipped to midnight, screen off / keyguard / shutdown close open intervals; unlocks = KEYGUARD_HIDDEN since midnight (screen-ons without a lock screen) |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
-| `data/SuggestionRepository.kt` | Opt-in Google search suggestions (`suggestqueries.google.com`, `client=firefox`), session LRU cache, `parseSuggestions` (pure, tested) |
+| `system/GoogleSearch.kt` | Google app package, `isAvailable` (installed and enabled), `open` (search field → global search → app); needs the `<package>` entry in the manifest's `<queries>` |
 | `data/WeatherRepository.kt` | Open-Meteo current weather + today's high/low at coarse location (30 min cache) |
 | `system/LockAccessibilityService.kt` | Lock screen + open notifications via global actions |
 | `system/MediaListenerService.kt`, `MediaRepository.kt` | Media-session access for the media card |
@@ -130,7 +130,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
   `undoRemove` → `Prefs.restore`); Uninstall → `vm.askUninstall` → `UninstallDialog` → `confirmUninstall`. Never call `appRepo.uninstall` directly. `dragSource` has no menu callback any more.
 - **Search matching**: change ranking only in `ui/AppSearch.kt` and add a case to `AppSearchTest`. Forgiving kinds must stay after every
   exact match and capped, and must return highlight indices when they can (the bold letters are what keeps them from looking random).
-- **Web suggestions**: only through `vm.webSuggestions` (returns empty unless the setting is on). Any new network call must be opt-in
+- **Network**: weather is the only request Laminar makes. Any new network call must be opt-in
   and added to `PRIVACY.md` + the Play Data safety form.
 - **Search stays composed**: never wrap it in `AnimatedVisibility`; it parks off-screen via `layout {}` so opening is just focus + keyboard.
 - **Tappable things**: use `Modifier.pressable(onLongClick) { … }` (spring press, no ripple), placed before `glass()` so the whole surface scales.
@@ -152,6 +152,9 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Google search bar, web search removed (2027-01-01)**: compiles, 65 unit tests and lint pass (0 errors). On the owner's Pixel 6a the Google app
+  resolves both `…GOOGLE_SEARCH` and `GLOBAL_SEARCH`. The owner tried the `.dev` copy on
+  that phone and reported it works. Not confirmed separately: dark mode and the missing-app alert (disable the Google app to try it).
 - **Hidden apps (2027-01-01)**: compiles, unit tests (66) and lint pass (0 errors), also with the lock; no unit test covers hiding or the lock. The owner
   tried the `.dev` copy on their Pixel 6a (Android 17) and reported it works. Steps given to them covered: hide an app that's on home and in the dock (gone from both, the A–Z list and search), open it from Settings → Hidden
   apps (also a code-gated one), Unhide (back in search), and that hidden apps survive a restart.

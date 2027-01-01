@@ -153,6 +153,37 @@ fun UninstallDialog(app: AppEntry, onConfirm: () -> Unit, onDismiss: () -> Unit)
     }
 }
 
+/** The Google search bar needs the Google app, which some people remove or disable. */
+@Composable
+fun GoogleMissingDialog(onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.widthIn(max = 320.dp),
+        ) {
+            Column(
+                Modifier.padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Google app not installed", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "The search bar opens the Google app, which is missing or turned off on this phone. " +
+                        "Install or enable it, then try again.",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(20.dp))
+                DialogPill("OK", MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    MaterialTheme.colorScheme.onSurface, Modifier.fillMaxWidth(), onDismiss)
+            }
+        }
+    }
+}
+
 @Composable
 private fun DialogPill(text: String, fill: Color, content: Color, modifier: Modifier, onClick: () -> Unit) {
     Box(

@@ -4,7 +4,6 @@ import android.os.Build
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardReturn
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,7 +81,6 @@ import com.cypherab01.laminar.ui.searchHits
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.material.icons.outlined.Search
 import com.cypherab01.laminar.ui.theme.LocalLaminarColors
 import com.cypherab01.laminar.ui.theme.Motion
 import com.cypherab01.laminar.ui.theme.Radii
@@ -114,10 +111,7 @@ fun SearchOverlay(
     drag: AppDragState,
     onLaunch: (AppEntry) -> Unit,
     onDrop: (Drop?) -> Unit,
-    onWebSearch: (String) -> Unit,
     onClose: () -> Unit,
-    suggestionsOn: Boolean = false,
-    suggest: suspend (String) -> List<String> = { emptyList() },
 ) {
     val colors = LocalLaminarColors.current
     var query by remember { mutableStateOf("") }
@@ -125,16 +119,6 @@ fun SearchOverlay(
         if (query.isBlank()) emptyList() else searchHits(apps, query, usageMs).take(MAX_RESULTS)
     }
     val results = remember(hits) { hits.map { it.app } }
-    // Web suggestions (opt-in): asked a moment after typing pauses; a newer query cancels the old ask.
-    var suggestions by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(query, suggestionsOn) {
-        val q = query.trim()
-        if (!suggestionsOn || q.isEmpty()) { suggestions = emptyList(); return@LaunchedEffect }
-        // Old suggestions only stay while the new query still starts with them in mind.
-        if (suggestions.none { it.startsWith(q, ignoreCase = true) }) suggestions = emptyList()
-        delay(SUGGEST_DELAY_MS)
-        suggestions = suggest(q)
-    }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -236,11 +220,7 @@ fun SearchOverlay(
     }
 
     fun submit() {
-        val top = results.firstOrNull()
-        when {
-            top != null -> onLaunch(top)
-            query.isNotBlank() -> onWebSearch(query.trim())
-        }
+        results.firstOrNull()?.let(onLaunch)
     }
 
     Box(
@@ -327,15 +307,15 @@ fun SearchOverlay(
                         .fadingEdges(resultsState),
                     contentPadding = PaddingValues(6.dp),
                 ) {
-                    // Bottom-up: best app match right above the field, then the web.
+                    // Bottom-up: best app match right above the field.
                     items(hits, key = { it.app.key.encode() }) { hit ->
                         AppRow(hit.app, selected = hit.app == results.first(), drag, onLaunch, onDrop, hit.match.highlight)
                     }
-                    item(key = "web") {
-                        WebRow(query, selected = results.isEmpty(), onClick = { onWebSearch(query.trim()) })
-                    }
-                    items(suggestions, key = { "s:$it" }) { text ->
-                        SuggestionRow(text, onClick = { onWebSearch(text) })
+                    if (hits.isEmpty()) {
+                        item(key = "none") {
+                            Text("No apps found", color = colors.muted, fontSize = 15.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp))
+                        }
                     }
                 }
             }
@@ -414,51 +394,6 @@ private fun AppRow(
         }
     }
 }
-
-@Composable
-private fun WebRow(query: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = LocalLaminarColors.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(Radii.row)
-            .then(if (selected) Modifier.background(colors.content.copy(alpha = 0.14f)) else Modifier)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Language, null, tint = colors.muted)
-        }
-        Spacer(Modifier.width(14.dp))
-        Text("Search the web for “$query”", color = colors.muted, fontSize = 15.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-    }
-}
-
-/** A web suggestion: tap searches the web for it. */
-@Composable
-private fun SuggestionRow(text: String, onClick: () -> Unit) {
-    val colors = LocalLaminarColors.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(Radii.row)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Search, null, tint = colors.faint, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Text(text, color = colors.content, fontSize = 16.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-    }
-}
-
-/** Pause in typing before asking for web suggestions. */
-private const val SUGGEST_DELAY_MS = 180L
 
 /** How long after release to keep waiting for keyboard control before showing it the normal way. */
 private const val KEYBOARD_GRACE_MS = 150L

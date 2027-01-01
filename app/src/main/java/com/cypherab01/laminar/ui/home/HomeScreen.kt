@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LastBaseline
 import java.time.LocalDate
@@ -73,6 +74,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -100,6 +102,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.runtime.rememberCoroutineScope
@@ -133,6 +136,8 @@ import com.cypherab01.laminar.data.UsageSummary
 import com.cypherab01.laminar.data.WeatherState
 import com.cypherab01.laminar.system.ActionStates
 import com.cypherab01.laminar.system.DeviceStatus
+import com.cypherab01.laminar.system.GoogleSearch
+import com.cypherab01.laminar.system.LaunchOrigin
 import com.cypherab01.laminar.system.MediaInfo
 import com.cypherab01.laminar.ui.AppIcon
 import com.cypherab01.laminar.ui.theme.LocalLaminarColors
@@ -156,7 +161,7 @@ import kotlin.math.roundToInt
 
 /**
  * The single home page, top to bottom: three glance cards, Today, media (while playing), the
- * user's pinned home apps (bottom-aligned, near the thumb), the widget-button row and the dock.
+ * user's pinned home apps (bottom-aligned, near the thumb), the optional Google search bar and the dock.
  * Every other app is one swipe up away in search.
  */
 @Composable
@@ -364,6 +369,13 @@ fun HomeScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
+        if (settings.googleSearchBar) {
+            val google = remember(appsByKey) {
+                appsByKey.values.firstOrNull { it.packageName == GoogleSearch.PACKAGE && !it.isWorkProfile }
+            }
+            GoogleSearchBar(google, onClick = vm::openGoogleSearch)
+            Spacer(Modifier.height(12.dp))
+        }
         Dock(visibleDock, appsByKey, states, drag, onTap = vm::launchSlot, onDrop = onDrop)
     }
 }
@@ -549,6 +561,35 @@ private fun HomeGrid(
 // --- Dock -------------------------------------------------------------------------------------
 
 private val DockHeight = 80.dp
+
+/** Glass pill above the dock. Looks like a field but only opens the Google app, where the typing happens. */
+@Composable
+private fun GoogleSearchBar(google: AppEntry?, onClick: () -> Unit) {
+    val colors = LocalLaminarColors.current
+    val view = LocalView.current
+    val bounds = remember { arrayOf(Rect.Zero) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { bounds[0] = it.boundsInWindow() }
+            .pressable {
+                LaunchOrigin.record(view, bounds[0])
+                onClick()
+            }
+            .glass(colors, Radii.pill)
+            .height(52.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (google != null) {
+            Image(google.icon, null, Modifier.size(26.dp))
+        } else {
+            Icon(Icons.Outlined.Search, null, tint = colors.muted, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text("Search Google", color = colors.muted, fontSize = 16.sp, maxLines = 1)
+    }
+}
 
 /** Up to [MAX_DOCK] items spread evenly on a glass bar; drops shift the others aside. */
 @Composable

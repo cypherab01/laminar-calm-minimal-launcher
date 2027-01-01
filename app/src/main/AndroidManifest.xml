@@ -27,6 +27,8 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Home search bar: opens the Google app, and says so when it isn't installed. -->
+        <package android:name="com.google.android.googlequicksearchbox" />
     </queries>
 
     <application

@@ -1,10 +1,10 @@
 # Laminar — Privacy Policy
 
-_Last updated: 2026-12-14_
+_Last updated: 2027-01-01_
 
 Laminar is a home-screen launcher. It has **no accounts, no ads, no analytics and no tracking**, and the developer
 does not collect, store or sell any personal data. Everything Laminar shows is read on your phone and stays on your phone,
-with the exceptions described under *Weather* and *Web search*.
+with the one exception described under *Weather*.
 
 ## What Laminar uses, and why
 
@@ -18,7 +18,7 @@ with the exceptions described under *Weather* and *Web search*.
 | Accessibility service | Only to lock the screen (double-tap / Lock button) and open the notification shade. It subscribes to no accessibility events and cannot read screen content. No data is collected or shared through it. Laminar shows this explanation and asks you to agree before opening Accessibility settings | No |
 | Modify system settings | The auto-brightness toggle | No |
 | Set wallpaper | Only if you turn on *Also set as phone wallpaper*: writes Laminar's background to your home and lock screen | No |
-| Internet | Weather requests, and web suggestions if you turn them on | See *Weather* and *Web search* |
+| Internet | Weather requests only | See *Weather* |
 
 Every permission is optional. Laminar asks for each one with an explanation and keeps working without it.
 
@@ -28,16 +28,15 @@ If you allow location, Laminar sends your **approximate** coordinates, rounded t
 No identifier is sent with the request. Open-Meteo's own policy: <https://open-meteo.com/en/terms>.
 The latest result is cached on the phone for 30 minutes.
 
-## Web search
-Choosing "Search the web for …" opens your browser with that query. Laminar doesn't keep the query.
+## Google search bar
+The optional search bar on the home screen (off by default) only opens the Google app. Laminar sends nothing to Google and doesn't see
+what you type there; Google's own privacy policy applies inside its app: <https://policies.google.com/privacy>.
 
-**Web suggestions are off by default.** If you turn them on (Settings → Search → Web suggestions), what you type in Laminar's
-search is sent as you type, together with your phone's language, to Google (`suggestqueries.google.com`) to get search
-suggestions. No identifier, account or cookie is sent with it. Suggestions are kept in memory only while Laminar runs.
-Google's privacy policy: <https://policies.google.com/privacy>. Turning the switch off stops this immediately.
+Versions up to 1.2.0 had an optional *Web suggestions* setting instead (off by default). With it on, text typed in Laminar's search and the
+phone's language were sent to Google (`suggestqueries.google.com`), without any identifier. Later versions don't have it.
 
 ## Stored on your phone
-Settings, your home layout, gated apps and the weather cache are stored in the app's private storage. They may be included
+Settings, your home layout, gated and hidden apps and the weather cache are stored in the app's private storage. They may be included
 in your phone's own Android backup. Uninstalling Laminar deletes them.
 
 ## Children

@@ -75,8 +75,8 @@ Every field Play asks for (release, listing, Data safety, declarations) is answe
       would be better for tablet listings. Chromebook screenshots are optional and not made.
 - [ ] **Privacy policy URL**: host `docs/PRIVACY.md` (e.g. GitHub Pages) and fill in the contact e-mail first.
 - [ ] **Data safety**: paste-ready answers in `design/store/play-listing.md` → *Play Console fields*. Since 1.1.0: approximate
-      location → Open-Meteo (optional) **and in-app search history → Google when web suggestions are on (optional, off by
-      default)**; both ephemeral, not linked to identity, HTTPS. Nothing sold. Update that section with every release.
+      location → Open-Meteo (optional) only. Versions up to 1.2.0 also sent in-app search history → Google (web suggestions); untick it once
+      the next release is live. Ephemeral, not linked to identity, HTTPS. Nothing sold. Update that section with every release.
 - [ ] **Permission declarations** Play will ask about:
   - `QUERY_ALL_PACKAGES`: **removed in 1.0.2** (Play asked for a declaration + video). Laminar declares a `<queries>` intent
     for `MAIN`/`LAUNCHER` instead, which is all a launcher needs and needs no declaration. If Play still shows the

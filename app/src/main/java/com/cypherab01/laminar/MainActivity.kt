@@ -68,6 +68,7 @@ import com.cypherab01.laminar.ui.search.SearchReveal
 import com.cypherab01.laminar.ui.settings.SettingsCallbacks
 import com.cypherab01.laminar.ui.settings.SettingsScreen
 import com.cypherab01.laminar.ui.UndoToast
+import com.cypherab01.laminar.ui.GoogleMissingDialog
 import com.cypherab01.laminar.ui.UninstallDialog
 import com.cypherab01.laminar.ui.setup.OnboardingScreen
 import com.cypherab01.laminar.ui.setup.PermissionActions
@@ -239,6 +240,7 @@ private fun LauncherRoot(
     val accessibilityDisclosure by vm.accessibilityDisclosure.collectAsStateWithLifecycle()
     val hiddenUnlocked by vm.hiddenUnlocked.collectAsStateWithLifecycle()
     val removed by vm.removed.collectAsStateWithLifecycle()
+    val googleMissing by vm.googleMissing.collectAsStateWithLifecycle()
     val uninstallAsk by vm.uninstallAsk.collectAsStateWithLifecycle()
 
     val azRows by vm.azRows.collectAsStateWithLifecycle()
@@ -373,10 +375,7 @@ private fun LauncherRoot(
             drag = drag,
             onLaunch = vm::launch,
             onDrop = onDrop,
-            onWebSearch = vm::webSearch,
             onClose = vm::closeOverlay,
-            suggestionsOn = settings.webSuggestions,
-            suggest = vm::webSuggestions,
         )
 
         AnimatedVisibility(visible = overlay == Overlay.SETTINGS, enter = fadeIn(), exit = fadeOut()) {
@@ -403,7 +402,7 @@ private fun LauncherRoot(
                     onSetCalendar = vm::setCalendar,
                     onSetShowOtherDate = vm::setShowOtherDate,
                     onSetShowLabels = vm::setShowLabels,
-                    onSetWebSuggestions = vm::setWebSuggestions,
+                    onSetGoogleSearchBar = vm::setGoogleSearchBar,
                     onSetHomeColumns = { vm.setHomeColumns(it) },
                     onUngate = { vm.setGated(it, false) },
                     onSetGated = vm::setGatedPackages,
@@ -457,6 +456,8 @@ private fun LauncherRoot(
     uninstallAsk?.let { app ->
         UninstallDialog(app, onConfirm = vm::confirmUninstall, onDismiss = vm::cancelUninstall)
     }
+
+    if (googleMissing) GoogleMissingDialog(onDismiss = vm::dismissGoogleMissing)
 
     editingGlance?.let { index ->
         GlanceCardDialog(

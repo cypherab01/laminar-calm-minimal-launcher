@@ -1,6 +1,5 @@
 package com.cypherab01.laminar
 
-import com.cypherab01.laminar.data.SuggestionRepository
 import com.cypherab01.laminar.ui.RANK_IN_ORDER
 import com.cypherab01.laminar.ui.RANK_INITIALS
 import com.cypherab01.laminar.ui.RANK_TYPO
@@ -53,11 +52,5 @@ class AppSearchTest {
         assertEquals(1, typoDistance("yuotube", "youtube"))
         assertEquals(2, typoDistance("game", "gmai"))
         assertEquals(0, typoDistance("abc", "abc"))
-    }
-
-    @Test fun parsesSuggestionsDroppingTheQuery() {
-        val body = """["face",["face","facebook","Facebook","face id","faceapp","facetime"]]"""
-        assertEquals(listOf("facebook", "face id", "faceapp", "facetime"), SuggestionRepository.parseSuggestions(body, "Face"))
-        assertEquals(emptyList<String>(), SuggestionRepository.parseSuggestions("<html>", "x"))
     }
 }

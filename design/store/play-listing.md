@@ -30,9 +30,9 @@ YOUR DAY AT A GLANCE
 YOUR APPS, YOUR WAY
 • A clean home grid with 4 to 7 apps per row, with or without labels
 • A dock for up to 6 favourite apps; pick your home and dock apps in one go
-• Swipe up to search every app, or browse the A–Z app drawer; press Enter to open the top result or search the web
+• Swipe up to search every app, or browse the A–Z app drawer; press Enter to open the top result
 • Forgiving search: "fce" finds Facebook and small typos still find the app
-• Optional Google search suggestions (off unless you turn them on)
+• Optional Google search bar above the dock (opens the Google app)
 • Hold any app and drag it onto home, into the dock, or to the top to remove it (with Undo), see app info or uninstall
 • Quick toggles on home: Wi-Fi, mobile data, auto-brightness, flashlight and lock screen
 
@@ -67,7 +67,7 @@ Laminar is not an accessibility tool. Before you're taken to Android's Accessibi
 
 PRIVACY
 • No account, no ads, no analytics, no tracking
-• Everything stays on your phone, with two optional exceptions: your approximate location is sent to Open-Meteo for the weather (only if you allow location), and what you type in search is sent to Google for suggestions (only if you turn web suggestions on; off by default)
+• Everything stays on your phone, with one optional exception: your approximate location is sent to Open-Meteo for the weather (only if you allow location)
 • Every permission is optional and explained when Laminar asks for it
 
 PERMISSIONS, AND WHY
@@ -137,7 +137,7 @@ Last checked for **1.2.0 (code 120)** on 2026-12-17 (listing text, screenshots, 
 - Category: **Personalization** · Tags: launcher, home screen, minimal, digital wellbeing
 - Website (optional field): `https://github.com/cypherab01/laminar-calm-minimal-launcher`
 - Contact e-mail: required (also add it to `docs/PRIVACY.md`, which still has a placeholder)
-- Privacy policy URL: the hosted `docs/PRIVACY.md` (**re-publish it**: updated 2026-12-14 for web suggestions)
+- Privacy policy URL: the hosted `docs/PRIVACY.md` (**re-publish it**: updated 2027-01-01: web suggestions removed)
 
 ## App content → Data safety
 Overview answers:
@@ -147,16 +147,16 @@ Overview answers:
   Note: Play allows "No" here when no data is stored server-side; Laminar keeps nothing on any server it runs.
 - Account creation: **No accounts**
 
-Data types (only these two; tick nothing else):
+**Change these answers only when the release after 1.2.0 goes live**: until then the live version still has web suggestions, so the
+form must keep *App activity → In-app search history* (optional, shared with Google).
+
+Data types (only this one; tick nothing else):
 
 | Data type | Collected | Shared | Ephemeral | Required / optional | Purpose |
 |---|---|---|---|---|---|
 | **Location → Approximate location** | Yes | Yes (Open-Meteo, to fetch weather) | Yes | Optional (only with location permission) | App functionality |
-| **App activity → In-app search history** | Yes | Yes (Google, to fetch search suggestions) | Yes | Optional (Settings → Search → Web suggestions, **off by default**) | App functionality |
 
-Why search counts: with suggestions on, text typed in Laminar's search goes to `suggestqueries.google.com`. Play treats sending
-data to a third party as "shared" unless an exception applies; declaring it is the safe reading. Laminar sends no identifier with
-either request and stores neither (search suggestions: in memory for the session only; weather: last result cached on the phone).
+Laminar sends no identifier with the weather request; the last result is cached on the phone.
 
 Not collected (leave unticked): personal info, financial info, health, messages, photos/videos, audio, files, calendar
 (read on the phone only), contacts, app info and performance, device or other IDs, web browsing. "Installed apps" are read on the
@@ -171,4 +171,4 @@ phone only and never leave it, so they are not "collected" in Play's sense.
   required "Accessibility service" section. Re-use the existing review video.
 - **Sensitive permissions**: none new in 1.1.0. `REQUEST_DELETE_PACKAGES` (uninstall from the app list) and the others are
   unchanged; no `QUERY_ALL_PACKAGES` since 1.0.2.
-- **Internet use** changed (web suggestions): no Play form for it, but the Data safety row above and the privacy policy cover it.
+- **Internet use**: weather only (web suggestions removed after 1.2.0).

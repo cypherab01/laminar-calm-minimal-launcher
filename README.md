@@ -19,11 +19,11 @@ noise. Glass cards, spring animations, a short pause before the apps that steal 
   left on your calendar (always, or only when there's something); a now-playing card.
 - **Your apps**: a 4–7 column home grid and a dock, chosen in one picker. Swipe up to search every app; typos and
   shorthand still match (`fce` → Facebook). Hold and drag to move, remove (with Undo), see app info or uninstall.
-  Hide the apps you'd rather not see, behind your phone's fingerprint or PIN.
+  An optional Google search bar sits above the dock. Hide the apps you'd rather not see, behind your phone's fingerprint or PIN.
 - **A short pause**: mark any app to ask for a short code before it opens, and see your minutes in it today.
 - **Calm motion**: Pixel-style home motion when apps open and close, on unlock and on double-tap lock.
-- **Private**: no account, no ads, no analytics. Only two optional things leave the phone: approximate location for
-  weather (Open-Meteo) and, if you turn it on, typed search text for Google suggestions. See [PRIVACY.md](docs/PRIVACY.md).
+- **Private**: no account, no ads, no analytics. Only one optional thing leaves the phone: approximate location for
+  weather (Open-Meteo). See [PRIVACY.md](docs/PRIVACY.md).
 
 ## Build
 Android Studio or the command line, JDK 17+:

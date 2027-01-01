@@ -140,7 +140,7 @@ class SettingsCallbacks(
     val onSetCalendar: (CalendarSystem) -> Unit,
     val onSetShowOtherDate: (Boolean) -> Unit,
     val onSetShowLabels: (Boolean) -> Unit,
-    val onSetWebSuggestions: (Boolean) -> Unit,
+    val onSetGoogleSearchBar: (Boolean) -> Unit,
     val onSetHomeColumns: (Int) -> Unit,
     val onUngate: (String) -> Unit,
     val onSetGated: (Set<String>) -> Unit,
@@ -271,15 +271,11 @@ fun SettingsScreen(
                 }) {
                     GlassSwitch(settings.showLabels) { callbacks.onSetShowLabels(it) }
                 }
-            }
-        }
-
-        item {
-            Group("Search", "When on, what you type in search is sent to Google to get suggestions. Apps are always found on the phone.") {
-                SettingRow("Web suggestions", "Google suggestions under your apps", onClick = {
-                    callbacks.onSetWebSuggestions(!settings.webSuggestions)
+                Divider(colors)
+                SettingRow("Google search bar", "Above the dock; opens the Google app", onClick = {
+                    callbacks.onSetGoogleSearchBar(!settings.googleSearchBar)
                 }) {
-                    GlassSwitch(settings.webSuggestions) { callbacks.onSetWebSuggestions(it) }
+                    GlassSwitch(settings.googleSearchBar) { callbacks.onSetGoogleSearchBar(it) }
                 }
             }
         }
