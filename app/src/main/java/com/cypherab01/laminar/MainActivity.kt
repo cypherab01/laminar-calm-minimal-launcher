@@ -451,6 +451,7 @@ private fun LauncherRoot(
                     onSetSetAsWallpaper = vm::setSetAsWallpaper,
                     onEditGlance = { editingGlance = it },
                     onSetTodayRows = vm::setTodayRows,
+                    onSetWeekStart = vm::setWeekStart,
                     onSetTodayOnlyWithEvents = vm::setTodayOnlyWithEvents,
                     onSetCalendar = vm::setCalendar,
                     onSetShowOtherDate = vm::setShowOtherDate,

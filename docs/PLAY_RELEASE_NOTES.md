@@ -6,17 +6,18 @@ language, so keep each block under that. Newest first. Live on Play: **1.1.0** (
 Keep this in step with `CHANGELOG.md`: every user-facing change adds a line to **Next release**; when a release ships,
 retitle that block with its version and date and start a new empty **Next release** above it.
 
-## Next release (not on Play yet) · 469 / 500 characters
+## Next release (not on Play yet) · 483 / 500 characters
 
 ```text
-• Daily open limits: after so many opens, an app stays shut until tomorrow
+• Daily open limits: used up, an app stays shut until tomorrow
 • App list shows opens and time today, and suggests your next app
-• Hidden apps behind your fingerprint or PIN
+• Today card: week and month views, add events in BS or AD
+• Hidden apps behind fingerprint or PIN
 • Google search bar above the dock: plain or Google's own widget
 • Quick Settings tiles: auto-brightness and lock screen
 • Daily background from one category
 • App search finds apps only
-• Fixes: music card hides when music stops, no blank card in recents, no flicker while scrolling
+• Fixes: music card hides when music stops, no blank card in recents
 ```
 
 ## 1.2.0 (code 120) · 490 / 500 characters

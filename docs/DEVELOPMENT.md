@@ -35,7 +35,12 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `data/Prefs.kt` | SharedPreferences store: hidden widgets, gated apps, `hidden_apps` (encoded `AppKey` set; `setHiddenApps` also clears them from home/dock), clock, onboarded, glance cards, home grid + dock (`home_cells` = `cell@slot|…`, `dock_items` = `|`-joined `Slot`s; migrates older keys), Today rows, `calendar` (`CalendarSystem` id, default AD), `show_labels` (default true), `google_search_bar` (default false), `background` (`Background.id`; every write goes through `putBackground`, which also pushes it to `recent_backgrounds`, `|`-joined ids, max 20), `daily_background` + `daily_background_day` + `daily_background_filter` (`applyDailyBackground`; the pick is passed in by the ViewModel), `set_as_wallpaper` + `wallpaper_applied` (`id|dark` last written), `home_columns` (4–7, default 4; changing it re-numbers `home_cells` via `reflowCells`), weather cache (incl. high/low) |
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents`. The maths is the pure `UsageCalculator.summarize` (unit-tested in `UsageCalculatorTest`): per-activity RESUMED→PAUSED/STOPPED intervals, 6h look-back clipped to midnight, screen off / keyguard / shutdown close open intervals; unlocks = KEYGUARD_HIDDEN since midnight (screen-ons without a lock screen) |
-| `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
+| `data/CalendarRepository.kt` | Events from 6 days back to 32 ahead in one query (`upcoming`), via `CalendarContract.Instances`; `insert` opens the calendar's new-event page |
+| `data/Agenda.kt` | `AgendaView`; events into days, week start, month end, busy days; pure, tested |
+| `ui/home/TodayCard.kt` | Today card (moved out of `HomeScreen.kt`): view tabs, week strip, event list |
+| `data/NewEvent.kt` | Event from the Today card; `beginMs` picks an all-day instant that is the right date in UTC and locally; pure, tested |
+| `util/MonthPage.kt` | One AD or BS month for the date picker, days as `LocalDate`; pure, tested |
+| `ui/home/NewEventDialog.kt` | New event form (title, AD/BS month grid, all day / time); `CalendarRepository.insert` hands it to the calendar app |
 | `data/AppLimit.kt` | Daily open limit: `on(day)`, `pendingOn`, `change` (strict rules), encode/decode; pure, tested |
 | `data/AppPredictor.kt` | `AppOpen`, `rank(opens, now, zone)` for the Suggested row; pure, tested |
 | `system/Tiles.kt` | Quick Settings tiles (`AutoBrightnessTile`, `LockTile`), `LaminarTile.requestAdd`, `AddedTiles` (remembered from tile callbacks, prefs file `tiles`; Android can't be asked), `TileRequests` (Lock tile → disclosure on next resume) |
@@ -160,6 +165,14 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Today / Week / Month on the Today card, new popup look (2027-01-01)**: compiles, 84 unit tests and lint pass. Seen on the Pixel 6a: the card's
+  header and the popup in BS (all day and timed). The owner then tried it and
+  reported it works. Not confirmed one by one: layout of the week strip at 3 rows and on a narrow phone, swipe up from the card still opening search, dots and day taps, BS numbers,
+  each week start, the popup with the keyboard up.
+- **New event from the Today card (2027-01-01)**: compiles, unit tests (every BS month 2070–2090, all-day dates across time zones) and lint pass.
+  The owner reported it works on the Pixel 6a.
+  Not confirmed one by one: a BS day arriving as the right AD day in Google Calendar (all day and timed),
+  the saved event on the card after going home, the keyboard over the form on a small screen.
 - **Tick for tiles already in Quick Settings (2027-01-01)**: compiles, unit tests and lint pass. On the Pixel 6a, both tiles, added
   before this was tracked, were recorded as added soon after the panel was opened.
   The owner confirmed it works.

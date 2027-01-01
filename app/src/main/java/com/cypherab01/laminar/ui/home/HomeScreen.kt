@@ -21,17 +21,11 @@ import com.cypherab01.laminar.ui.dockIconSize
 import com.cypherab01.laminar.ui.label
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -125,7 +119,8 @@ import com.cypherab01.laminar.LauncherViewModel
 import com.cypherab01.laminar.Overlay
 import com.cypherab01.laminar.data.AppEntry
 import com.cypherab01.laminar.data.AppKey
-import com.cypherab01.laminar.data.CalendarEvent
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.cypherab01.laminar.data.Agenda
 import com.cypherab01.laminar.data.CalendarState
 import com.cypherab01.laminar.data.CalendarSystem
 import com.cypherab01.laminar.data.GlanceCard
@@ -143,12 +138,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import com.cypherab01.laminar.system.LaunchOrigin
 import com.cypherab01.laminar.system.MediaInfo
-import com.cypherab01.laminar.ui.AppIcon
 import com.cypherab01.laminar.ui.theme.LocalLaminarColors
 import com.cypherab01.laminar.ui.theme.Motion
 import com.cypherab01.laminar.ui.theme.Radii
 import com.cypherab01.laminar.ui.theme.Inter
-import com.cypherab01.laminar.ui.theme.TABULAR
 import com.cypherab01.laminar.ui.theme.TabularStyle
 import com.cypherab01.laminar.ui.theme.glass
 import com.cypherab01.laminar.ui.theme.glassInset
@@ -191,6 +184,17 @@ fun HomeScreen(
     val device by vm.deviceStatus.collectAsStateWithLifecycle()
     val overlay by vm.overlay.collectAsStateWithLifecycle()
     val now = rememberMinuteClock(resumeTick)
+    /** Day (epoch) a new event starts on while its form is open. */
+    var addingEvent by rememberSaveable { mutableStateOf<Long?>(null) }
+    addingEvent?.let { day ->
+        NewEventDialog(
+            startInBs = settings.calendar == CalendarSystem.BS,
+            weekStart = settings.weekStart,
+            startDay = day,
+            onContinue = { addingEvent = null; vm.addEvent(it) },
+            onDismiss = { addingEvent = null },
+        )
+    }
     // New day while home stays on screen: screen time, longest break and Today reset at midnight.
     val day = remember(now) { LocalDate.now().toEpochDay() }
     val firstDay = remember { day }
@@ -329,7 +333,10 @@ fun HomeScreen(
         HomeMiddle(
             gridMinHeight = minCellHeight(settings.showLabels) * neededRows,
             today = {
-                val hasEvents = (calendar as? CalendarState.Events)?.events?.isNotEmpty() == true
+                val hasEvents = remember(calendar, now) {
+                    val today = LocalDate.now()
+                    Agenda.days((calendar as? CalendarState.Events)?.events.orEmpty(), today, today, ZoneId.systemDefault(), now).isNotEmpty()
+                }
                 AnimatedVisibility(
                     visible = settings.shows(HomeWidget.TODAY) && (!settings.todayOnlyWithEvents || hasEvents),
                     enter = fadeIn() + expandVertically(),
@@ -339,8 +346,13 @@ fun HomeScreen(
                         state = calendar,
                         now = now,
                         rows = settings.todayRows,
+                        view = settings.agendaView,
+                        calendar = settings.calendar,
+                        weekStart = Agenda.weekStart(settings.weekStart, settings.calendar),
+                        onView = vm::setAgendaView,
                         onRequestPermission = onRequestCalendar,
                         onOpenCalendar = vm::openCalendar,
+                        onAddEvent = { addingEvent = it.toEpochDay() },
                         onOpenEvent = vm::openEvent,
                     )
                 }
@@ -973,123 +985,6 @@ private fun FitText(text: AnnotatedString, color: Color, maxSize: TextUnit) {
         },
         modifier = Modifier.drawWithContent { if (ready) drawContent() },
     )
-}
-
-// --- Today ------------------------------------------------------------------------------------
-
-/**
- * Today's events as a full-width widget. Height = [rows] event rows (Settings, default 3), or
- * less if the app grid needs the space; extra events scroll inside.
- */
-@Composable
-private fun TodayCard(
-    state: CalendarState,
-    now: Long,
-    rows: Int,
-    onRequestPermission: () -> Unit,
-    onOpenCalendar: () -> Unit,
-    onOpenEvent: (CalendarEvent) -> Unit,
-) {
-    val colors = LocalLaminarColors.current
-    val rowPx = with(LocalDensity.current) { EventRowHeight.toPx() }
-    val areaPx = animateFloatAsState(rows * rowPx, Motion.snappy, label = "todayHeight")
-
-    val events = (state as? CalendarState.Events)?.events.orEmpty()
-    val extra = events.size - rows
-    // The whole card opens the calendar (so you can add an event); single events open themselves.
-    val onCardClick = if (state is CalendarState.NoPermission) onRequestPermission else onOpenCalendar
-    val shape = Radii.card
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .pressable(onClick = onCardClick)
-            .glass(colors, shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("TODAY", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.6.sp, modifier = Modifier.weight(1f))
-            if (extra > 0) {
-                Text("+$extra more", color = colors.faint, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        // Events area: [rows] tall, or whatever is left when home needs the space for apps.
-        val scroll = rememberScrollState()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .layout { measurable, constraints ->
-                    val h = minOf(areaPx.value.roundToInt(), constraints.maxHeight)
-                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-                    layout(placeable.width, h) { placeable.place(0, 0) }
-                }
-                .fadingBottomEdge(scroll)
-                .verticalScroll(scroll),
-        ) {
-            when (state) {
-                CalendarState.NoPermission ->
-                    Text("Tap to show events from your calendars", color = colors.muted, fontSize = 15.sp)
-                is CalendarState.Events -> {
-                    if (events.isEmpty()) {
-                        Text("Free for the rest of the day", color = colors.content, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        Text("Tap to open your calendar", color = colors.muted, fontSize = 13.sp)
-                    }
-                    events.forEach { EventRow(it, now, onOpenEvent) }
-                }
-            }
-        }
-    }
-}
-
-private val EventRowHeight = 48.dp
-
-/** Fades the last few dp while there's more to scroll, so a cut-off row reads as "scroll me". */
-private fun Modifier.fadingBottomEdge(scroll: ScrollState): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        if (scroll.canScrollForward) {
-            val h = 24.dp.toPx()
-            drawRect(
-                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
-                topLeft = Offset(0f, size.height - h),
-                blendMode = BlendMode.DstIn,
-            )
-        }
-    }
-
-@Composable
-private fun EventRow(event: CalendarEvent, now: Long, onOpen: (CalendarEvent) -> Unit) {
-    val colors = LocalLaminarColors.current
-    val subtitle = if (event.allDay) {
-        listOfNotNull("All day", event.location).joinToString(" · ")
-    } else {
-        val range = "${Format.hm(event.begin)}–${Format.hm(event.end)}"
-        listOfNotNull(range, Format.relative(event.begin, event.end, now) ?: event.location).joinToString(" · ")
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(EventRowHeight)
-            .pressable { onOpen(event) }
-            .padding(vertical = 5.dp),
-    ) {
-        Box(
-            Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .background(Color(event.color).copy(alpha = 1f), RoundedCornerShape(2.dp)),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(event.title, color = colors.content, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TabularStyle)
-        }
-    }
 }
 
 // --- Media ------------------------------------------------------------------------------------

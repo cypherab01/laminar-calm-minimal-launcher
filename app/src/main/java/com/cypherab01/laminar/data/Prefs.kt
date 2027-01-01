@@ -39,6 +39,8 @@ class Prefs(context: Context) {
         glanceCards = readGlance(),
         // v0.7 allowed any 1–8; snap to the nearest choice.
         todayRows = sp.getInt(KEY_TODAY_ROWS, DEFAULT_TODAY_ROWS).let { r -> TODAY_ROWS.minBy { kotlin.math.abs(it - r) } },
+        agendaView = AgendaView.fromId(sp.getString(KEY_AGENDA_VIEW, null)),
+        weekStart = sp.getInt(KEY_WEEK_START, 0).takeIf { it in 1..7 }?.let(java.time.DayOfWeek::of),
         todayOnlyWithEvents = sp.getBoolean(KEY_TODAY_ONLY_WITH_EVENTS, false),
         calendar = CalendarSystem.fromId(sp.getString(KEY_CALENDAR, null)),
         showOtherDate = sp.getBoolean(KEY_SHOW_OTHER_DATE, true),
@@ -51,6 +53,8 @@ class Prefs(context: Context) {
         googleWidgetId = sp.getInt(KEY_GOOGLE_WIDGET, 0),
     )
 
+    fun setAgendaView(view: AgendaView) = update { putString(KEY_AGENDA_VIEW, view.id) }
+    fun setWeekStart(day: java.time.DayOfWeek?) = update { putInt(KEY_WEEK_START, day?.value ?: 0) }
     fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }
     fun setTodayOnlyWithEvents(on: Boolean) = update { putBoolean(KEY_TODAY_ONLY_WITH_EVENTS, on) }
     fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
@@ -372,6 +376,8 @@ class Prefs(context: Context) {
         private const val KEY_SET_WALLPAPER = "set_as_wallpaper"
         private const val KEY_WALLPAPER_APPLIED = "wallpaper_applied"
         private const val KEY_GLANCE = "glance_cards"
+        private const val KEY_AGENDA_VIEW = "agenda_view"
+        private const val KEY_WEEK_START = "week_start"
         private const val KEY_TODAY_ROWS = "today_rows"
         private const val KEY_TODAY_ONLY_WITH_EVENTS = "today_only_with_events"
         private const val KEY_CALENDAR = "calendar"

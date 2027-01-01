@@ -183,7 +183,7 @@ fun GoogleMissingDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun DialogPill(text: String, fill: Color, content: Color, modifier: Modifier, onClick: () -> Unit) {
+internal fun DialogPill(text: String, fill: Color, content: Color, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier
             .pressable(onClick = onClick)

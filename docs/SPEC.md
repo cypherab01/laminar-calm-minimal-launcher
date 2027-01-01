@@ -96,6 +96,8 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2027-01-01 | Media card | Hides when nothing plays: stopped → at once, paused → after **2 minutes** (time to resume), even if the player is still in recents |
 | 2027-01-01 | App list | **Suggested apps** row (on), **Opens today** beside each app (on), **Package names** (off), each a switch in Settings → App list |
 | 2027-01-01 | Daily open limits | Owner: a **strict** limit on opens per app per day, to use the phone less. Used up → Laminar refuses until tomorrow, no override. Raising or removing a limit waits for the next day; lowering counts at once. Opens from anywhere count, but only Laminar can refuse. The phone app is never offered. Code-gated and limited apps are never suggested |
+| 2027-01-01 | New event | Owner: add events from the Today card, with the day picked in **AD or BS** (starts in the calendar chosen for the date header) and converted for them. Laminar fills in title, day, all day / time; **Google Calendar opens to save it** (reminders, repeats, account stay there), so no calendar write permission |
+| 2027-01-01 | Today card views | Owner: see beyond today. **Today / Week / Month** in the card's header, same height in all three so home doesn't move; the last one used stays. **Week starts on** is the user's choice (default automatic: Sunday with BS, the region's habit with AD). Month = the BS or AD month in use. A free day names the next event |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -147,14 +149,20 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
    | Longest break | `3h 5m` · `longest today`: longest screen-off (or phone-off) stretch since local midnight; **resets at midnight**, so an overnight break counts from 12 am | as Screen time |
    | Unlocks | `23` · `today`: times the phone was unlocked since local midnight (lock-screen dismissals, as Digital Wellbeing counts; with no lock screen, each screen-on). Android 9+ | as Screen time |
    | World clock | `9:31 pm`, label = city · offset vs. phone (`+5h 45m`); **blank** when it's the phone's own time | nothing |
-2. **Today**: today's remaining events from every synced calendar: colour bar, title, `12:30–13:30 · in 27m` / location.
+2. **Today**: what's ahead, from every synced calendar. Header: **Today** (what's left of today) · **Week** · **Month**, count at the right, **+**. Events: colour bar, title, `12:30–13:30 · in 27m` / location.
    Always **full width**. **Height**: 3 (default), 5 or 8 event rows (Settings → Widgets → Today card events), fixed regardless of how many events there are;
    extra events scroll inside (bottom edge fades, header shows `+N more`). If home needs the room for placed apps, the card
    gets shorter instead (the grid always keeps enough rows for every app). The 12dp gap under the card belongs to the layout,
    so a squeezed card never touches the media card below it.
-   Tap an event → that event. Tap anywhere else on the card → the calendar app (to add events). Empty day: "Free for the rest of the day · Tap to open your calendar".
+   Tap an event → that event. Tap anywhere else on the card → the calendar app. Empty day: "Free for the rest of the day".
+   **Week**: a strip of seven days (numbers in AD or BS, today tinted, past days faint, a dot where something is on) over the rest of the week's events, grouped by day.
+   Tap a day → only that day (past ones too), again → back to the week. **Month**: the rest of the month in the calendar in use, grouped by day.
+   A longer event is listed once, under its first day in view. Nothing left → a line saying so and `Next: title · Tomorrow 10:00` (up to 32 days ahead; tap opens it).
+   **+** (top right of the card) → **New event**, on today or the day picked in the strip: title as the heading, the day in both calendars with an **AD / BS** switch, month grid,
+   **All day** (default) or **At a time** with a start time and 30m / 1h / 2h / 3h. **Next** opens Google Calendar's new-event page filled in (another calendar app if it's missing, a toast if there's none); nothing is saved until
+   the user saves there. Works without calendar permission. BS covers 2070–2090.
    **Show Today card** (Settings → Widgets, shown while Today is on): **Always** (default) or **With events**: the card is hidden
-   while there's nothing left today or calendar access is missing, and fades/expands in when an event appears (grid takes the space).
+   while there's nothing left **today** (whatever the view) or calendar access is missing, and fades/expands in when an event appears (grid takes the space).
    Without calendar permission the card asks for it on tap.
 3. **Media**: shown only while something is playing (slides in/out): art, title, artist, ⏮ ⏯ ⏭; tap opens the playing app at its
    now-playing screen (the session's own activity, sent with Android 14+'s explicit background-start allowance), else the app itself.
@@ -313,6 +321,7 @@ notification listener (service), accessibility (service).
 - Lock needs Android 9+. Wallpaper blur needs Android 12+ **and** the device allowing cross-window blur
   (it's off in battery saver); otherwise overlays use the scrim only.
 - If calendar/location was denied with "don't ask again", **Allow** does nothing; the user must enable it in app info.
+- New event: a yearly repeat set in Google Calendar follows the AD date, so a BS birthday or tithi drifts by a day or so each year. With Show Today card on **With events**, the + is hidden along with the card.
 - Daily open limits only stop launches from Laminar's app icons, search and plain Google bar: not notifications, recents, Google's widget, the media card or other apps. Changing the phone's date gets around them.
 - When Laminar isn't the default home app, Android shows it in recents while it's in front.
 - Code gate doesn't catch launches from outside Laminar, nor taps on Google's own search widget. Weather uses last known location only.

@@ -7,10 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
 
 data class CalendarEvent(
     val id: Long,
@@ -27,20 +25,22 @@ sealed interface CalendarState {
     data class Events(val events: List<CalendarEvent>) : CalendarState
 }
 
-/** Reads today's remaining events from every synced calendar (Google Calendar included). */
+/** Reads events from every synced calendar (Google Calendar included). */
 class CalendarRepository(private val context: Context) {
 
     fun hasPermission() = ContextCompat.checkSelfPermission(
         context, Manifest.permission.READ_CALENDAR,
     ) == PackageManager.PERMISSION_GRANTED
 
-    fun today(): CalendarState {
+    /** This week's events and those of the next [DAYS_AHEAD] days; [Agenda] sorts them into views. */
+    fun upcoming(): CalendarState {
         if (!hasPermission()) return CalendarState.NoPermission
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
-        val dayStart = today.atStartOfDay(zone).toInstant().toEpochMilli()
-        val dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val now = System.currentTimeMillis()
+        val from = today.minusDays(6) // the week in view may have started up to six days ago
+        val to = today.plusDays(DAYS_AHEAD)
+        val dayStart = from.atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayEnd = to.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val day = 24 * 60 * 60 * 1000L
 
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
@@ -75,19 +75,11 @@ class CalendarRepository(private val context: Context) {
                         color = c.getInt(5),
                         location = c.getString(6)?.takeIf { it.isNotBlank() },
                     )
-                    val isToday = if (ev.allDay) {
-                        val first = Instant.ofEpochMilli(ev.begin).atZone(ZoneOffset.UTC).toLocalDate()
-                        val endExclusive = Instant.ofEpochMilli(ev.end).atZone(ZoneOffset.UTC).toLocalDate()
-                        !today.isBefore(first) && today.isBefore(endExclusive)
-                    } else {
-                        ev.end > now && ev.begin < dayEnd
-                    }
-                    if (isToday) events += ev
+                    if (Agenda.firstDay(ev, zone) <= to && Agenda.lastDay(ev, zone) >= from) events += ev
                 }
             }
         }
-        // All-day events first, then by start time.
-        return CalendarState.Events(events.sortedWith(compareBy({ !it.allDay }, { it.begin })))
+        return CalendarState.Events(events)
     }
 
     fun openEvent(event: CalendarEvent) {
@@ -97,6 +89,28 @@ class CalendarRepository(private val context: Context) {
             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
+    }
+
+    /**
+     * Opens the calendar's own new-event page with [event] filled in (no calendar permission involved). Google
+     * Calendar if it's there, else whichever app takes events. False when none does.
+     */
+    fun insert(event: NewEvent): Boolean {
+        val zone = ZoneId.systemDefault()
+        val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+            .putExtra(CalendarContract.Events.TITLE, event.title)
+            .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, event.start == null)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMs(zone))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        event.endMs(zone)?.let { intent.putExtra(CalendarContract.EXTRA_EVENT_END_TIME, it) }
+        return runCatching { context.startActivity(Intent(intent).setPackage(GOOGLE_CALENDAR)) }.isSuccess ||
+            runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    companion object {
+        /** Enough for the rest of any month (BS months have up to 32 days) and for "Next: …" after a quiet spell. */
+        const val DAYS_AHEAD = 32L
+        private const val GOOGLE_CALENDAR = "com.google.android.calendar"
     }
 
     fun openCalendarToday() {

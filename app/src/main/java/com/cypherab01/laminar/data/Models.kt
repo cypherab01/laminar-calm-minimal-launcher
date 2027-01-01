@@ -80,7 +80,7 @@ const val MAX_DOCK = 6
 enum class HomeWidget(val id: String, val label: String, val description: String) {
     DATE("date", "Day & date", "Tuesday · 8 December"),
     GLANCE("glance", "Glance cards", "Three small cards at the top"),
-    TODAY("today", "Today", "Today's calendar events"),
+    TODAY("today", "Today", "Events today, this week or this month"),
     MEDIA("media", "Media", "Now playing with controls");
 }
 
@@ -256,6 +256,10 @@ data class LauncherSettings(
     val glanceCards: List<GlanceCard>,
     /** Today card height in event rows (one of [TODAY_ROWS]); more events scroll inside it. */
     val todayRows: Int,
+    /** Today card's view: today, this week or this month. */
+    val agendaView: AgendaView = AgendaView.TODAY,
+    /** First day of the week; null = by calendar and region (see [Agenda.weekStart]). */
+    val weekStart: java.time.DayOfWeek? = null,
     /** Today card shows only while there are events left today (hidden when free or without calendar access). */
     val todayOnlyWithEvents: Boolean = false,
     /** Calendar the home date header uses. */

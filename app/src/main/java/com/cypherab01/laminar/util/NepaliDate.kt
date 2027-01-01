@@ -65,6 +65,9 @@ object NepaliDate {
         return null
     }
 
+    /** Days in a BS month; the year must be in the table. */
+    fun monthLength(year: Int, month: Int): Int = MONTH_DAYS[year - FIRST_YEAR][month - 1]
+
     fun devanagari(n: Int, pad: Int = 0): String =
         n.toString().padStart(pad, '0').map { if (it.isDigit()) '०' + (it - '0') else it }.joinToString("")
 

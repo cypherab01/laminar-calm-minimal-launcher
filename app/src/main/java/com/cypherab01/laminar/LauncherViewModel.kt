@@ -16,6 +16,7 @@ import com.cypherab01.laminar.data.AppEntry
 import com.cypherab01.laminar.data.CalendarSystem
 import com.cypherab01.laminar.data.AzRow
 import com.cypherab01.laminar.data.buildAzRows
+import com.cypherab01.laminar.data.AgendaView
 import com.cypherab01.laminar.data.AppKey
 import com.cypherab01.laminar.data.AppLimit
 import com.cypherab01.laminar.data.AppOpen
@@ -24,6 +25,7 @@ import com.cypherab01.laminar.data.AppRepository
 import com.cypherab01.laminar.data.CalendarEvent
 import com.cypherab01.laminar.data.CalendarRepository
 import com.cypherab01.laminar.data.CalendarState
+import com.cypherab01.laminar.data.NewEvent
 import com.cypherab01.laminar.data.Background
 import com.cypherab01.laminar.data.BackgroundFilter
 import com.cypherab01.laminar.data.GlanceCard
@@ -51,6 +53,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDate
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
 import com.cypherab01.laminar.system.expandNotificationShade
@@ -246,7 +249,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
-            _calendar.value = withContext(Dispatchers.IO) { calendarRepo.today() }
+            _calendar.value = withContext(Dispatchers.IO) { calendarRepo.upcoming() }
         }
         refreshWeather(force = false)
     }
@@ -452,6 +455,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun setGlanceCard(index: Int, card: GlanceCard) = prefs.setGlanceCard(index, card)
+    fun setAgendaView(view: AgendaView) = prefs.setAgendaView(view)
+    fun setWeekStart(day: DayOfWeek?) = prefs.setWeekStart(day)
     fun setTodayRows(rows: Int) = prefs.setTodayRows(rows)
     fun setTodayOnlyWithEvents(on: Boolean) = prefs.setTodayOnlyWithEvents(on)
     fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
@@ -555,6 +560,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openEvent(event: CalendarEvent) = calendarRepo.openEvent(event)
     fun openCalendar() = calendarRepo.openCalendarToday()
+    fun addEvent(event: NewEvent) {
+        if (!calendarRepo.insert(event)) Toast.makeText(ctx, "No calendar app to add events with", Toast.LENGTH_LONG).show()
+    }
 
     // --- Permission screens -----------------------------------------------------------------
 

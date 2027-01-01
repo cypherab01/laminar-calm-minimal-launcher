@@ -77,6 +77,12 @@ import com.cypherab01.laminar.data.Background
 import com.cypherab01.laminar.data.GENERATED_COUNT
 import com.cypherab01.laminar.data.CalendarSystem
 import com.cypherab01.laminar.data.AppKey
+import com.cypherab01.laminar.data.Agenda
+import java.time.DayOfWeek
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.MaterialTheme
 import com.cypherab01.laminar.data.AppLimit
 import com.cypherab01.laminar.system.LaminarTile
 import com.cypherab01.laminar.ui.LimitedAppsPicker
@@ -141,6 +147,8 @@ class SettingsCallbacks(
     val onSetSetAsWallpaper: (Boolean) -> Unit,
     val onEditGlance: (Int) -> Unit,
     val onSetTodayRows: (Int) -> Unit,
+    /** Null = automatic. */
+    val onSetWeekStart: (DayOfWeek?) -> Unit,
     val onSetTodayOnlyWithEvents: (Boolean) -> Unit,
     val onSetCalendar: (CalendarSystem) -> Unit,
     val onSetShowOtherDate: (Boolean) -> Unit,
@@ -214,6 +222,7 @@ fun SettingsScreen(
             .distinctBy { it.packageName }
     }
     val limitedApps = limitChoices.filter { (settings.appLimits[it.packageName]?.on(today) ?: 0) > 0 }
+    var pickingWeekStart by remember { mutableStateOf(false) }
     var editingLimit by remember { mutableStateOf<AppEntry?>(null) }
     val missing = PERMISSION_STEPS.count { !it.granted(permissions) }
     var browsingBackgrounds by rememberSaveable { mutableStateOf(false) }
@@ -387,7 +396,6 @@ fun SettingsScreen(
                         GlassSwitch(settings.showOtherDate) { callbacks.onSetShowOtherDate(it) }
                     }
                 }
-                Divider(colors)
                 if (settings.shows(HomeWidget.TODAY)) {
                     Divider(colors)
                     Segmented(
@@ -400,7 +408,11 @@ fun SettingsScreen(
                 }
                 Divider(colors)
                 Segmented("Today card events", TODAY_ROWS, settings.todayRows, onSet = callbacks.onSetTodayRows)
-
+                Divider(colors)
+                SettingRow("Week starts on", weekDayName(Agenda.weekStart(settings.weekStart, settings.calendar)) +
+                    if (settings.weekStart == null) " · automatic" else "", onClick = { pickingWeekStart = true }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                }
             }
         }
 
@@ -569,6 +581,22 @@ fun SettingsScreen(
         }
     }
 
+    if (pickingWeekStart) {
+        LaminarDialog("Week starts on", onDismiss = { pickingWeekStart = false }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                (listOf<DayOfWeek?>(null, DayOfWeek.SUNDAY) + DayOfWeek.entries.dropLast(1)).forEach { day ->
+                    DialogRow(
+                        if (day == null) "Automatic (${weekDayName(Agenda.weekStart(null, settings.calendar))})" else weekDayName(day),
+                        trailing = if (day == settings.weekStart) {
+                            { Icon(Icons.Outlined.Check, "Selected", tint = MaterialTheme.colorScheme.primary) }
+                        } else null,
+                        onClick = { callbacks.onSetWeekStart(day); pickingWeekStart = false },
+                    )
+                }
+            }
+        }
+    }
+
     if (pickingClock) {
         LaminarDialog("World clock", onDismiss = { pickingClock = false }) {
             WORLD_CLOCKS.forEach { (label, zone) ->
@@ -580,6 +608,8 @@ fun SettingsScreen(
         }
     }
 }
+
+private fun weekDayName(day: DayOfWeek) = day.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
 
 @Composable
 private fun Group(title: String, footer: String?, content: @Composable ColumnScope.() -> Unit) {

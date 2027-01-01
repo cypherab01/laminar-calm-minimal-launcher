@@ -12,7 +12,7 @@ with the one exception described under *Weather*.
 |---|---|---|
 | App list (apps with a launcher icon only) | Showing and searching your installed apps | No |
 | Usage access | Screen time, longest break, per-app usage and opens (search ranking, suggestions, daily limits) | No |
-| Calendar (read) | Today's events on the Today card | No |
+| Calendar (read) | Your events on the Today card (this week and the next 32 days). New events you fill in are handed to your calendar app, which saves them; Laminar doesn't keep them | No |
 | Approximate location | Local weather on the Weather card | **Yes**, see *Weather* |
 | Notification access | Only to find the media session for the Now-playing card. Notification contents are not read or stored | No |
 | Accessibility service | Only to lock the screen (double-tap / Lock button / Lock tile) and open the notification shade. It subscribes to no accessibility events and cannot read screen content. No data is collected or shared through it. Laminar shows this explanation and asks you to agree before opening Accessibility settings | No |
