@@ -36,6 +36,7 @@ import androidx.compose.ui.window.Dialog
 import com.cypherab01.laminar.RemovedItem
 import com.cypherab01.laminar.data.AppEntry
 import com.cypherab01.laminar.data.Zone
+import com.cypherab01.laminar.util.Format
 import com.cypherab01.laminar.ui.theme.LocalLaminarColors
 import com.cypherab01.laminar.ui.theme.Motion
 import com.cypherab01.laminar.ui.theme.Radii
@@ -108,13 +109,9 @@ fun UndoToast(removed: RemovedItem?, onUndo: () -> Unit, onTimeout: (Long) -> Un
     }
 }
 
-/**
- * Small iOS-alert-style confirm before uninstalling: app icon, `Uninstall YouTube?`, what it
- * means, and Cancel / Uninstall. Android then shows its own final confirmation (it always does
- * for an app that isn't the device owner), so this one is about not uninstalling by a slip of the drag.
- */
+/** Today's opens are used up. No way around it here on purpose: the limit comes back at midnight. */
 @Composable
-fun UninstallDialog(app: AppEntry, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun LimitReachedDialog(app: AppEntry, opens: Int, usageMs: Long, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -128,7 +125,7 @@ fun UninstallDialog(app: AppEntry, onConfirm: () -> Unit, onDismiss: () -> Unit)
                 AppIcon(app, 56.dp)
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "Uninstall ${app.label}?",
+                    "Enough ${app.label} for today",
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -136,18 +133,19 @@ fun UninstallDialog(app: AppEntry, onConfirm: () -> Unit, onDismiss: () -> Unit)
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "The app and its data will be removed from this phone.",
+                    buildString {
+                        append(if (opens == 1) "Opened once" else "Opened $opens times")
+                        if (usageMs >= 60_000) append(", ${Format.duration(usageMs)} in total")
+                        append(". It opens from Laminar again tomorrow.")
+                    },
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(20.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DialogPill("Cancel", MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), onDismiss)
-                    DialogPill("Uninstall", MaterialTheme.colorScheme.error, Color.White, Modifier.weight(1f), onConfirm)
-                }
+                DialogPill("OK", MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    MaterialTheme.colorScheme.onSurface, Modifier.fillMaxWidth(), onDismiss)
             }
         }
     }

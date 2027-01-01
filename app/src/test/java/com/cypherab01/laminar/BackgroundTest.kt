@@ -3,11 +3,13 @@ package com.cypherab01.laminar
 import com.cypherab01.laminar.data.Background
 import com.cypherab01.laminar.data.BackgroundStyle
 import com.cypherab01.laminar.data.GENERATED_COUNT
-import com.cypherab01.laminar.ui.theme.BackgroundFilter
+import com.cypherab01.laminar.data.BackgroundFilter
 import com.cypherab01.laminar.ui.theme.CURATED_COUNT
 import com.cypherab01.laminar.ui.theme.CURATED_GENERATED
 import com.cypherab01.laminar.ui.theme.CURATED_INDICES
 import com.cypherab01.laminar.ui.theme.computeCuratedIndices
+import com.cypherab01.laminar.ui.theme.dailyBackground
+import com.cypherab01.laminar.ui.theme.fits
 import com.cypherab01.laminar.ui.theme.galleryFor
 import com.cypherab01.laminar.ui.theme.generatedPalette
 import com.cypherab01.laminar.ui.theme.traitDistance
@@ -58,10 +60,26 @@ class BackgroundTest {
     }
 
     @Test fun dailyChangesEveryDayAndIsStable() {
-        val days = (20_000L until 20_060L).map(Background::daily)
-        assertEquals(days, (20_000L until 20_060L).map(Background::daily))
+        val days = (20_000L until 20_060L).map { Background.daily(it) }
+        assertEquals(days, (20_000L until 20_060L).map { Background.daily(it) })
         days.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
-        days.forEach { assertTrue(it is Background.Generated && it.index in 0 until GENERATED_COUNT) }
+        days.forEach { assertTrue(it.index in 0 until GENERATED_COUNT) }
+    }
+
+    @Test fun dailyStaysInItsCategory() {
+        val range = 20_000L until 20_365L
+        assertEquals(range.map { Background.daily(it) }, range.map { dailyBackground(it, BackgroundFilter.ALL) })
+        BackgroundFilter.entries.forEach { f ->
+            val days = range.map { dailyBackground(it, f) }
+            assertEquals(days, range.map { dailyBackground(it, f) })
+            days.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
+            days.forEach { assertTrue("$it isn't $f", generatedPalette((it as Background.Generated).index, dark = true).traits!!.fits(f)) }
+        }
+    }
+
+    @Test fun categoryIdsRoundTrip() {
+        BackgroundFilter.entries.forEach { assertEquals(it, BackgroundFilter.fromId(it.id)) }
+        assertEquals(BackgroundFilter.ALL, BackgroundFilter.fromId(null))
     }
 
     @Test fun generatedIsDeterministicAndVaried() {

@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.GridView
 import androidx.activity.compose.BackHandler
 import com.cypherab01.laminar.data.MAX_RECENT_BACKGROUNDS
-import com.cypherab01.laminar.ui.theme.BackgroundFilter
+import com.cypherab01.laminar.data.BackgroundFilter
 import com.cypherab01.laminar.ui.theme.CURATED_GENERATED
 import com.cypherab01.laminar.ui.theme.galleryFor
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -77,6 +77,10 @@ import com.cypherab01.laminar.data.Background
 import com.cypherab01.laminar.data.GENERATED_COUNT
 import com.cypherab01.laminar.data.CalendarSystem
 import com.cypherab01.laminar.data.AppKey
+import com.cypherab01.laminar.data.AppLimit
+import com.cypherab01.laminar.system.LaminarTile
+import com.cypherab01.laminar.ui.LimitedAppsPicker
+import java.time.LocalDate
 import com.cypherab01.laminar.data.GlanceCard
 import com.cypherab01.laminar.data.HomeWidget
 import com.cypherab01.laminar.data.LauncherSettings
@@ -133,6 +137,7 @@ class SettingsCallbacks(
     val onSetWidget: (HomeWidget, Boolean) -> Unit,
     val onSetBackground: (Background) -> Unit,
     val onSetDailyBackground: (Boolean) -> Unit,
+    val onSetDailyFilter: (BackgroundFilter) -> Unit,
     val onSetSetAsWallpaper: (Boolean) -> Unit,
     val onEditGlance: (Int) -> Unit,
     val onSetTodayRows: (Int) -> Unit,
@@ -144,6 +149,14 @@ class SettingsCallbacks(
     /** Search bar look: Google's own widget (true) or Laminar's plain bar. */
     val onSetGoogleStyle: (Boolean) -> Unit,
     val onSetHomeColumns: (Int) -> Unit,
+    val onSetSuggestApps: (Boolean) -> Unit,
+    val onSetShowOpens: (Boolean) -> Unit,
+    val onSetShowPackageNames: (Boolean) -> Unit,
+    /** Packages with a daily open limit, out of those the picker offered. */
+    val onChooseLimited: (selected: Set<String>, offered: Set<String>) -> Unit,
+    /** Opens a day for a package; 0 removes the limit. */
+    val onSetLimit: (String, Int) -> Unit,
+    val onAddTile: (LaminarTile) -> Unit,
     val onUngate: (String) -> Unit,
     val onSetGated: (Set<String>) -> Unit,
     val onSetHidden: (Set<AppKey>) -> Unit,
@@ -169,6 +182,9 @@ fun SettingsScreen(
     visibleApps: List<AppEntry>,
     /** False: hidden apps aren't named anywhere on this screen. */
     hiddenUnlocked: Boolean,
+    opensToday: Map<String, Int>,
+    /** Never offered a limit. */
+    dialerPackage: String?,
     actions: PermissionActions,
     callbacks: SettingsCallbacks,
     /** Home cells visible on this screen (limits how many home apps can be chosen). */
@@ -190,6 +206,14 @@ fun SettingsScreen(
     val hiddenApps = remember(settings.hiddenApps, apps) { apps.filter { it.key in settings.hiddenApps } }
     // Locked again (screen off, app left): don't bring the picker back on the next unlock.
     LaunchedEffect(hiddenUnlocked) { if (!hiddenUnlocked && picking == "hidden") picking = null }
+    val today = LocalDate.now().toEpochDay()
+    // Hidden apps aren't named here while locked; their limits stay in force.
+    val limitChoices = remember(apps, visibleApps, hiddenUnlocked, dialerPackage) {
+        (if (hiddenUnlocked) apps else visibleApps).filter { !it.isSettings && it.packageName != dialerPackage }
+            .distinctBy { it.packageName }
+    }
+    val limitedApps = limitChoices.filter { (settings.appLimits[it.packageName]?.on(today) ?: 0) > 0 }
+    var editingLimit by remember { mutableStateOf<AppEntry?>(null) }
     val missing = PERMISSION_STEPS.count { !it.granted(permissions) }
     var browsingBackgrounds by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -225,7 +249,7 @@ fun SettingsScreen(
         item {
             val usingWallpaper = settings.background == Background.SYSTEM
             Group("Background", when {
-                settings.dailyBackground -> "A new background every day. Pick one to keep it until tomorrow."
+                settings.dailyBackground -> "A new background every day, from all of them or one category. Pick one by hand to keep it until tomorrow."
                 usingWallpaper -> "Using your phone's wallpaper. Built-in backgrounds keep the glass look consistent."
                 else -> "Surprise me and Change every day draw from 100,000 generated backgrounds; Recent keeps the last $MAX_RECENT_BACKGROUNDS."
             }) {
@@ -243,6 +267,12 @@ fun SettingsScreen(
                 SettingRow("Change every day", "A fresh generated background each morning",
                     onClick = { callbacks.onSetDailyBackground(!settings.dailyBackground) }) {
                     GlassSwitch(settings.dailyBackground) { callbacks.onSetDailyBackground(it) }
+                }
+                if (settings.dailyBackground) {
+                    Divider(colors)
+                    Text("Pick from", color = colors.content, fontSize = 16.sp,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp))
+                    CategoryChips(settings.dailyFilter, callbacks.onSetDailyFilter)
                 }
                 if (!usingWallpaper || settings.dailyBackground) {
                     Divider(colors)
@@ -284,6 +314,34 @@ fun SettingsScreen(
                     Divider(colors)
                     Segmented("Search bar style", listOf(false, true), settings.googleWidgetId != 0,
                         { if (it) "Google" else "Plain" }, callbacks.onSetGoogleStyle)
+                }
+            }
+        }
+
+        item {
+            Group("App list", if (permissions.usageAccess) "Suggestions are worked out on the phone from when you use what. Apps with a code screen or a daily limit are never suggested."
+                else "Allow usage access (Permissions, below) for suggestions and full counts. Until then only opens from Laminar are counted.") {
+                SettingRow("Suggested apps", "Your likely next apps, above the list", onClick = {
+                    callbacks.onSetSuggestApps(!settings.suggestApps)
+                }) { GlassSwitch(settings.suggestApps) { callbacks.onSetSuggestApps(it) } }
+                Divider(colors)
+                SettingRow("Opens today", "How often and how long, beside each app", onClick = {
+                    callbacks.onSetShowOpens(!settings.showOpens)
+                }) { GlassSwitch(settings.showOpens) { callbacks.onSetShowOpens(it) } }
+                Divider(colors)
+                SettingRow("Package names", "Under each app's name", onClick = {
+                    callbacks.onSetShowPackageNames(!settings.showPackageNames)
+                }) { GlassSwitch(settings.showPackageNames) { callbacks.onSetShowPackageNames(it) } }
+            }
+        }
+
+        item {
+            Group("Quick Settings tiles", "Extra buttons for Android's pull-down panel, next to Flashlight and Wi-Fi.") {
+                LaminarTile.entries.forEachIndexed { i, tile ->
+                    if (i > 0) Divider(colors)
+                    SettingRow(tile.label, null, onClick = { callbacks.onAddTile(tile) }) {
+                        Text("Add", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -404,6 +462,33 @@ fun SettingsScreen(
         }
 
         item {
+            Group("Daily open limits", "Once an app's opens are used up, Laminar won't open it until tomorrow. Opens from notifications and recents count too, " +
+                "but only Laminar refuses. A lower limit counts now; a higher one, or none, only from tomorrow.") {
+                SettingRow("Choose apps", if (limitedApps.isEmpty()) "None yet" else "${limitedApps.size} limited",
+                    onClick = { picking = "limits" }) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
+                }
+                limitedApps.forEach { app ->
+                    Divider(colors)
+                    val limit = settings.appLimits.getValue(app.packageName)
+                    val later = limit.pendingOn(today)?.let { if (it == 0) " · no limit from tomorrow" else " · $it from tomorrow" }.orEmpty()
+                    Row(
+                        Modifier.fillMaxWidth().clickable { editingLimit = app }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIcon(app, 30.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(app.label, color = colors.content, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${opensToday[app.packageName] ?: 0} opened today$later", color = colors.muted, fontSize = 13.sp)
+                        }
+                        Text("${limit.on(today)} a day", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        item {
             Group("Hidden apps", "Kept out of home, the dock, the app list and search. Opens with your phone's fingerprint or PIN " +
                 "(if it has a screen lock). Android's own settings and recents still show these apps.") {
                 if (!hiddenUnlocked) {
@@ -464,8 +549,22 @@ fun SettingsScreen(
             onDone = { callbacks.onChooseDock(it); picking = null }, onDismiss = { picking = null })
         "gate" -> CodeGatePicker(settings, if (hiddenUnlocked) apps else visibleApps,
             onDone = { callbacks.onSetGated(it + secretGated); picking = null }, onDismiss = { picking = null })
+        "limits" -> LimitedAppsPicker(limitedApps.map { it.packageName }.toSet(), limitChoices,
+            onDone = { selected, offered -> callbacks.onChooseLimited(selected, offered); picking = null },
+            onDismiss = { picking = null })
         "hidden" -> if (hiddenUnlocked) HiddenAppsPicker(settings, apps,
             onDone = { callbacks.onSetHidden(it); picking = null }, onDismiss = { picking = null })
+    }
+
+    editingLimit?.let { app ->
+        LaminarDialog("${app.label}: opens a day", onDismiss = { editingLimit = null }) {
+            (AppLimit.CHOICES + 0).forEach { n ->
+                DialogRow(if (n == 0) "No limit (from tomorrow)" else "$n", onClick = {
+                    callbacks.onSetLimit(app.packageName, n)
+                    editingLimit = null
+                })
+            }
+        }
     }
 
     if (pickingClock) {
@@ -595,24 +694,7 @@ private fun BackgroundGallery(current: Background, onPick: (Background) -> Unit,
             Spacer(Modifier.width(12.dp))
             Text("Backgrounds", color = colors.content, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(BackgroundFilter.entries) { f ->
-                val selected = f == filter
-                Box(
-                    Modifier
-                        .clip(Radii.pill)
-                        .then(if (selected) Modifier.background(colors.selected) else Modifier.glassInset(colors, Radii.pill))
-                        .clickable { filter = f }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(f.label, color = if (selected) colors.onSelected else colors.content,
-                        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
+        CategoryChips(filter) { filter = it }
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
@@ -631,6 +713,30 @@ private fun BackgroundGallery(current: Background, onPick: (Background) -> Unit,
                     Text(bg.label, color = if (bg == current) colors.content else colors.muted, fontSize = 12.sp,
                         fontWeight = if (bg == current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                 }
+            }
+        }
+    }
+}
+
+/** Background categories as pills in a sideways row (the gallery's filter, and Change every day's source). */
+@Composable
+private fun CategoryChips(current: BackgroundFilter, onPick: (BackgroundFilter) -> Unit) {
+    val colors = LocalLaminarColors.current
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(BackgroundFilter.entries) { f ->
+            val selected = f == current
+            Box(
+                Modifier
+                    .clip(Radii.pill)
+                    .then(if (selected) Modifier.background(colors.selected) else Modifier.glassInset(colors, Radii.pill))
+                    .clickable { onPick(f) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(f.label, color = if (selected) colors.onSelected else colors.content,
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

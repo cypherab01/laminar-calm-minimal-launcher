@@ -41,6 +41,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.cypherab01.laminar.data.AppEntry
 import com.cypherab01.laminar.data.AppKey
+import com.cypherab01.laminar.data.AppLimit
 import com.cypherab01.laminar.data.LauncherSettings
 import com.cypherab01.laminar.data.MAX_DOCK
 import com.cypherab01.laminar.data.Slot
@@ -228,6 +229,27 @@ fun HiddenAppsPicker(settings: LauncherSettings, apps: List<AppEntry>, onDone: (
         max = null,
         // Hidden apps that aren't available right now (work profile off, uninstalled) stay hidden.
         onDone = { keys -> onDone(settings.hiddenApps - installed.toSet() + keys) },
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+fun LimitedAppsPicker(
+    limited: Set<String>,
+    apps: List<AppEntry>,
+    onDone: (selected: Set<String>, offered: Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val choices = apps.filter { !it.isSettings }.distinctBy { it.packageName }
+    AppPickerDialog(
+        title = "Daily open limits",
+        note = "New ones start at ${AppLimit.DEFAULT} opens a day. Unticking an app counts from tomorrow.",
+        apps = choices,
+        initial = choices.filter { it.packageName in limited }.map { it.key },
+        max = null,
+        onDone = { keys ->
+            onDone(keys.map { it.component.packageName }.toSet(), choices.map { it.packageName }.toSet())
+        },
         onDismiss = onDismiss,
     )
 }

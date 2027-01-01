@@ -13,6 +13,17 @@ entry, the GitHub release text and (shortened) the Play notes. See `docs/RELEASE
 - **Google search bar.** Settings → Home → Google search bar puts a glass bar just above the dock that opens the Google app's search. Off by
   default. If the Google app is missing or turned off, an alert says so.
   **Search bar style** picks the plain bar or Google's own widget with its extra buttons (Android asks once to allow widgets).
+- **Change every day, from one category.** Settings → Background → Pick from: All, Warm, Cool, Green, Mono or Patterned.
+- **Daily open limits.** Settings → Daily open limits: choose apps and how often each may be opened a day. Used up, Laminar won't open it until tomorrow.
+  Raising or removing a limit only counts from the next day.
+- **Opens today** beside each app in the app list: how often and how long, before you tap (Settings → App list).
+- **Suggested apps** above the app list: likely next apps from your own habits, worked out on the phone.
+- **Package names** under app names, if you want them (off by default).
+- **Quick Settings tiles** for auto-brightness and locking the screen (Settings → Quick Settings tiles).
+- The music card goes away when the music does: at once when stopped, 2 minutes after a pause.
+- Uninstall goes straight to Android's own confirmation.
+- Fixed: apps looked pressed while scrolling or swiping across them.
+- Fixed: Laminar could show up in recent apps as a blank card.
 - **App search finds apps only.** The "Search the web" row and the Google suggestions setting are gone; Laminar no longer sends typed text anywhere.
 
 ## 1.2.0 — 2026-12-17

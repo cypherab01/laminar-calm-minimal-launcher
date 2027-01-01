@@ -90,6 +90,23 @@ class UsageCalculatorTest {
         assertEquals(2, s.unlocks)
     }
 
+    @Test fun opensCountComingToTheFront() {
+        fun r(pkg: String, at: Long, cls: String = "A") = ev(UsageCalculator.RESUMED, pkg, cls, at)
+        val opens = UsageCalculator.opens(listOf(
+            r("app", day - 5 * min),                 // yesterday, still open at midnight
+            r("app", day + 1 * min, "B"),            // its own second screen
+            r("laminar", day + 2 * min),
+            r("app", day + 3 * min),                 // 1
+            r("com.android.permissioncontroller", day + 4 * min),
+            r("app", day + 5 * min),                 // back from a permission dialog
+            r("other", day + 6 * min),               // other: 1
+            ev(UsageCalculator.SCREEN_NON_INTERACTIVE, "android", null, day + 7 * min),
+            r("other", day + 9 * min),               // unlocked back into it
+            r("app", day + 10 * min),                // 2
+        ), day, setOf("laminar"))
+        assertEquals(mapOf("app" to 2, "other" to 1), opens.groupingBy { it.pkg }.eachCount())
+    }
+
     @Test fun unlocksWithoutLockScreenCountScreenOns() {
         val s = run(
             ev(UsageCalculator.SCREEN_INTERACTIVE, "android", null, day + 60 * min),

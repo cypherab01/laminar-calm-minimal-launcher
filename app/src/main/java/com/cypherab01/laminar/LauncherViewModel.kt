@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.telecom.TelecomManager
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cypherab01.laminar.data.AppEntry
@@ -15,11 +17,15 @@ import com.cypherab01.laminar.data.CalendarSystem
 import com.cypherab01.laminar.data.AzRow
 import com.cypherab01.laminar.data.buildAzRows
 import com.cypherab01.laminar.data.AppKey
+import com.cypherab01.laminar.data.AppLimit
+import com.cypherab01.laminar.data.AppOpen
+import com.cypherab01.laminar.data.AppPredictor
 import com.cypherab01.laminar.data.AppRepository
 import com.cypherab01.laminar.data.CalendarEvent
 import com.cypherab01.laminar.data.CalendarRepository
 import com.cypherab01.laminar.data.CalendarState
 import com.cypherab01.laminar.data.Background
+import com.cypherab01.laminar.data.BackgroundFilter
 import com.cypherab01.laminar.data.GlanceCard
 import com.cypherab01.laminar.data.HomeWidget
 import com.cypherab01.laminar.data.Prefs
@@ -33,16 +39,19 @@ import com.cypherab01.laminar.data.WeatherState
 import com.cypherab01.laminar.system.DeviceStatusRepository
 import com.cypherab01.laminar.system.GoogleSearch
 import com.cypherab01.laminar.system.GoogleWidget
+import com.cypherab01.laminar.system.LaminarTile
 import com.cypherab01.laminar.system.LockAccessibilityService
 import com.cypherab01.laminar.system.MediaRepository
 import com.cypherab01.laminar.system.QuickActions
 import com.cypherab01.laminar.system.WallpaperSync
+import com.cypherab01.laminar.ui.theme.dailyBackground
 import com.cypherab01.laminar.ui.theme.palette
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import com.cypherab01.laminar.system.expandNotificationShade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -123,6 +132,37 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val usageByPackage: StateFlow<Map<String, Long>> = _usage.map { it?.perPackageMs ?: emptyMap() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    private val _ownOpens = MutableStateFlow(prefs.ownOpens(LocalDate.now().toEpochDay()))
+
+    /**
+     * Times each app was opened today, from anywhere (notifications and recents too). Without usage
+     * access only Laminar's own launches are known.
+     */
+    val opensToday: StateFlow<Map<String, Int>> = combine(_usage, _ownOpens) { usage, own ->
+        val all = usage?.perPackageOpens.orEmpty()
+        (all.keys + own.keys).associateWith { maxOf(all[it] ?: 0, own[it] ?: 0) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Opens of the days before today, read once a day. */
+    private val _history = MutableStateFlow<List<AppOpen>>(emptyList())
+    private var historyDay = Long.MIN_VALUE
+
+    /**
+     * Likely next apps. Apps with a code screen or a daily limit are never suggested: the point of those is to
+     * open them less.
+     */
+    val suggested: StateFlow<List<AppEntry>> = combine(
+        _usage, _history, visibleApps,
+        settings.map { Triple(it.suggestApps, it.gatedPackages, it.appLimits.keys) }.distinctUntilChanged(),
+    ) { usage, history, visible, (on, gated, limited) ->
+        if (!on || usage == null) return@combine emptyList()
+        val byPackage = visible.filter { !it.isSettings && !it.isWorkProfile }.groupBy { it.packageName }
+        AppPredictor.rank(history + usage.opens, System.currentTimeMillis(), ZoneId.systemDefault()).asSequence()
+            .filter { it !in gated && it !in limited }
+            .mapNotNull { byPackage[it]?.first() }
+            .take(SUGGESTED_COUNT).toList()
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     private val _calendar = MutableStateFlow<CalendarState>(CalendarState.Events(emptyList()))
     val calendar = _calendar.asStateFlow()
 
@@ -151,9 +191,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val _googleMissing = MutableStateFlow(false)
     val googleMissing = _googleMissing.asStateFlow()
 
-    /** App dropped on Uninstall, waiting for the confirm dialog. */
-    private val _uninstallAsk = MutableStateFlow<AppEntry?>(null)
-    val uninstallAsk = _uninstallAsk.asStateFlow()
+    /** App whose daily opens are used up, just tapped: an alert says so instead of opening it. */
+    private val _blocked = MutableStateFlow<AppEntry?>(null)
+    val blocked = _blocked.asStateFlow()
+    fun dismissBlocked() { _blocked.value = null }
 
     /** An app was just opened from Laminar: home plays its "leave" animation behind the opening window. */
     private val _launched = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -173,7 +214,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 val now = LocalDateTime.now()
                 val midnight = now.toLocalDate().plusDays(1).atStartOfDay()
                 delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1_000L) + 1_000L)
-                prefs.applyDailyBackground(LocalDate.now().toEpochDay())
+                applyDailyBackground()
             }
         }
         // Fill the dock and home with the phone's own apps for each role on first run.
@@ -192,11 +233,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called on every resume: re-read everything that may have changed while away. */
     fun refresh() {
-        prefs.applyDailyBackground(LocalDate.now().toEpochDay())
+        applyDailyBackground()
         quickActions.refresh()
         _permissions.value = readPermissions()
+        _ownOpens.value = prefs.ownOpens(today())
         viewModelScope.launch {
             _usage.value = withContext(Dispatchers.IO) { usageRepo.today() }
+            if (historyDay != today() && usageRepo.hasAccess() && settings.value.suggestApps) {
+                historyDay = today()
+                _history.value = withContext(Dispatchers.IO) { usageRepo.history() }
+            }
         }
         viewModelScope.launch {
             _calendar.value = withContext(Dispatchers.IO) { calendarRepo.today() }
@@ -218,7 +264,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         writeSettings = quickActions.canWriteSettings(),
     )
 
-    private fun isDefaultHome(): Boolean {
+    fun isDefaultHome(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roles = ctx.getSystemService(RoleManager::class.java)
             if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) return roles.isRoleHeld(RoleManager.ROLE_HOME)
@@ -248,6 +294,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun launch(app: AppEntry) {
         if (app.isSettings) {
             openSettings()
+        } else if (limitReached(app.packageName)) {
+            _overlay.value = Overlay.NONE
+            LaunchOrigin.clear()
+            _blocked.value = app
         } else if (app.packageName in settings.value.gatedPackages) {
             // Search closes (and takes its keyboard with it) just as for a normal launch;
             // the pause screen has its own keypad.
@@ -271,8 +321,41 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (appRepo.launch(app)) {
             _overlay.value = Overlay.NONE
             _launched.tryEmit(Unit)
+            countOpen(app.packageName, app.label)
         }
     }
+
+    private fun limitOf(packageName: String): Int = settings.value.appLimits[packageName]?.on(today()) ?: 0
+
+    private fun limitReached(packageName: String): Boolean {
+        val limit = limitOf(packageName)
+        return limit > 0 && (opensToday.value[packageName] ?: 0) >= limit
+    }
+
+    /** Counts a launch from here; with a limit, a toast says how many are used. */
+    private fun countOpen(packageName: String, label: String) {
+        val before = opensToday.value[packageName] ?: 0
+        val own = prefs.recordOpen(packageName, today())
+        _ownOpens.value = own
+        val limit = limitOf(packageName)
+        if (limit > 0) {
+            val used = maxOf(before + 1, own[packageName] ?: 0)
+            Toast.makeText(ctx, "$label: $used of $limit opens today", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Settings → Daily open limits: [selected] of the [offered] packages have one; new ones start at [AppLimit.DEFAULT]. */
+    fun chooseLimited(selected: Set<String>, offered: Set<String>) {
+        val limited = settings.value.appLimits.filterValues { it.on(today()) > 0 }.keys
+        prefs.setLimits(
+            (selected - limited).associateWith { AppLimit.DEFAULT } + ((offered - selected) intersect limited).associateWith { 0 },
+            today(),
+        )
+    }
+    fun setLimit(packageName: String, opens: Int) = prefs.setLimits(mapOf(packageName to opens), today())
+
+    /** The phone app is never offered a limit: calls must always be possible. */
+    val dialerPackage: String? = ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
 
     fun launchSlot(slot: Slot) {
         when (slot) {
@@ -289,14 +372,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun appInfo(app: AppEntry) = appRepo.openAppInfo(app)
 
-    /** Uninstall goes through Laminar's confirm dialog first, then Android's own. */
-    fun askUninstall(app: AppEntry) { _uninstallAsk.value = app }
-    fun cancelUninstall() { _uninstallAsk.value = null }
-    fun confirmUninstall() {
-        val app = _uninstallAsk.value ?: return
-        _uninstallAsk.value = null
-        appRepo.uninstall(app)
-    }
+    /** Android asks for confirmation itself. */
+    fun uninstall(app: AppEntry) = appRepo.uninstall(app)
 
     /** Removes [item] from [zone] and offers undo (a toast with the item's [label]). */
     fun removeWithUndo(zone: Zone, item: Slot, label: String) {
@@ -348,7 +425,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setWidgetVisible(widget: HomeWidget, visible: Boolean) = prefs.setWidgetVisible(widget, visible)
     fun setOnboarded(done: Boolean) = prefs.setOnboarded(done)
     fun setBackground(bg: Background) = prefs.setBackground(bg)
-    fun setDailyBackground(on: Boolean) = prefs.setDailyBackground(on, LocalDate.now().toEpochDay())
+    private fun today() = LocalDate.now().toEpochDay()
+    private fun applyDailyBackground() = today().let { day -> prefs.applyDailyBackground(day) { dailyBackground(day, it) } }
+    fun setDailyBackground(on: Boolean) = today().let { day -> prefs.setDailyBackground(on, day) { dailyBackground(day, it) } }
+    fun setDailyFilter(filter: BackgroundFilter) = today().let { day -> prefs.setDailyFilter(filter, day) { dailyBackground(day, it) } }
     fun setSetAsWallpaper(on: Boolean) = prefs.setSetAsWallpaper(on)
 
     private var wallpaperJob: Job? = null
@@ -375,6 +455,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setTodayOnlyWithEvents(on: Boolean) = prefs.setTodayOnlyWithEvents(on)
     fun setCalendar(calendar: CalendarSystem) = prefs.setCalendar(calendar)
     fun setShowOtherDate(show: Boolean) = prefs.setShowOtherDate(show)
+    fun setSuggestApps(on: Boolean) { prefs.setSuggestApps(on); if (on) refresh() }
+    fun setShowOpens(on: Boolean) = prefs.setShowOpens(on)
+    fun setShowPackageNames(on: Boolean) = prefs.setShowPackageNames(on)
+    fun addTile(tile: LaminarTile) = tile.requestAdd(ctx)
     fun setShowLabels(show: Boolean) = prefs.setShowLabels(show)
 
     /** Switching the bar on without the Google app shows an alert instead, and the switch stays off. */
@@ -453,12 +537,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Home search bar tapped. A code-gated Google app goes through the code screen like any other launch. */
     fun openGoogleSearch() {
-        val gatedApp = if (GoogleSearch.PACKAGE in settings.value.gatedPackages) {
-            apps.value.firstOrNull { it.packageName == GoogleSearch.PACKAGE && !it.isWorkProfile }
-        } else null
+        val google = apps.value.firstOrNull { it.packageName == GoogleSearch.PACKAGE && !it.isWorkProfile }
+        val held = GoogleSearch.PACKAGE in settings.value.gatedPackages || limitReached(GoogleSearch.PACKAGE)
         when {
-            gatedApp != null -> launch(gatedApp)
-            GoogleSearch.isAvailable(ctx) && GoogleSearch.open(ctx) -> _launched.tryEmit(Unit)
+            google != null && held -> launch(google)
+            GoogleSearch.isAvailable(ctx) && GoogleSearch.open(ctx) -> {
+                _launched.tryEmit(Unit)
+                countOpen(GoogleSearch.PACKAGE, google?.label ?: "Google")
+            }
             else -> { LaunchOrigin.clear(); _googleMissing.value = true }
         }
     }
@@ -497,6 +583,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         deviceStatusRepo.stop()
     }
 }
+
+/** Apps in the app list's Suggested row. */
+private const val SUGGESTED_COUNT = 5
 
 /** Quiet time after a background change before it's written to the phone's wallpaper. */
 private const val WALLPAPER_DEBOUNCE_MS = 800L

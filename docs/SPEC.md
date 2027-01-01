@@ -89,6 +89,13 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2027-01-01 | Hidden apps lock | Owner: **add a lock**. The section opens with the **phone's own** fingerprint / face / PIN screen (no separate Laminar PIN to forget), always on, no switch. Locks again when Settings closes or Laminar leaves the screen. A phone without a screen lock opens it without asking |
 | 2027-01-01 | Web search | Owner: **dropped from app search** (the "Search the web" row and the Google suggestions setting); swipe-up search finds apps only. Replaced by an optional **Google search bar just above the dock** that opens the Google app, switched on/off in Settings. Google app missing → an alert when switching on. Chosen for it: off by default, Laminar's own glass bar rather than Google's widget, and the same alert if the app goes missing later and the bar is tapped |
 | 2027-01-01 | Search bar style | Owner: offer **Google's own widget** besides the plain bar, for its AI and other buttons. Settings → Home → Search bar style **Plain** (default) / **Google**. AI, voice and Lens come only with the Google style: Google documents no way for other apps to open them directly |
+| 2027-01-01 | Daily background source | Owner: auto change from **all** or from **one category** (e.g. stay on patterned ones). **Pick from** chips under Change every day: All (default) / Warm / Cool / Green / Mono / Patterned, the gallery's categories. A chosen category stays until changed, even if a background from another one is picked by hand |
+| 2027-01-01 | Quick Settings tiles | Owner: tiles for **Auto-brightness** and **Lock screen** in Android's pull-down panel (Pixel has neither). Same permissions as before (Modify system settings, accessibility). Ideas offered, not built: screen timeout, screenshot, power menu |
+| 2027-01-01 | Press feedback | An app only looks pressed after the finger rests 100 ms, so scrolling or swiping across icons shows nothing; a quick tap still dips |
+| 2027-01-01 | Uninstall | Laminar's own confirm dialog **removed** (owner): Android asks anyway |
+| 2027-01-01 | Media card | Hides when nothing plays: stopped → at once, paused → after **2 minutes** (time to resume), even if the player is still in recents |
+| 2027-01-01 | App list | **Suggested apps** row (on), **Opens today** beside each app (on), **Package names** (off), each a switch in Settings → App list |
+| 2027-01-01 | Daily open limits | Owner: a **strict** limit on opens per app per day, to use the phone less. Used up → Laminar refuses until tomorrow, no override. Raising or removing a limit waits for the next day; lowering counts at once. Opens from anywhere count, but only Laminar can refuse. The phone app is never offered. Code-gated and limited apps are never suggested |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -111,7 +118,8 @@ There are 100,000 **generated** backgrounds (`No. 1` …), each drawn from its n
 3–4 blobs around the top/sides/bottom, sometimes a faint wave, ring or dune pattern), with its own accent and light/dark variants.
 The gallery only lists the **40 that look clearly different** from each other (after the presets); **Surprise me** jumps to a
 random one of all 100,000 (it then shows in Recent). **Change every day** picks a new generated one each day (at midnight, or the next time home
-shows); a hand pick holds for the rest of that day. **Also set as phone wallpaper** writes the background to the phone's home and
+shows); a hand pick holds for the rest of that day. **Pick from** (shown while it's on) limits it to one category: All / Warm / Cool / Green /
+Mono / Patterned; tapping one switches to today's background from it right away. **Also set as phone wallpaper** writes the background to the phone's home and
 lock screen (so Android 12+ system colours follow it), again whenever it or light/dark changes; hidden while Wallpaper is chosen.
 
 ### Layering rule
@@ -182,8 +190,7 @@ in proportion (Android 12+), as does the system wallpaper when that's the backgr
   Each pill's drop zone is generous (its band from the top of the screen to just below it); the pill grows and tints when hovered.
   - Dropped on **Remove** → gone at once, and a glass toast at the top reads `Removed YouTube from home` (or `from the dock`) ·
     **Undo** for 4 seconds; Undo puts it back in the same cell / dock position (first free cell if that one was taken since).
-  - Dropped on **Uninstall** → a small dialog (app icon, `Uninstall YouTube?`, "The app and its data will be removed from this
-    phone.", **Cancel** / red **Uninstall**); Uninstall then opens Android's own confirmation.
+  - Dropped on **Uninstall** → Android's own confirmation.
 - **No long-press menu**: long-press and release without moving does nothing. Placing = drag; code gate = Settings → Code screen;
   several apps at once = Settings → Home apps / Dock apps.
 
@@ -222,6 +229,12 @@ A window shrinking back into its icon on close, and power-button animations, nee
 - Matched letters are **bold** in each result, so it's visible why an app is listed.
 - The top result is **pre-selected** (highlighted, ↵ icon); **Enter opens it** without tapping. Typing `you` then Enter opens YouTube.
 - Apps only. No match → `No apps found`, and Enter does nothing. (Web search moved to the Google search bar on home.)
+- **Suggested** (Settings → App list, on by default, needs usage access): up to 5 likely next apps in a row above the A–Z list. Worked out on the phone
+  from today's and the last 7 days' opens: same time of day (and weekday / weekend), what usually follows the app just used, and how often.
+  Never the app just left, a hidden app, or one with a code screen or daily limit. Drag and tap work as in the list.
+- **Opens today** (on by default), right of each app: `12×` over `34m`; with a limit `3 / 10`, red once used up. An open = the app comes to the front after
+  another app or home (its own screens, system dialogs and unlocking back into it don't count). Without usage access only opens from Laminar count.
+- **Package names** (off by default): under each app's name.
 - Empty query → **every app A–Z** in a scrolling glass list with letter headers (`#` group last).
 - Long-press + drag any row onto the home grid or dock.
 - Long-press a result → drag it (home, dock, App info, Uninstall). Tap outside / Back / **Close** closes; with text typed the button reads **Clear** and empties the field.
@@ -256,7 +269,7 @@ Opened from search, search closes first (keyboard down) just like a normal launc
 ### Settings ("Laminar Settings", last in the app list), iOS-style grouped glass sections
 Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
 Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
-- **Background**: Recent row (last 20); All backgrounds (full page: chips + 3-wide phone tiles, presets + 40 distinct generated); Surprise me; Change every day (default off); Also set as phone wallpaper (default off).
+- **Background**: Recent row (last 20); All backgrounds (full page: chips + 3-wide phone tiles, presets + 40 distinct generated); Surprise me; Change every day (default off) + **Pick from** category chips (default All, shown while it's on); Also set as phone wallpaper (default off).
 - **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default), **Google search bar** (off by default; without the Google app, switching it on shows `Google app not installed` and it stays off), **Search bar style** Plain / Google (only while the bar is on).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
 - **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Also show the other calendar's date (default on, hidden while Day & date is off); Show Today card Always / With events (default Always, row hidden while Today is off); Today card events 3/5/8 (default 3).
@@ -264,6 +277,11 @@ Dragging it only offers Remove (no app info / uninstall). Long-pressing empty ho
 - **Permissions**: "Run setup guide" + every permission with status and Allow.
 - **About**: "Source code" opens the GitHub repository (GPL-3.0) in the browser.
 - **Code screen**: **Choose apps** (picker) + the gated apps listed with Remove.
+- **App list**: Suggested apps (on), Opens today (on), Package names (off).
+- **Quick Settings tiles**: Auto-brightness and Lock screen, each with **Add** (Android 13+ asks to add it; before that a toast explains how). Auto-brightness needs Modify system
+  settings (a tap opens that page if missing); Lock needs the accessibility service (if off, a tap opens Laminar's disclosure).
+- **Daily open limits**: **Choose apps** (picker; new ones start at 10 a day), then each app with `N opened today` and `N a day`; tap → 1/3/5/10/15/20/30/50 or no limit. A change that
+  waits shows `20 from tomorrow`. Opening a limited app shows a toast (`YouTube: 4 of 10 opens today`); used up → a dialog (`Enough YouTube for today`) with only OK.
 - **Hidden apps**: locked at first: one row, **Show hidden apps**, which asks for the phone's fingerprint / PIN (every time, even with nothing hidden, so it doesn't tell). Unlocked until
   Settings closes, an app opens or Laminar leaves the screen: **Choose apps** (picker, `N hidden`) + the hidden apps listed: tap opens one (through the code screen if it's gated), **Unhide** brings it back to the app list and search.
   Hiding takes the app off home and the dock. While locked, hidden apps are also left out of the Code screen section and its picker (they keep
@@ -295,6 +313,8 @@ notification listener (service), accessibility (service).
 - Lock needs Android 9+. Wallpaper blur needs Android 12+ **and** the device allowing cross-window blur
   (it's off in battery saver); otherwise overlays use the scrim only.
 - If calendar/location was denied with "don't ask again", **Allow** does nothing; the user must enable it in app info.
+- Daily open limits only stop launches from Laminar's app icons, search and plain Google bar: not notifications, recents, Google's widget, the media card or other apps. Changing the phone's date gets around them.
+- When Laminar isn't the default home app, Android shows it in recents while it's in front.
 - Code gate doesn't catch launches from outside Laminar, nor taps on Google's own search widget. Weather uses last known location only.
 
 ---
@@ -305,11 +325,11 @@ notification listener (service), accessibility (service).
 - Folders; multiple home pages; dragging items between grid and glance-card area.
 - Fast-scroll letter index on the A–Z search list.
 - More glance cards: steps, next event, data usage.
-- Code gate everywhere (accessibility foreground detection), per-app daily limits.
+- Code gate everywhere (accessibility foreground detection); daily limits that also cover notifications and recents; per-app time limits.
 - App renaming, icon packs.
 - Hidden apps extras: a "Hide" drag target.
 - Notification dots on home/dock apps.
-- More actions: Bluetooth, DND, hotspot, screenshot, alarm.
+- More actions: Bluetooth, DND, hotspot, screenshot, alarm. More Quick Settings tiles: screen timeout, screenshot, power menu.
 - Weather details/forecast, units; multiple world clocks.
 - Backup/restore of settings.
 - Background favourites (star any background; daily rotation only through favourites); a separate lock-screen choice for the wallpaper sync.

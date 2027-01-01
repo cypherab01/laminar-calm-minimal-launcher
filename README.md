@@ -20,6 +20,7 @@ noise. Glass cards, spring animations, a short pause before the apps that steal 
 - **Your apps**: a 4–7 column home grid and a dock, chosen in one picker. Swipe up to search every app; typos and
   shorthand still match (`fce` → Facebook). Hold and drag to move, remove (with Undo), see app info or uninstall.
   An optional Google search bar sits above the dock. Hide the apps you'd rather not see, behind your phone's fingerprint or PIN.
+- **Less phone**: see how often you've opened each app today, and set a daily limit that holds until tomorrow.
 - **A short pause**: mark any app to ask for a short code before it opens, and see your minutes in it today.
 - **Calm motion**: Pixel-style home motion when apps open and close, on unlock and on double-tap lock.
 - **Private**: no account, no ads, no analytics. Only one optional thing leaves the phone: approximate location for

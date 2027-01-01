@@ -64,6 +64,7 @@ import com.cypherab01.laminar.ui.theme.LocalLaminarColors
 import com.cypherab01.laminar.ui.theme.Motion
 import com.cypherab01.laminar.ui.theme.Radii
 import com.cypherab01.laminar.ui.theme.glass
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Where a dragged item came from. */
@@ -223,7 +224,7 @@ fun LauncherViewModel.applyDrop(drop: Drop) {
             removeWithUndo(it.zone, slot, slot.label(appsByKey.value))
         }
         DropTarget.AppInfo -> drop.item.app?.let(::appInfo)
-        DropTarget.Uninstall -> drop.item.app?.let(::askUninstall)
+        DropTarget.Uninstall -> drop.item.app?.let(::uninstall)
     }
 }
 
@@ -306,7 +307,11 @@ fun Modifier.dragSource(
                 val down = awaitFirstDown()
                 // Keeps the home page's own tap / long-press (lock, settings) out of this touch.
                 down.consume()
-                scope.launch { press.animateTo(1f, Motion.press) }
+                // Not pressed yet: this touch may be the start of a scroll or swipe (as Android's own lists do).
+                val pressing = scope.launch {
+                    delay(PRESS_DELAY_MS)
+                    press.animateTo(1f, Motion.press)
+                }
                 var released = false
                 val longPressed = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     while (true) {
@@ -322,7 +327,12 @@ fun Modifier.dragSource(
                         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
                     }
                 } == null
-                scope.launch { press.animateTo(0f, Motion.press) }
+                pressing.cancel()
+                scope.launch {
+                    // A quick tap is over before the delay: still give it its little dip.
+                    if (released && press.value < 0.5f) press.animateTo(1f, Motion.press)
+                    press.animateTo(0f, Motion.press)
+                }
                 if (!longPressed) {
                     if (released) {
                         // An app opened by this tap grows out of this item (see LaunchOrigin).
@@ -355,6 +365,9 @@ fun Modifier.dragSource(
             }
         }
 }
+
+/** How long a finger must rest on an app before it looks pressed (Android's tap timeout). */
+private const val PRESS_DELAY_MS = 100L
 
 /** The icon that follows the finger, drawn above everything. */
 @Composable

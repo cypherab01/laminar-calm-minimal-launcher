@@ -32,7 +32,7 @@ class PermissionActions(
  */
 const val ACCESSIBILITY_DISCLOSURE =
     "Laminar uses the Android Accessibility Service API only to lock your screen when you double-tap " +
-        "the home screen or tap Lock, and to open the notification shade.\n\n" +
+        "the home screen or tap Lock (on home or in Quick Settings), and to open the notification shade.\n\n" +
         "It does not read screen content, see what you type, or watch other apps. " +
         "Laminar collects and shares no data through this permission."
 

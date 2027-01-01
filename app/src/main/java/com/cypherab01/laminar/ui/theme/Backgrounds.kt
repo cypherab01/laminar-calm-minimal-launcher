@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.cypherab01.laminar.data.Background
+import com.cypherab01.laminar.data.BackgroundFilter
 import com.cypherab01.laminar.data.BackgroundStyle
 import kotlin.math.PI
 import kotlin.math.min
@@ -275,11 +276,6 @@ private const val GEN_SALT = 0x4C414D49L // "LAMI"
 
 // --- Browsing ------------------------------------------------------------------------------------
 
-/** Filter chips above the background gallery. */
-enum class BackgroundFilter(val label: String) {
-    ALL("All"), WARM("Warm"), COOL("Cool"), GREEN("Green"), MONO("Mono"), PATTERNED("Patterned"),
-}
-
 /** How many clearly different generated backgrounds the gallery shows. */
 const val CURATED_COUNT = 40
 
@@ -350,15 +346,29 @@ fun galleryFor(filter: BackgroundFilter): List<Background> {
         val style = (bg as Background.Preset).style
         filter == BackgroundFilter.ALL || style.family() == filter
     }
-    val generated = CURATED_GENERATED.filter { (_, t) ->
-        when (filter) {
-            BackgroundFilter.ALL -> true
-            BackgroundFilter.PATTERNED -> t.pattern != null
-            else -> t.family() == filter
-        }
-    }.map { it.first }
-    return presets + generated
+    return presets + CURATED_GENERATED.filter { (_, t) -> t.fits(filter) }.map { it.first }
 }
+
+/** Whether a generated background belongs to [filter]. Patterned cuts across the colour families. */
+fun GenTraits.fits(filter: BackgroundFilter): Boolean = when (filter) {
+    BackgroundFilter.ALL -> true
+    BackgroundFilter.PATTERNED -> pattern != null
+    else -> family() == filter
+}
+
+/**
+ * [epochDay]'s background for "Change every day", from [filter]'s share of all the generated ones.
+ * Tries the day's candidates in order; the rarest category (Mono) is about one in eight, so it takes
+ * a handful of palettes on most days and never gets near [DAILY_ATTEMPTS].
+ */
+fun dailyBackground(epochDay: Long, filter: BackgroundFilter): Background {
+    if (filter == BackgroundFilter.ALL) return Background.daily(epochDay)
+    return (0 until DAILY_ATTEMPTS).asSequence().map { Background.daily(epochDay, it) }
+        .firstOrNull { generatedPalette(it.index, dark = true).traits!!.fits(filter) }
+        ?: galleryFor(filter).last()
+}
+
+private const val DAILY_ATTEMPTS = 300
 
 private fun hsl(h: Float, s: Float, l: Float) = Color.hsl(h.mod(360f), s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
 

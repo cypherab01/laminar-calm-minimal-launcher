@@ -7,12 +7,14 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.app.NotificationManagerCompat
@@ -46,6 +48,38 @@ class MediaRepository(private val context: Context) {
         override fun onSessionDestroyed() = pickController()
     }
 
+    /** Session that isn't playing, and since when (elapsedRealtime). */
+    private var idle: Pair<MediaSession.Token, Long>? = null
+    private val republish = Runnable { publish() }
+
+    /**
+     * Whether the card should show for [c]. Apps often keep their session alive long after the music ended (until
+     * they're swiped out of recents), so: playing → yes; paused → only for [PAUSED_SHOWN_MS], to resume it; else no.
+     */
+    private fun worthShowing(c: MediaController): Boolean {
+        handler.removeCallbacks(republish)
+        val state = c.playbackState
+        when (state?.state) {
+            PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,
+            PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT,
+            PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> {
+                idle = null
+                return true
+            }
+            PlaybackState.STATE_PAUSED -> Unit
+            else -> return false
+        }
+        val now = SystemClock.elapsedRealtime()
+        // First seen paused: the state says when it changed, so a pause from an hour ago is already old.
+        val since = idle?.takeIf { it.first == c.sessionToken }?.second
+            ?: state.lastPositionUpdateTime.takeIf { it in 1..now } ?: now
+        idle = c.sessionToken to since
+        val left = PAUSED_SHOWN_MS - (now - since)
+        if (left <= 0) return false
+        handler.postDelayed(republish, left)
+        return true
+    }
+
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { pickController() }
 
     fun hasAccess(): Boolean =
@@ -65,6 +99,8 @@ class MediaRepository(private val context: Context) {
         runCatching { sessionManager.removeOnActiveSessionsChangedListener(sessionsListener) }
         controller?.unregisterCallback(controllerCallback)
         controller = null
+        handler.removeCallbacks(republish)
+        idle = null // it may play and pause again unseen; the state's own time tells
         started = false
     }
 
@@ -84,7 +120,7 @@ class MediaRepository(private val context: Context) {
         val c = controller
         val meta = c?.metadata
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
-        if (c == null || title.isNullOrBlank()) {
+        if (c == null || title.isNullOrBlank() || !worthShowing(c)) {
             _media.value = null
             return
         }
@@ -129,6 +165,11 @@ class MediaRepository(private val context: Context) {
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 ?.let { runCatching { context.startActivity(it) } }
         }
+    }
+
+    private companion object {
+        /** A paused player stays on home this long. */
+        const val PAUSED_SHOWN_MS = 2 * 60_000L
     }
 
     private fun pendingIntentOptions(): Bundle? {

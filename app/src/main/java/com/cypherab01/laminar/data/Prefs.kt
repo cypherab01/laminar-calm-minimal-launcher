@@ -34,6 +34,7 @@ class Prefs(context: Context) {
         background = Background.fromId(sp.getString(KEY_BACKGROUND, null)),
         recentBackgrounds = readRecentBackgrounds(),
         dailyBackground = sp.getBoolean(KEY_DAILY_BACKGROUND, false),
+        dailyFilter = BackgroundFilter.fromId(sp.getString(KEY_DAILY_FILTER, null)),
         setAsWallpaper = sp.getBoolean(KEY_SET_WALLPAPER, false),
         glanceCards = readGlance(),
         // v0.7 allowed any 1–8; snap to the nearest choice.
@@ -42,6 +43,10 @@ class Prefs(context: Context) {
         calendar = CalendarSystem.fromId(sp.getString(KEY_CALENDAR, null)),
         showOtherDate = sp.getBoolean(KEY_SHOW_OTHER_DATE, true),
         showLabels = sp.getBoolean(KEY_SHOW_LABELS, true),
+        suggestApps = sp.getBoolean(KEY_SUGGEST_APPS, true),
+        showOpens = sp.getBoolean(KEY_SHOW_OPENS, true),
+        showPackageNames = sp.getBoolean(KEY_SHOW_PACKAGES, false),
+        appLimits = AppLimit.decode(sp.getString(KEY_LIMITS, null)),
         googleSearchBar = sp.getBoolean(KEY_GOOGLE_BAR, false),
         googleWidgetId = sp.getInt(KEY_GOOGLE_WIDGET, 0),
     )
@@ -51,6 +56,35 @@ class Prefs(context: Context) {
     fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
     fun setShowOtherDate(show: Boolean) = update { putBoolean(KEY_SHOW_OTHER_DATE, show) }
     fun setShowLabels(show: Boolean) = update { putBoolean(KEY_SHOW_LABELS, show) }
+    fun setSuggestApps(on: Boolean) = update { putBoolean(KEY_SUGGEST_APPS, on) }
+    fun setShowOpens(on: Boolean) = update { putBoolean(KEY_SHOW_OPENS, on) }
+    fun setShowPackageNames(on: Boolean) = update { putBoolean(KEY_SHOW_PACKAGES, on) }
+
+    /** Asks for [wanted] opens a day (0 = no limit) for each package; see [AppLimit.change] for when it counts. */
+    fun setLimits(wanted: Map<String, Int>, today: Long) = update {
+        val limits = _settings.value.appLimits.toMutableMap()
+        wanted.forEach { (pkg, n) ->
+            val next = AppLimit.change(limits[pkg], n, today)
+            if (next == null) limits -= pkg else limits[pkg] = next
+        }
+        // Forget limits whose removal has come into effect.
+        putString(KEY_LIMITS, AppLimit.encode(limits.filterValues { it.on(today) > 0 || it.pendingOn(today) != null }))
+    }
+
+    /** Apps opened from Laminar on [epochDay]: what limits and counts go by without usage access. */
+    fun ownOpens(epochDay: Long): Map<String, Int> =
+        if (sp.getLong(KEY_OPENS_DAY, Long.MIN_VALUE) != epochDay) emptyMap()
+        else AppLimit.decode(sp.getString(KEY_OPENS, null)).mapValues { it.value.now }
+
+    fun recordOpen(pkg: String, epochDay: Long): Map<String, Int> {
+        val opens = ownOpens(epochDay).let { it + (pkg to (it[pkg] ?: 0) + 1) }
+        sp.edit {
+            putLong(KEY_OPENS_DAY, epochDay)
+            putString(KEY_OPENS, AppLimit.encode(opens.mapValues { AppLimit(it.value) }))
+        }
+        return opens
+    }
+
     fun setGoogleWidgetId(id: Int) = update { putInt(KEY_GOOGLE_WIDGET, id) }
     fun setGoogleSearchBar(on: Boolean) = update { putBoolean(KEY_GOOGLE_BAR, on) }
 
@@ -250,19 +284,28 @@ class Prefs(context: Context) {
     }
 
     /** Turning it on picks today's background right away (and marks today as done). */
-    fun setDailyBackground(on: Boolean, epochDay: Long) = update {
+    fun setDailyBackground(on: Boolean, epochDay: Long, pick: (BackgroundFilter) -> Background) = update {
         putBoolean(KEY_DAILY_BACKGROUND, on)
         if (on) {
-            putBackground(Background.daily(epochDay))
+            putBackground(pick(_settings.value.dailyFilter))
+            putLong(KEY_DAILY_DAY, epochDay)
+        }
+    }
+
+    /** Category for the daily background; switches to today's pick from it right away. */
+    fun setDailyFilter(filter: BackgroundFilter, epochDay: Long, pick: (BackgroundFilter) -> Background) = update {
+        putString(KEY_DAILY_FILTER, filter.id)
+        if (_settings.value.dailyBackground) {
+            putBackground(pick(filter))
             putLong(KEY_DAILY_DAY, epochDay)
         }
     }
 
     /** "Change every day": moves to [epochDay]'s background once per day. True if it changed. */
-    fun applyDailyBackground(epochDay: Long): Boolean {
+    fun applyDailyBackground(epochDay: Long, pick: (BackgroundFilter) -> Background): Boolean {
         if (!_settings.value.dailyBackground || sp.getLong(KEY_DAILY_DAY, Long.MIN_VALUE) == epochDay) return false
         update {
-            putBackground(Background.daily(epochDay))
+            putBackground(pick(_settings.value.dailyFilter))
             putLong(KEY_DAILY_DAY, epochDay)
         }
         return true
@@ -324,6 +367,7 @@ class Prefs(context: Context) {
         private const val KEY_BACKGROUND = "background"
         private const val KEY_DAILY_BACKGROUND = "daily_background"
         private const val KEY_RECENT_BACKGROUNDS = "recent_backgrounds"
+        private const val KEY_DAILY_FILTER = "daily_background_filter"
         private const val KEY_DAILY_DAY = "daily_background_day"
         private const val KEY_SET_WALLPAPER = "set_as_wallpaper"
         private const val KEY_WALLPAPER_APPLIED = "wallpaper_applied"
@@ -333,6 +377,12 @@ class Prefs(context: Context) {
         private const val KEY_CALENDAR = "calendar"
         private const val KEY_SHOW_OTHER_DATE = "show_other_date"
         private const val KEY_SHOW_LABELS = "show_labels"
+        private const val KEY_SUGGEST_APPS = "suggest_apps"
+        private const val KEY_SHOW_OPENS = "show_opens"
+        private const val KEY_SHOW_PACKAGES = "show_package_names"
+        private const val KEY_LIMITS = "app_limits"
+        private const val KEY_OPENS = "own_opens"
+        private const val KEY_OPENS_DAY = "own_opens_day"
         private const val KEY_GOOGLE_WIDGET = "google_widget_id"
         private const val KEY_GOOGLE_BAR = "google_search_bar"
         private const val KEY_HOME_COLUMNS = "home_columns"

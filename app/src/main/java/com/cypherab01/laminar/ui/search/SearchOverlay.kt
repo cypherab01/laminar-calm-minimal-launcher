@@ -84,10 +84,27 @@ import androidx.compose.ui.text.withStyle
 import com.cypherab01.laminar.ui.theme.LocalLaminarColors
 import com.cypherab01.laminar.ui.theme.Motion
 import com.cypherab01.laminar.ui.theme.Radii
+import com.cypherab01.laminar.ui.theme.TabularStyle
 import com.cypherab01.laminar.ui.theme.glass
+import com.cypherab01.laminar.util.Format
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.cypherab01.laminar.ui.theme.pressable
 
 private const val MAX_RESULTS = 12
+
+/** What the app list says about each app besides its name. [limits] = today's daily open limits. */
+@Immutable
+data class AppListInfo(
+    val packageNames: Boolean,
+    val showOpens: Boolean,
+    val opens: Map<String, Int>,
+    val usageMs: Map<String, Long>,
+    val limits: Map<String, Int>,
+)
 
 /**
  * Swipe-up search. It stays composed (parked off-screen) while closed, so opening it is just a
@@ -108,6 +125,9 @@ fun SearchOverlay(
     apps: List<AppEntry>,
     azRows: List<AzRow>,
     usageMs: Map<String, Long>,
+    /** Likely next apps, shown above the A–Z list. */
+    suggested: List<AppEntry>,
+    info: AppListInfo,
     drag: AppDragState,
     onLaunch: (AppEntry) -> Unit,
     onDrop: (Drop?) -> Unit,
@@ -183,6 +203,8 @@ fun SearchOverlay(
             keyboard?.show()
         }
     }
+    // The list keeps its place by item, so a row that arrives on top would sit above the edge.
+    LaunchedEffect(suggested.isEmpty()) { listState.scrollToItem(0) }
     // Best match stays in view right above the field as the query changes.
     LaunchedEffect(query) { if (query.isNotBlank()) resultsState.scrollToItem(0) }
     // While an app is dragged out to the home page, search fades away (but stays alive so the
@@ -277,6 +299,9 @@ fun SearchOverlay(
                         .fadingEdges(listState),
                     contentPadding = PaddingValues(vertical = 6.dp),
                 ) {
+                    if (suggested.isNotEmpty()) {
+                        item(key = "suggested") { SuggestedRow(suggested, drag, onLaunch, onDrop) }
+                    }
                     items(azRows, key = { it.key }, contentType = { it::class }) { row ->
                         when (row) {
                             is AzRow.Header -> Text(
@@ -286,7 +311,7 @@ fun SearchOverlay(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 2.dp),
                             )
-                            is AzRow.App -> AppRow(row.app, selected = false, drag, onLaunch, onDrop)
+                            is AzRow.App -> AppRow(row.app, selected = false, info, drag, onLaunch, onDrop)
                             AzRow.Divider -> HorizontalDivider(
                                 Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                                 thickness = 0.5.dp,
@@ -309,7 +334,7 @@ fun SearchOverlay(
                 ) {
                     // Bottom-up: best app match right above the field.
                     items(hits, key = { it.app.key.encode() }) { hit ->
-                        AppRow(hit.app, selected = hit.app == results.first(), drag, onLaunch, onDrop, hit.match.highlight)
+                        AppRow(hit.app, selected = hit.app == results.first(), info, drag, onLaunch, onDrop, hit.match.highlight)
                     }
                     if (hits.isEmpty()) {
                         item(key = "none") {
@@ -351,6 +376,7 @@ fun SearchOverlay(
 private fun AppRow(
     app: AppEntry,
     selected: Boolean,
+    info: AppListInfo,
     drag: AppDragState,
     onLaunch: (AppEntry) -> Unit,
     onDrop: (Drop?) -> Unit,
@@ -379,21 +405,83 @@ private fun AppRow(
                 }
             }
         }
-        Text(
-            label,
-            color = colors.content,
-            fontSize = 17.sp,
-            fontWeight = if (selected && highlight.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                color = colors.content,
+                fontSize = 17.sp,
+                fontWeight = if (selected && highlight.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (info.packageNames && !app.isSettings) {
+                Text(app.packageName, color = colors.faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (info.showOpens && !app.isSettings) OpensToday(app.packageName, info)
         if (selected) {
             Icon(Icons.AutoMirrored.Outlined.KeyboardReturn, "Opens on Enter", tint = colors.muted,
                 modifier = Modifier.size(18.dp))
         }
     }
 }
+
+/** `12×` over `34m`, or `3 / 10` with a daily limit (red once it's used up). Nothing for an app not opened today. */
+@Composable
+private fun OpensToday(packageName: String, info: AppListInfo) {
+    val colors = LocalLaminarColors.current
+    val opens = info.opens[packageName] ?: 0
+    val limit = info.limits[packageName]
+    if (opens == 0 && limit == null) return
+    val minutes = info.usageMs[packageName] ?: 0L
+    Column(
+        Modifier.padding(start = 10.dp, end = 4.dp).semantics(mergeDescendants = true) {
+            contentDescription = "Opened $opens times today" + if (limit != null) ", limit $limit" else ""
+        },
+        horizontalAlignment = Alignment.End,
+    ) {
+        Text(
+            if (limit != null) "$opens / $limit" else "$opens×",
+            color = if (limit != null && opens >= limit) LimitRed else colors.muted,
+            fontSize = 14.sp, fontWeight = FontWeight.Medium, style = TabularStyle,
+        )
+        if (minutes >= 60_000) Text(Format.duration(minutes), color = colors.faint, fontSize = 11.sp, style = TabularStyle)
+    }
+}
+
+private val LimitRed = Color(0xFFE5484D)
+
+/** The apps most likely wanted now, as icons in one row. */
+@Composable
+private fun SuggestedRow(apps: List<AppEntry>, drag: AppDragState, onLaunch: (AppEntry) -> Unit, onDrop: (Drop?) -> Unit) {
+    val colors = LocalLaminarColors.current
+    Column(Modifier.padding(bottom = 4.dp)) {
+        Text("Suggested", color = colors.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            apps.forEach { app ->
+                key(app.key) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .dragSource(DragItem(Slot.App(app.key), app, DragSource.Search), drag,
+                                onTap = { onLaunch(app) }, onDrop = onDrop)
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AppIcon(app, 44.dp)
+                        Spacer(Modifier.height(5.dp))
+                        Text(app.label, color = colors.content, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            // Fewer than a full row: keep the icons the same size, from the left.
+            repeat(SUGGESTED_SLOTS - apps.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private const val SUGGESTED_SLOTS = 5
 
 /** How long after release to keep waiting for keyboard control before showing it the normal way. */
 private const val KEYBOARD_GRACE_MS = 150L

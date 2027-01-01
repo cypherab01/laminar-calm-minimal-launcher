@@ -69,7 +69,12 @@ import com.cypherab01.laminar.ui.settings.SettingsCallbacks
 import com.cypherab01.laminar.ui.settings.SettingsScreen
 import com.cypherab01.laminar.ui.UndoToast
 import com.cypherab01.laminar.ui.GoogleMissingDialog
-import com.cypherab01.laminar.ui.UninstallDialog
+import com.cypherab01.laminar.ui.LimitReachedDialog
+import com.cypherab01.laminar.system.TileRequests
+import com.cypherab01.laminar.ui.search.AppListInfo
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import com.cypherab01.laminar.ui.setup.OnboardingScreen
 import com.cypherab01.laminar.ui.setup.PermissionActions
 import com.cypherab01.laminar.ui.theme.LaminarTheme
@@ -95,6 +100,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        if (leaveStrayTask()) return
         setContent {
             LaminarTheme {
                 // Over a raw system wallpaper, overlays need a heavier scrim (blur may be unavailable).
@@ -110,6 +116,12 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalLaminarColors provides colors) {
                     LauncherRoot(vm, resumeTick, transitions, ::setWallpaperBlur, ::setShowWallpaper)
                 }
+            }
+        }
+        // Setup just finished, or Laminar became the home app, in a task that isn't the home task.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                vm.settings.map { it.onboarded }.distinctUntilChanged().collect { if (it) leaveStrayTask() }
             }
         }
         // An app was opened from home: home scales back and fades behind its opening window, like
@@ -128,6 +140,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Opened from its icon (Play's Open button, another launcher), Laminar runs in an ordinary task, and Android's
+     * recents show that task while it's in front even though it's excluded: a blank card that can't be tapped.
+     * Only the real home task is never listed, so as the default home app, move there and drop this task.
+     */
+    private fun leaveStrayTask(): Boolean {
+        if (intent.hasCategory(Intent.CATEGORY_HOME) || !vm.settings.value.onboarded || !vm.isDefaultHome()) return false
+        startActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+        )
+        finishAndRemoveTask()
+        return true
     }
 
     /**
@@ -163,6 +190,7 @@ class MainActivity : ComponentActivity() {
             playEnter()
         }
         vm.refresh()
+        if (TileRequests.takeAccessibility()) vm.showAccessibilityDisclosure()
         // Notification access may have just been granted in Settings.
         vm.mediaRepo.start()
     }
@@ -243,10 +271,17 @@ private fun LauncherRoot(
     val hiddenUnlocked by vm.hiddenUnlocked.collectAsStateWithLifecycle()
     val removed by vm.removed.collectAsStateWithLifecycle()
     val googleMissing by vm.googleMissing.collectAsStateWithLifecycle()
-    val uninstallAsk by vm.uninstallAsk.collectAsStateWithLifecycle()
+    val blocked by vm.blocked.collectAsStateWithLifecycle()
+    val suggested by vm.suggested.collectAsStateWithLifecycle()
+    val opensToday by vm.opensToday.collectAsStateWithLifecycle()
 
     val azRows by vm.azRows.collectAsStateWithLifecycle()
     val drag = remember { AppDragState() }
+    val listInfo = remember(settings.showPackageNames, settings.showOpens, settings.appLimits, opensToday, usageByPackage) {
+        val day = LocalDate.now().toEpochDay()
+        AppListInfo(settings.showPackageNames, settings.showOpens, opensToday, usageByPackage,
+            settings.appLimits.mapValues { it.value.on(day) }.filterValues { it > 0 })
+    }
     val reveal = remember { SearchReveal() }
     val onDrop: (Drop?) -> Unit = remember {
         { drop ->
@@ -383,6 +418,8 @@ private fun LauncherRoot(
             apps = visibleApps,
             azRows = azRows,
             usageMs = usageByPackage,
+            suggested = suggested,
+            info = listInfo,
             drag = drag,
             onLaunch = vm::launch,
             onDrop = onDrop,
@@ -396,6 +433,8 @@ private fun LauncherRoot(
                 apps = apps,
                 visibleApps = visibleApps,
                 hiddenUnlocked = hiddenUnlocked,
+                opensToday = opensToday,
+                dialerPackage = vm.dialerPackage,
                 actions = permissionActions,
                 callbacks = SettingsCallbacks(
                     onSetClock = vm::setClock,
@@ -406,6 +445,7 @@ private fun LauncherRoot(
                     onSetWidget = vm::setWidgetVisible,
                     onSetBackground = vm::setBackground,
                     onSetDailyBackground = vm::setDailyBackground,
+                    onSetDailyFilter = vm::setDailyFilter,
                     onSetSetAsWallpaper = vm::setSetAsWallpaper,
                     onEditGlance = { editingGlance = it },
                     onSetTodayRows = vm::setTodayRows,
@@ -415,6 +455,12 @@ private fun LauncherRoot(
                     onSetShowLabels = vm::setShowLabels,
                     onSetGoogleSearchBar = vm::setGoogleSearchBar,
                     onSetGoogleStyle = setGoogleStyle,
+                    onSetSuggestApps = vm::setSuggestApps,
+                    onSetShowOpens = vm::setShowOpens,
+                    onSetShowPackageNames = vm::setShowPackageNames,
+                    onChooseLimited = vm::chooseLimited,
+                    onSetLimit = vm::setLimit,
+                    onAddTile = vm::addTile,
                     onSetHomeColumns = { vm.setHomeColumns(it) },
                     onUngate = { vm.setGated(it, false) },
                     onSetGated = vm::setGatedPackages,
@@ -465,8 +511,8 @@ private fun LauncherRoot(
         UndoToast(removed, onUndo = vm::undoRemove, onTimeout = vm::dismissRemoved)
     }
 
-    uninstallAsk?.let { app ->
-        UninstallDialog(app, onConfirm = vm::confirmUninstall, onDismiss = vm::cancelUninstall)
+    blocked?.let { app ->
+        LimitReachedDialog(app, opensToday[app.packageName] ?: 0, vm.usageToday(app.packageName), onDismiss = vm::dismissBlocked)
     }
 
     if (googleMissing) GoogleMissingDialog(onDismiss = vm::dismissGoogleMissing)

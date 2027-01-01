@@ -11,11 +11,11 @@ with the one exception described under *Weather*.
 | Permission / access | Used for | Leaves the device? |
 |---|---|---|
 | App list (apps with a launcher icon only) | Showing and searching your installed apps | No |
-| Usage access | Screen time, longest break and per-app usage for search ranking | No |
+| Usage access | Screen time, longest break, per-app usage and opens (search ranking, suggestions, daily limits) | No |
 | Calendar (read) | Today's events on the Today card | No |
 | Approximate location | Local weather on the Weather card | **Yes**, see *Weather* |
 | Notification access | Only to find the media session for the Now-playing card. Notification contents are not read or stored | No |
-| Accessibility service | Only to lock the screen (double-tap / Lock button) and open the notification shade. It subscribes to no accessibility events and cannot read screen content. No data is collected or shared through it. Laminar shows this explanation and asks you to agree before opening Accessibility settings | No |
+| Accessibility service | Only to lock the screen (double-tap / Lock button / Lock tile) and open the notification shade. It subscribes to no accessibility events and cannot read screen content. No data is collected or shared through it. Laminar shows this explanation and asks you to agree before opening Accessibility settings | No |
 | Modify system settings | The auto-brightness toggle | No |
 | Set wallpaper | Only if you turn on *Also set as phone wallpaper*: writes Laminar's background to your home and lock screen | No |
 | Internet | Weather requests only | See *Weather* |
@@ -36,7 +36,7 @@ Versions up to 1.2.0 had an optional *Web suggestions* setting instead (off by d
 phone's language were sent to Google (`suggestqueries.google.com`), without any identifier. Later versions don't have it.
 
 ## Stored on your phone
-Settings, your home layout, gated and hidden apps and the weather cache are stored in the app's private storage. They may be included
+Settings, your home layout, gated, hidden and limited apps, today's opens and the weather cache are stored in the app's private storage. They may be included
 in your phone's own Android backup. Uninstalling Laminar deletes them.
 
 ## Children

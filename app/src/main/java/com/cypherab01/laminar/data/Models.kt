@@ -147,6 +147,20 @@ enum class BackgroundStyle(val id: String, val label: String) {
     }
 }
 
+/** Background categories: the gallery's filter chips, and what "Change every day" picks from. [id] is saved, never change it. */
+enum class BackgroundFilter(val id: String, val label: String) {
+    ALL("all", "All"),
+    WARM("warm", "Warm"),
+    COOL("cool", "Cool"),
+    GREEN("green", "Green"),
+    MONO("mono", "Mono"),
+    PATTERNED("patterned", "Patterned");
+
+    companion object {
+        fun fromId(id: String?): BackgroundFilter = entries.firstOrNull { it.id == id } ?: ALL
+    }
+}
+
 /** How many generated backgrounds exist (indices `0 until GENERATED_COUNT`): Surprise me and the daily pick use all of them. */
 const val GENERATED_COUNT = 100_000
 
@@ -189,8 +203,15 @@ sealed interface Background {
             return Preset(BackgroundStyle.fromId(id))
         }
 
-        /** Today's background for "Change every day": a generated one picked by the date (same all day, new each day). */
-        fun daily(epochDay: Long): Background = Generated(Math.floorMod(mix64(epochDay), GENERATED_COUNT.toLong()).toInt())
+        /**
+         * The [attempt]th candidate for [epochDay]'s background: a generated one picked by the date (same all
+         * day, new each day). "Change every day" takes the first that fits its category (`dailyBackground`).
+         */
+        fun daily(epochDay: Long, attempt: Int = 0): Generated =
+            Generated(Math.floorMod(mix64(epochDay + attempt * ATTEMPT_STEP), GENERATED_COUNT.toLong()).toInt())
+
+        /** Far more than any epoch day, so one day's later candidates never repeat another day's. */
+        private const val ATTEMPT_STEP = 1_000_003L
 
         /** SplitMix64 finaliser: neighbouring days land far apart. */
         internal fun mix64(v: Long): Long {
@@ -227,6 +248,8 @@ data class LauncherSettings(
     val recentBackgrounds: List<Background> = emptyList(),
     /** Pick a new generated background each day (at midnight / next time home shows). */
     val dailyBackground: Boolean = false,
+    /** Category the daily background is picked from. */
+    val dailyFilter: BackgroundFilter = BackgroundFilter.ALL,
     /** Also apply the background as the phone's wallpaper + lock screen (system colours follow it on Android 12+). */
     val setAsWallpaper: Boolean = false,
     /** Always [GLANCE_COUNT] long. */
@@ -241,6 +264,14 @@ data class LauncherSettings(
     val showOtherDate: Boolean = true,
     /** Names under the icons on the home grid. On by default since 2026-12-14. */
     val showLabels: Boolean,
+    /** Row of likely next apps at the top of the app list. Needs usage access. */
+    val suggestApps: Boolean = true,
+    /** Times opened (and minutes) today beside each app in the app list. */
+    val showOpens: Boolean = true,
+    /** Package name under each app in the app list. */
+    val showPackageNames: Boolean = false,
+    /** Daily open limits by package. */
+    val appLimits: Map<String, AppLimit> = emptyMap(),
     /** Search bar above the dock that opens the Google app's search. Off by default. */
     val googleSearchBar: Boolean = false,
     /** Id of Google's own search widget, shown instead of Laminar's plain bar; 0 = plain. */

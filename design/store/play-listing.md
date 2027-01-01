@@ -56,7 +56,7 @@ Laminar is free software under the GPL-3.0 license. Read the code, report issues
 
 ACCESSIBILITY SERVICE (OPTIONAL)
 Laminar includes an optional accessibility service. It uses the Android AccessibilityService API for two actions only:
-• Locking the screen when you double-tap the home screen or tap the Lock toggle
+• Locking the screen when you double-tap the home screen or tap the Lock toggle or Quick Settings tile
 • Opening the notification shade when you swipe down on the home screen
 
 Laminar uses the API instead of device administrator rights so fingerprint and face unlock keep working after locking.
