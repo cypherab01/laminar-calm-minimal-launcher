@@ -6,11 +6,11 @@ language, so keep each block under that. Newest first. Live on Play: **1.1.0** (
 Keep this in step with `CHANGELOG.md`: every user-facing change adds a line to **Next release**; when a release ships,
 retitle that block with its version and date and start a new empty **Next release** above it.
 
-## Next release (not on Play yet) · 224 / 500 characters
+## Next release (not on Play yet) · 238 / 500 characters
 
 ```text
 • Hide apps: Settings → Hidden apps keeps them out of home, the dock and search, behind your fingerprint or PIN
-• Google search bar above the dock (Settings → Home); needs the Google app
+• Google search bar above the dock: a plain one or Google's own widget (Settings → Home)
 • Swipe-up search now finds apps only
 ```
 

@@ -141,6 +141,8 @@ class SettingsCallbacks(
     val onSetShowOtherDate: (Boolean) -> Unit,
     val onSetShowLabels: (Boolean) -> Unit,
     val onSetGoogleSearchBar: (Boolean) -> Unit,
+    /** Search bar look: Google's own widget (true) or Laminar's plain bar. */
+    val onSetGoogleStyle: (Boolean) -> Unit,
     val onSetHomeColumns: (Int) -> Unit,
     val onUngate: (String) -> Unit,
     val onSetGated: (Set<String>) -> Unit,
@@ -254,7 +256,8 @@ fun SettingsScreen(
         }
 
         item {
-            Group("Home", "Fewer apps per row moves your home apps up and left, in order, to fit.") {
+            Group("Home", "Fewer apps per row moves your home apps up and left, in order, to fit. " +
+                "Search bar style Google is Google's own widget, with the extra buttons it offers.") {
                 val homeCount = settings.homeItems.count { it is Slot.App }
                 SettingRow("Home apps", "$homeCount on home", onClick = { picking = "home" }) {
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.faint)
@@ -276,6 +279,11 @@ fun SettingsScreen(
                     callbacks.onSetGoogleSearchBar(!settings.googleSearchBar)
                 }) {
                     GlassSwitch(settings.googleSearchBar) { callbacks.onSetGoogleSearchBar(it) }
+                }
+                if (settings.googleSearchBar) {
+                    Divider(colors)
+                    Segmented("Search bar style", listOf(false, true), settings.googleWidgetId != 0,
+                        { if (it) "Google" else "Plain" }, callbacks.onSetGoogleStyle)
                 }
             }
         }

@@ -137,6 +137,10 @@ import com.cypherab01.laminar.data.WeatherState
 import com.cypherab01.laminar.system.ActionStates
 import com.cypherab01.laminar.system.DeviceStatus
 import com.cypherab01.laminar.system.GoogleSearch
+import com.cypherab01.laminar.system.GoogleWidget
+import android.appwidget.AppWidgetProviderInfo
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.key
 import com.cypherab01.laminar.system.LaunchOrigin
 import com.cypherab01.laminar.system.MediaInfo
 import com.cypherab01.laminar.ui.AppIcon
@@ -373,7 +377,15 @@ fun HomeScreen(
             val google = remember(appsByKey) {
                 appsByKey.values.firstOrNull { it.packageName == GoogleSearch.PACKAGE && !it.isWorkProfile }
             }
-            GoogleSearchBar(google, onClick = vm::openGoogleSearch)
+            // Null when plain is chosen, or the widget went away with the Google app.
+            val widget = remember(settings.googleWidgetId, appsByKey) {
+                settings.googleWidgetId.takeIf { it != 0 }?.let(vm.googleWidget::info)
+            }
+            if (widget != null) {
+                GoogleWidgetBar(vm.googleWidget, settings.googleWidgetId, widget)
+            } else {
+                GoogleSearchBar(google, onClick = vm::openGoogleSearch)
+            }
             Spacer(Modifier.height(12.dp))
         }
         Dock(visibleDock, appsByKey, states, drag, onTap = vm::launchSlot, onDrop = onDrop)
@@ -561,6 +573,24 @@ private fun HomeGrid(
 // --- Dock -------------------------------------------------------------------------------------
 
 private val DockHeight = 80.dp
+
+/** Google's own search widget above the dock. Google draws it and opens whatever is tapped. */
+@Composable
+private fun GoogleWidgetBar(host: GoogleWidget, id: Int, info: AppWidgetProviderInfo) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(GoogleWidgetHeight)) {
+        val width = maxWidth.value.roundToInt()
+        val height = GoogleWidgetHeight.value.roundToInt()
+        key(id) {
+            AndroidView(factory = { host.createView(it, id, info) }, modifier = Modifier.fillMaxSize())
+            // The widget picks its layout (how many buttons) from the size it's told.
+            LaunchedEffect(width) {
+                host.setSize(id, width, height)
+            }
+        }
+    }
+}
+
+private val GoogleWidgetHeight = 56.dp
 
 /** Glass pill above the dock. Looks like a field but only opens the Google app, where the typing happens. */
 @Composable

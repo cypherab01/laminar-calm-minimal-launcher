@@ -88,6 +88,7 @@ From v0.3 the look is **modern minimalist, iPhone-like glass with smooth spring 
 | 2027-01-01 | Hidden apps | Settings → **Hidden apps**: ticked apps leave home, dock, the A–Z list, search and the home/dock pickers; opened or unhidden from that section. Per app **and profile** (a work copy is separate). Unhiding doesn't put an app back on home or the dock. Owner asked only for "the app hide section"; these details are defaults chosen for it |
 | 2027-01-01 | Hidden apps lock | Owner: **add a lock**. The section opens with the **phone's own** fingerprint / face / PIN screen (no separate Laminar PIN to forget), always on, no switch. Locks again when Settings closes or Laminar leaves the screen. A phone without a screen lock opens it without asking |
 | 2027-01-01 | Web search | Owner: **dropped from app search** (the "Search the web" row and the Google suggestions setting); swipe-up search finds apps only. Replaced by an optional **Google search bar just above the dock** that opens the Google app, switched on/off in Settings. Google app missing → an alert when switching on. Chosen for it: off by default, Laminar's own glass bar rather than Google's widget, and the same alert if the app goes missing later and the bar is tapped |
+| 2027-01-01 | Search bar style | Owner: offer **Google's own widget** besides the plain bar, for its AI and other buttons. Settings → Home → Search bar style **Plain** (default) / **Google**. AI, voice and Lens come only with the Google style: Google documents no way for other apps to open them directly |
 | always | Performance | Pre-rendered icon bitmaps, home animations via `graphicsLayer` only, home-app grid never scrolls (shows only the rows that fit), no image/blur work on the home page itself |
 
 ---
@@ -191,6 +192,10 @@ Anything tappable shrinks slightly with a spring while pressed (no ripple).
 **Google search bar** (Settings → Home, off by default): a glass pill with the Google app's icon and `Search Google`, just above the dock.
 Tapping it opens the Google app's search field (falls back to its global search, then the app itself); typing happens there. If the Google app
 is code-gated, the code screen comes first and then the app opens. If it's missing or disabled, tapping shows the same alert as the switch.
+**Search bar style** (shown while the bar is on): **Plain** = the pill above; **Google** = the Google app's own search widget (56dp tall), drawn by Google,
+with whatever buttons it offers (voice, Lens, AI Mode…, set in the Google app). Choosing it opens Android's one-time "allow widgets" question;
+declining keeps Plain. If the Google app goes away, the plain bar shows in its place. Taps on the widget go straight to Google: **the code
+screen can't catch them**.
 **Home motion** (Pixel-style, only Laminar's own content moves; the background stays): opening an app → home shrinks to 0.92 and
 fades behind the opening window; coming back from an app → it grows back in; unlocking straight to home → it rises in as the lock
 screen leaves; double-tap to lock → it sinks and fades, then the screen goes off. The opening window is asked to grow out of the
@@ -252,7 +257,7 @@ Opened from search, search closes first (keyboard down) just like a normal launc
 Open it from search (last row of the A–Z list, or type `settings`), or from home: **it's on home by default** so it's easy to find.
 Dragging it only offers Remove (no app info / uninstall). Long-pressing empty home does nothing.
 - **Background**: Recent row (last 20); All backgrounds (full page: chips + 3-wide phone tiles, presets + 40 distinct generated); Surprise me; Change every day (default off); Also set as phone wallpaper (default off).
-- **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default), **Google search bar** (off by default; without the Google app, switching it on shows `Google app not installed` and it stays off).
+- **Home**: **Home apps** (picker, `N on home`), **Dock apps** (picker, `N of 6`), Apps per row (4/5/6/7, default 4; fewer re-packs home apps in reading order), App labels (on by default), **Google search bar** (off by default; without the Google app, switching it on shows `Google app not installed` and it stays off), **Search bar style** Plain / Google (only while the bar is on).
 - **Widget buttons**: a switch per button: on = it's on home (first free cell), off = removed from home and dock.
 - **Widgets**: switches for Day & date, Glance cards, Today, Media; Date AD/BS (default AD); Also show the other calendar's date (default on, hidden while Day & date is off); Show Today card Always / With events (default Always, row hidden while Today is off); Today card events 3/5/8 (default 3).
 - **Glance cards**: Card 1/2/3 → what each shows; world-clock city (when a World clock card is chosen).
@@ -290,7 +295,7 @@ notification listener (service), accessibility (service).
 - Lock needs Android 9+. Wallpaper blur needs Android 12+ **and** the device allowing cross-window blur
   (it's off in battery saver); otherwise overlays use the scrim only.
 - If calendar/location was denied with "don't ask again", **Allow** does nothing; the user must enable it in app info.
-- Code gate doesn't catch launches from outside Laminar. Weather uses last known location only.
+- Code gate doesn't catch launches from outside Laminar, nor taps on Google's own search widget. Weather uses last known location only.
 
 ---
 

@@ -29,8 +29,8 @@ No identifier is sent with the request. Open-Meteo's own policy: <https://open-m
 The latest result is cached on the phone for 30 minutes.
 
 ## Google search bar
-The optional search bar on the home screen (off by default) only opens the Google app. Laminar sends nothing to Google and doesn't see
-what you type there; Google's own privacy policy applies inside its app: <https://policies.google.com/privacy>.
+The optional search bar on the home screen (off by default) only opens the Google app. With the Google style, the bar is the
+Google app's own widget, drawn and run by that app. Either way Laminar sends nothing to Google and doesn't see what you type there; Google's own privacy policy applies inside its app: <https://policies.google.com/privacy>.
 
 Versions up to 1.2.0 had an optional *Web suggestions* setting instead (off by default). With it on, text typed in Laminar's search and the
 phone's language were sent to Google (`suggestqueries.google.com`), without any identifier. Later versions don't have it.

@@ -243,6 +243,8 @@ data class LauncherSettings(
     val showLabels: Boolean,
     /** Search bar above the dock that opens the Google app's search. Off by default. */
     val googleSearchBar: Boolean = false,
+    /** Id of Google's own search widget, shown instead of Laminar's plain bar; 0 = plain. */
+    val googleWidgetId: Int = 0,
 ) {
     val homeItems: Collection<Slot> get() = homeCells.values
     fun contains(zone: Zone, item: Slot): Boolean = if (zone == Zone.HOME) item in homeCells.values else item in dock

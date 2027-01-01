@@ -32,6 +32,7 @@ import com.cypherab01.laminar.data.WeatherRepository
 import com.cypherab01.laminar.data.WeatherState
 import com.cypherab01.laminar.system.DeviceStatusRepository
 import com.cypherab01.laminar.system.GoogleSearch
+import com.cypherab01.laminar.system.GoogleWidget
 import com.cypherab01.laminar.system.LockAccessibilityService
 import com.cypherab01.laminar.system.MediaRepository
 import com.cypherab01.laminar.system.QuickActions
@@ -86,6 +87,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val calendarRepo = CalendarRepository(ctx)
     private val weatherRepo = WeatherRepository(ctx, prefs)
     val mediaRepo = MediaRepository(ctx)
+    val googleWidget = GoogleWidget(ctx)
     val quickActions = QuickActions(ctx, onNeedAccessibility = { showAccessibilityDisclosure() })
     val deviceStatusRepo = DeviceStatusRepository(ctx)
 
@@ -162,6 +164,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val gated = _gated.asStateFlow()
 
     init {
+        // A backup restored on another phone brings an id that means nothing here: back to the plain bar.
+        settings.value.googleWidgetId.let { if (it != 0 && !googleWidget.owns(it)) prefs.setGoogleWidgetId(0) }
         viewModelScope.launch { overlay.collect { if (it != Overlay.SETTINGS) lockHidden() } }
         // "Change every day": a new background at midnight while home stays open (resume covers the rest).
         viewModelScope.launch {
@@ -376,6 +380,52 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Switching the bar on without the Google app shows an alert instead, and the switch stays off. */
     fun setGoogleSearchBar(on: Boolean) {
         if (on && !GoogleSearch.isAvailable(ctx)) _googleMissing.value = true else prefs.setGoogleSearchBar(on)
+        listenToWidget()
+    }
+
+    private var widgetPending = 0
+    private var started = false
+
+    /**
+     * Search bar style: Laminar's plain bar or Google's own widget. Returns Android's "allow Laminar to
+     * show widgets" screen when it must be asked first; its answer goes to [onGoogleWidgetAnswer].
+     */
+    fun setGoogleStyle(widget: Boolean): Intent? {
+        val current = settings.value.googleWidgetId
+        if (widget == (current != 0)) return null
+        if (!widget) {
+            prefs.setGoogleWidgetId(0)
+            googleWidget.delete(current)
+            listenToWidget()
+            return null
+        }
+        return when (val b = googleWidget.begin()) {
+            GoogleWidget.Begin.Unavailable -> { _googleMissing.value = true; null }
+            is GoogleWidget.Begin.Ready -> { useWidget(b.id); null }
+            is GoogleWidget.Begin.Ask -> { widgetPending = b.id; b.intent }
+        }
+    }
+
+    fun onGoogleWidgetAnswer(allowed: Boolean) {
+        val id = widgetPending
+        widgetPending = 0
+        if (id != 0 && googleWidget.finish(id, allowed)) useWidget(id)
+    }
+
+    private fun useWidget(id: Int) {
+        prefs.setGoogleWidgetId(id)
+        listenToWidget()
+    }
+
+    /** Widget updates only while Laminar is on screen and the widget is in use. */
+    fun onScreen(visible: Boolean) {
+        started = visible
+        listenToWidget()
+    }
+
+    private fun listenToWidget() {
+        val s = settings.value
+        if (started && s.googleSearchBar && s.googleWidgetId != 0) googleWidget.start() else googleWidget.stop()
     }
     fun dismissGoogleMissing() { _googleMissing.value = false }
 

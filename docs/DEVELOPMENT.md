@@ -36,6 +36,7 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 | `data/AppRepository.kt` | `LauncherApps` app list across profiles (icons pre-rendered to bitmaps), launch, default dock |
 | `data/UsageRepository.kt` | Screen time, longest break, per-app minutes from `UsageEvents`. The maths is the pure `UsageCalculator.summarize` (unit-tested in `UsageCalculatorTest`): per-activity RESUMED→PAUSED/STOPPED intervals, 6h look-back clipped to midnight, screen off / keyguard / shutdown close open intervals; unlocks = KEYGUARD_HIDDEN since midnight (screen-ons without a lock screen) |
 | `data/CalendarRepository.kt` | Today's events via `CalendarContract.Instances` |
+| `system/GoogleWidget.kt` | `AppWidgetHost` for one widget, Google's search bar: `begin` (bind or ask) → `finish`, `info`, `createView`, `setSize`, `start`/`stop`. Id kept in `google_widget_id` (0 = plain bar). Listens only between onStart/onStop while in use (`vm.onScreen`) |
 | `system/GoogleSearch.kt` | Google app package, `isAvailable` (installed and enabled), `open` (search field → global search → app); needs the `<package>` entry in the manifest's `<queries>` |
 | `data/WeatherRepository.kt` | Open-Meteo current weather + today's high/low at coarse location (30 min cache) |
 | `system/LockAccessibilityService.kt` | Lock screen + open notifications via global actions |
@@ -152,6 +153,10 @@ repositories and exposes `StateFlow`s; the UI is stateless apart from transient 
 - Commits: author is the user only, no AI co-author trailers.
 
 ## Verification status
+- **Search bar style: Google's widget (2027-01-01)**: compiles, 65 unit tests and lint pass (0 errors). The owner tried the
+  `.dev` copy on their Pixel 6a and reported it works. Not confirmed one by one, and the release (R8) build is untried:
+  the allow-widgets question (Allow and decline), the widget's height and padding, which buttons it shows, each button opening, swiping up
+  from it, a restart keeping it, switching back to Plain.
 - **Google search bar, web search removed (2027-01-01)**: compiles, 65 unit tests and lint pass (0 errors). On the owner's Pixel 6a the Google app
   resolves both `…GOOGLE_SEARCH` and `GLOBAL_SEARCH`. The owner tried the `.dev` copy on
   that phone and reported it works. Not confirmed separately: dark mode and the missing-app alert (disable the Google app to try it).

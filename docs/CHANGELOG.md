@@ -12,6 +12,7 @@ entry, the GitHub release text and (shortened) the Play notes. See `docs/RELEASE
   fingerprint or PIN and locks again when you leave it. Android's settings and recents still show hidden apps.
 - **Google search bar.** Settings → Home → Google search bar puts a glass bar just above the dock that opens the Google app's search. Off by
   default. If the Google app is missing or turned off, an alert says so.
+  **Search bar style** picks the plain bar or Google's own widget with its extra buttons (Android asks once to allow widgets).
 - **App search finds apps only.** The "Search the web" row and the Google suggestions setting are gone; Laminar no longer sends typed text anywhere.
 
 ## 1.2.0 — 2026-12-17

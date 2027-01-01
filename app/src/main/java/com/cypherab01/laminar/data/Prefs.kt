@@ -43,6 +43,7 @@ class Prefs(context: Context) {
         showOtherDate = sp.getBoolean(KEY_SHOW_OTHER_DATE, true),
         showLabels = sp.getBoolean(KEY_SHOW_LABELS, true),
         googleSearchBar = sp.getBoolean(KEY_GOOGLE_BAR, false),
+        googleWidgetId = sp.getInt(KEY_GOOGLE_WIDGET, 0),
     )
 
     fun setTodayRows(rows: Int) = update { putInt(KEY_TODAY_ROWS, rows) }
@@ -50,6 +51,7 @@ class Prefs(context: Context) {
     fun setCalendar(calendar: CalendarSystem) = update { putString(KEY_CALENDAR, calendar.id) }
     fun setShowOtherDate(show: Boolean) = update { putBoolean(KEY_SHOW_OTHER_DATE, show) }
     fun setShowLabels(show: Boolean) = update { putBoolean(KEY_SHOW_LABELS, show) }
+    fun setGoogleWidgetId(id: Int) = update { putInt(KEY_GOOGLE_WIDGET, id) }
     fun setGoogleSearchBar(on: Boolean) = update { putBoolean(KEY_GOOGLE_BAR, on) }
 
     /**
@@ -331,6 +333,7 @@ class Prefs(context: Context) {
         private const val KEY_CALENDAR = "calendar"
         private const val KEY_SHOW_OTHER_DATE = "show_other_date"
         private const val KEY_SHOW_LABELS = "show_labels"
+        private const val KEY_GOOGLE_WIDGET = "google_widget_id"
         private const val KEY_GOOGLE_BAR = "google_search_bar"
         private const val KEY_HOME_COLUMNS = "home_columns"
         private const val KEY_W_HIGH = "weather_high"

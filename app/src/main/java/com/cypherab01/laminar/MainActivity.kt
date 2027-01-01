@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        vm.onScreen(true)
         vm.mediaRepo.start()
         vm.deviceStatusRepo.start()
     }
@@ -194,6 +195,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         hidden = true
         vm.lockHidden()
+        vm.onScreen(false)
         vm.mediaRepo.stop()
         vm.deviceStatusRepo.stop()
         super.onStop()
@@ -315,6 +317,15 @@ private fun LauncherRoot(
         val intent = vm.confirmOwnerIntent()
         if (intent == null) vm.unlockHidden() else runCatching { confirmOwner.launch(intent) }
     }
+    // Google's own search widget: Android asks once whether Laminar may show widgets.
+    val bindWidget = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        vm.onGoogleWidgetAnswer(result.resultCode == Activity.RESULT_OK)
+    }
+    val setGoogleStyle: (Boolean) -> Unit = { widget ->
+        vm.setGoogleStyle(widget)?.let { intent ->
+            runCatching { bindWidget.launch(intent) }.onFailure { vm.onGoogleWidgetAnswer(false) }
+        }
+    }
     val requestCalendar = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) }
     val requestLocation = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
     val permissionActions = remember {
@@ -403,6 +414,7 @@ private fun LauncherRoot(
                     onSetShowOtherDate = vm::setShowOtherDate,
                     onSetShowLabels = vm::setShowLabels,
                     onSetGoogleSearchBar = vm::setGoogleSearchBar,
+                    onSetGoogleStyle = setGoogleStyle,
                     onSetHomeColumns = { vm.setHomeColumns(it) },
                     onUngate = { vm.setGated(it, false) },
                     onSetGated = vm::setGatedPackages,
